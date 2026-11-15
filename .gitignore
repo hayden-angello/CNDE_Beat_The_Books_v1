@@ -1,0 +1,4 @@
+capture/
+*.jsonl
+__pycache__/
+.env
