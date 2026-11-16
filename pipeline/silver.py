@@ -120,9 +120,10 @@ def build_fact_player_game() -> pd.DataFrame:
             "receptions", "targets", "receiving_yards", "receiving_epa", "attempts", "passing_yards"]
     out = stats[keep].rename(columns={"player_id": "gsis_id"})
     before = len(out)
-    out = out[out["game_id"].notna()]
+    out = out[out["game_id"].notna() & out["gsis_id"].notna()]
     if before != len(out):
-        log.info("fact_player_game: dropped %d rows with no game_id", before - len(out))
+        log.info("fact_player_game: dropped %d rows with no game_id or no gsis_id (unidentified players)",
+                 before - len(out))
     return out.reset_index(drop=True)
 
 
