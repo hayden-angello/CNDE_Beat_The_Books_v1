@@ -2,6 +2,8 @@
 
 Named http_client (not http) so it never shadows Python's stdlib `http` package.
 """
+from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
+
 import logging
 import threading
 import time

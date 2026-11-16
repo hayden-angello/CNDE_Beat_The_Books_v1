@@ -5,6 +5,8 @@ Run: python -m pipeline.silver
 This local pandas version is the reference implementation; the Databricks notebooks
 port the same logic to PySpark over the Volume.
 """
+from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
+
 import json
 import logging
 import re

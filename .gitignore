@@ -6,3 +6,4 @@ CLAUDE.md
 landing/
 data/
 logs/
+.venv/
