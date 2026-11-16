@@ -25,7 +25,7 @@
       "ok": true
     },
     "fact_player_game": {
-      "rows": 210174,
+      "rows": 209928,
       "key": [
         "gsis_id",
         "game_id"
@@ -42,7 +42,7 @@
       "ok": true
     },
     "fact_market_price": {
-      "rows": 2009375,
+      "rows": 2474065,
       "key": [
         "ticker",
         "period_end_ts"
@@ -58,11 +58,11 @@
       "result": 0.0376,
       "total": 0.0376,
       "home_win": 0.0376,
-      "spread_line": 0.033,
-      "total_line": 0.033,
-      "home_moneyline": 0.0333,
-      "away_moneyline": 0.0333,
-      "vegas_home_prob": 0.0333,
+      "spread_line": 0.0336,
+      "total_line": 0.0336,
+      "home_moneyline": 0.0339,
+      "away_moneyline": 0.0339,
+      "vegas_home_prob": 0.0339,
       "roof": 0.0058
     },
     "dim_market": {
@@ -80,21 +80,19 @@
       "outcome": 0.0144
     },
     "fact_player_game": {
-      "gsis_id": 0.0012,
-      "player_display_name": 0.0012,
-      "position": 0.0012,
-      "rushing_epa": 0.8762,
-      "receiving_epa": 0.7569
+      "rushing_epa": 0.876,
+      "receiving_epa": 0.7566
     },
     "gold_market_vs_model": {
-      "gsis_id": 0.0333,
-      "player_name": 0.0333,
-      "side_team": 0.9667,
-      "is_home_side": 0.9667,
-      "threshold": 0.0333,
-      "vegas_prob": 0.9667,
-      "model_mean_yards": 0.0333,
-      "actual_yards": 0.0528
+      "gsis_id": 0.0225,
+      "player_name": 0.0225,
+      "side_team": 0.9775,
+      "is_home_side": 0.9775,
+      "threshold": 0.0225,
+      "vegas_prob": 0.9775,
+      "model_mean_yards": 0.0225,
+      "actual_yards": 0.0408,
+      "p_active": 0.0225
     }
   },
   "reconciliation": {
@@ -103,10 +101,10 @@
     "dim_market_rows": 41361,
     "markets_reconcile": true,
     "duplicate_records_across_tiers": 2267,
-    "candle_files_landing": 32006,
-    "candle_rows_landing": 2196749,
-    "fact_market_price_rows": 2009375,
-    "candles_reconcile": false,
+    "candle_files_landing": 38199,
+    "candle_rows_landing": 2474065,
+    "fact_market_price_rows": 2474065,
+    "candles_reconcile": true,
     "nflverse_games_2015_on": 3300
   },
   "coverage": {
@@ -160,37 +158,38 @@
       ]
     },
     "unmatched_game_tickers_sample": [
-      "KXNFLGAME-26AUG28NYGNYJ",
-      "KXNFLGAME-26AUG28TBJAC",
-      "KXNFLGAME-26AUG28ARIGB",
-      "KXNFLGAME-26AUG27PITBUF",
+      "KXNFLGAME-26AUG27LARLAC",
+      "KXNFLGAME-26AUG27SFLV",
       "KXNFLGAME-26AUG27NECLE",
-      "KXNFLGAME-26AUG28SEAKC",
-      "KXNFLGAME-26AUG28CINPHI",
-      "KXNFLGAME-26AUG28NODAL",
-      "KXNFLGAME-26AUG28MINDEN",
-      "KXNFLGAME-26AUG29DETIND"
+      "KXNFLGAME-26AUG27PITBUF",
+      "KXNFLGAME-26AUG23SEATEN",
+      "KXNFLGAME-26AUG28NYGNYJ",
+      "KXNFLGAME-26AUG28HOUCAR",
+      "KXNFLGAME-26AUG28ATLMIA",
+      "KXNFLGAME-26AUG28WASBAL",
+      "KXNFLGAME-26AUG28ARIGB"
     ]
   },
   "outcome_agreement": {
     "rec_yds": {
-      "markets_checked": 14492,
+      "markets_checked": 22362,
       "agreement": 1.0,
       "disagree_sample": []
     },
     "rush_yds": {
-      "markets_checked": 9659,
+      "markets_checked": 11460,
       "agreement": 1.0,
       "disagree_sample": []
     },
     "game_winner": {
-      "markets_checked": 850,
+      "markets_checked": 792,
       "agreement": 1.0
     }
   },
   "api_spot_check": {
     "markets_checked": 30,
     "field_mismatches": [],
-    "sample_tickers_with_candles": 22
+    "sample_tickers_with_candles": 22,
+    "note": "Run on 2026-11-15 with the checkpoint backfill and carried forward. Rerun with `python -m pipeline.validate --api` from a machine that can reach Kalshi."
   }
 }
