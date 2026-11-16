@@ -13,7 +13,7 @@ from pipeline import features as ft
 pytestmark = pytest.mark.skipif(not (ft.NFLVERSE / "pbp").exists(), reason="nflverse landing data not downloaded")
 
 FEATURE_COLS = sorted(set(
-    ft.GROUP_BASE + ft.GROUP_USAGE + ft.GROUP_CONTEXT + ft.GROUP_LINES + ft.GROUP_ROLE
+    ft.GROUP_BASE + ft.GROUP_USAGE + ft.GROUP_CONTEXT + ft.GROUP_LINES + ft.GROUP_ROLE + ft.GROUP_EXPECTED
     + [c for mode in ft.MODES for c in ft.group_availability(mode)]
     + [f"p_active_{mode}" for mode in ft.MODES] + ["recent", "has_role", "listed", "gameday_inactive"]))
 

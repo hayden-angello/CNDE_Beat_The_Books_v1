@@ -41,7 +41,8 @@ MODES = ["friday", "pregame"]
 
 STAT_COLS = ["carries", "rushing_yards", "targets", "receptions", "receiving_yards",
              "receiving_air_yards", "target_share", "air_yards_share", "attempts", "passing_yards"]
-ROLL_COLS = STAT_COLS + ["carry_share", "offense_pct", "rz_targets", "rz_carries"]
+EXPECTED_COLS = ["rec_yards_exp", "rush_yards_exp"]  # what an average player gains from the same chances
+ROLL_COLS = STAT_COLS + ["carry_share", "offense_pct", "rz_targets", "rz_carries"] + EXPECTED_COLS
 PLAYER_STATE_COLS = ([f"{c}_last{w}" for c in ROLL_COLS for w in WINDOWS]
                      + ["ypc_last16", "ypt_last16", "catch_rate_last16", "games_prior", "state_kickoff"])
 TEAM_ROLL = ["dropbacks", "rushes", "pass_rate", "off_epa", "pass_epa", "rush_epa"]
@@ -64,6 +65,8 @@ GROUP_CONTEXT = (["is_home", "rest", "div_game", "roof_code", "week"] + [f"team_
                  + ["def_rec_yds_pos_last8"])
 GROUP_LINES = ["implied_total", "team_spread", "total_line"]  # closing sportsbook lines: market information
 GROUP_ROLE = ["depth_rank", "draft_number", "years_exp"]  # current role, for players whose history is thin or stale
+GROUP_EXPECTED = ([f"{c}_last{w}" for c in EXPECTED_COLS for w in WINDOWS]
+                  + ["rec_yards_over_exp_last8", "rush_yards_over_exp_last8"])  # opportunity vs. what was made of it
 
 
 def group_availability(mode: str) -> list[str]:
@@ -75,7 +78,23 @@ def group_availability(mode: str) -> list[str]:
 
 def read_release(release: str, columns: list[str] | None = None) -> pd.DataFrame:
     paths = sorted((NFLVERSE / release).glob("*.parquet"))
+    if not paths:  # an optional input that was never downloaded: its features are simply missing
+        return pd.DataFrame(columns=columns)
     return pd.concat([pd.read_parquet(p, columns=columns) for p in paths], ignore_index=True)
+
+
+def load_expected(games: pd.DataFrame) -> pd.DataFrame:
+    """Expected receiving and rushing yards per player per game, from ffopportunity's weekly file."""
+    raw = read_release("ep_weekly", ["season", "week", "player_id", "posteam", "rec_yards_gained_exp",
+                                     "rush_yards_gained_exp"]).dropna(subset=["player_id", "week", "posteam"])
+    raw = raw.rename(columns={"player_id": "gsis_id", "posteam": "team", "rec_yards_gained_exp": "rec_yards_exp",
+                              "rush_yards_gained_exp": "rush_yards_exp"})
+    for col in ("season", "week"):
+        raw[col] = pd.to_numeric(raw[col], errors="coerce").astype("Int64").astype(float)
+    raw[EXPECTED_COLS] = raw[EXPECTED_COLS].apply(pd.to_numeric, errors="coerce")
+    per_game = raw.groupby(["season", "week", "team", "gsis_id"], as_index=False)[EXPECTED_COLS].sum()
+    schedule = team_games(games)[["season", "week", "team", "game_id"]].astype({"season": float, "week": float})
+    return per_game.merge(schedule, on=["season", "week", "team"], how="inner")[["gsis_id", "game_id"] + EXPECTED_COLS]
 
 
 def load_tables() -> dict[str, pd.DataFrame]:
@@ -97,7 +116,8 @@ def load_tables() -> dict[str, pd.DataFrame]:
     plays = plays[plays["play_type"].isin(["pass", "run"]) & plays["epa"].notna()]
     return {"games": games, "stats": stats, "snaps": snaps[["gsis_id", "game_id", "team", "offense_snaps",
                                                            "offense_pct"]],
-            "rosters": rosters, "injuries": injuries, "plays": plays, "depth": load_depth_charts(games)}
+            "rosters": rosters, "injuries": injuries, "plays": plays, "depth": load_depth_charts(games),
+            "expected": load_expected(games)}
 
 
 def load_depth_charts(games: pd.DataFrame) -> pd.DataFrame:
@@ -141,7 +161,7 @@ def truncate_tables(tables: dict[str, pd.DataFrame], cutoff: pd.Timestamp) -> di
     past_ids = set(games.loc[~later, "game_id"])
     games.loc[later, ["away_score", "home_score", "result", "total", "home_win"]] = np.nan
     out = dict(tables, games=games)
-    for name in ["stats", "snaps", "plays"]:
+    for name in ["stats", "snaps", "plays", "expected"]:
         out[name] = tables[name][tables[name]["game_id"].isin(past_ids)]
     return out
 
@@ -185,6 +205,7 @@ def player_history(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
                   .rename(col).reset_index().rename(columns={player: "gsis_id"}))
         hist = hist.merge(counts, on=["gsis_id", "game_id"], how="left")
         hist[col] = hist[col].fillna(0)
+    hist = hist.merge(tables["expected"].drop_duplicates(["gsis_id", "game_id"]), on=["gsis_id", "game_id"], how="left")
     hist = hist.merge(games[["game_id", "kickoff_utc"]], on="game_id", how="inner")
     hist = hist.sort_values(["gsis_id", "kickoff_utc"]).reset_index(drop=True)
     by_player = hist.groupby("gsis_id", sort=False)
@@ -365,6 +386,8 @@ def build_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     cand = candidates(tables)
     cand = attach_asof(cand, cand[["gsis_id", "kickoff_utc"]], hist, "gsis_id", PLAYER_STATE_COLS)
     cand["games_prior"] = cand["games_prior"].fillna(0)
+    cand["rec_yards_over_exp_last8"] = cand["receiving_yards_last8"] - cand["rec_yards_exp_last8"]
+    cand["rush_yards_over_exp_last8"] = cand["rushing_yards_last8"] - cand["rush_yards_exp_last8"]
     cand["days_since_last"] = (cand["kickoff_utc"] - cand["state_kickoff"]).dt.total_seconds() / 86400
     # played within the last few weeks; in Week 1 the last game is last season's, so allow the offseason gap
     cand["recent"] = (cand["days_since_last"] <= RECENT_DAYS) | (

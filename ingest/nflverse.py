@@ -16,6 +16,8 @@ log = logging.getLogger("nflverse")
 
 RELEASES = "https://github.com/nflverse/nflverse-data/releases/download"
 GAMES_CSV = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
+# expected yards per player-week from the ffverse opportunity model (free, updated in season)
+EP_WEEKLY = "https://github.com/ffverse/ffopportunity/releases/download/latest-data/ep_weekly_{season}.parquet"
 CURRENT_SEASON = 2026
 
 # release tag -> file name pattern; {season} is filled per season
@@ -39,6 +41,9 @@ def download_all(first_season: int, last_season: int) -> None:
         for season in range(first_season, last_season + 1):
             name = pattern.format(season=season)
             jobs.append((f"{RELEASES}/{tag}/{name}", out_dir / tag / name, season == CURRENT_SEASON))
+    for season in range(first_season, last_season + 1):
+        jobs.append((EP_WEEKLY.format(season=season), out_dir / "ep_weekly" / f"ep_weekly_{season}.parquet",
+                     season == CURRENT_SEASON))
     for tag, name in SINGLE_FILES.items():
         jobs.append((f"{RELEASES}/{tag}/{name}", out_dir / tag / name, True))
     jobs.append((GAMES_CSV, out_dir / "games" / "games.csv", True))

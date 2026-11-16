@@ -52,7 +52,8 @@ def test_score_markets_on_real_features():
     ladder = known.pivot(index=["gsis_id", "game_id"], columns="threshold", values="model_prob")
     assert (ladder[19.5] >= ladder[49.5]).all() and (ladder[49.5] >= ladder[89.5]).all()
     inactive = known[known["gameday_inactive"] == 1]
-    assert (inactive["model_prob"] == yards.PROB_FLOOR).all() and (inactive["model_mean_yards"] == 0).all()
+    assert (inactive["p_active"] < 0.05).all()                  # ruled out: flagged, not priced as a sure under,
+    assert (inactive["model_prob"] > yards.PROB_FLOOR).any()    # because both venues void his markets
     active = known[known["gameday_inactive"] == 0]
     clears_20 = active.loc[active["threshold"] == 19.5, "model_prob"]
     assert clears_20.between(0.05, 0.995).all() and clears_20.mean() > 0.5   # regular targets usually clear 20

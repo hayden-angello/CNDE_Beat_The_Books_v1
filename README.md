@@ -75,13 +75,33 @@ python -m pipeline.odds            # props as contracts, matched to games and pl
 python -m pipeline.board           # model vs. each book's price -> data/board/board.md
 ```
 
+The Kalshi and sportsbook collectors must run on your own machine: neither API answers from a
+cloud notebook or CI runner we have tried. Everything after collection runs anywhere.
+
 ## What the reports say
 
 | Report | Question | Answer so far |
 |---|---|---|
-| `reports/yards_eval.md` | Which changes to the yards model lower error on seasons it has not seen? | Usage, availability, context and current role do. Closing sportsbook lines add almost nothing and are left out. |
-| `reports/market_eval.md` | Does the model price Kalshi's markets better than Kalshi, and would betting its disagreements pay? | No. Kalshi is ahead on all three markets and simulated bets lose after fees. |
+| `reports/yards_eval.md` | Which changes to the yards model lower error on seasons it has not seen? | Usage, availability, context and current role do. Closing sportsbook lines and expected yards (ffopportunity) add almost nothing and are left out. |
+| `reports/market_eval.md` | Does the model price Kalshi's markets better than Kalshi, and would betting its disagreements pay? | No. Kalshi is ahead on all three markets and simulated bets lose after fees. Overs lose 5% to 21%; unders land between -3% and +3%, which is not distinguishable from zero. |
 | `reports/games_eval.md` | Does the game model beat the sportsbooks' closing lines? | No. It trails the line on win probability, margin and total in every season from 2018. |
+
+## Reading the edge board
+
+`data/board/board.md` lists the contracts where the model's probability is furthest above the
+break-even of a book's price, one row per player, market and side at the book with the best price.
+It is a list of disagreements to look into, not a list of bets: no rule in this repo has beaten
+its price in a backtest.
+
+The board has two parts. The first holds unders on players with no injury designation, at least
+17 career games and a game in the last 16 days, which is where the model has come closest to
+break-even. Everything else goes in the second part with the reason for caution written on the
+row: the bet is an over, the player is on the injury report, he has little history, he is coming
+off a layoff, or our data says he is out while a book is still pricing him. Those reasons come
+from `reports/market_eval.md`, not from judgment.
+
+Sportsbooks void a player prop when the player does not play, so the board's probabilities
+assume he plays and the chance that he sits is shown as a caution instead of being multiplied in.
 
 ## How the yardage model is judged
 
@@ -119,6 +139,13 @@ week's features change, which is how we know no feature looks ahead.
   announced before kickoff, so this is fair against a closing line but not against an early-week line.
 - **Team nicknames are ambiguous on Bluesky.** "Giants", "Cardinals", "Jets", "Bills" and "Panthers"
   also match other sports and ordinary words, so raw mention counts overstate NFL attention.
+- **A player who sits is not a NO.** Kalshi settled all 476 yard markets on game-day inactives with
+  its `scalar` result, not `no`, and sportsbooks void the bet. A price is about his yards if he
+  plays, so a model probability that multiplies in the chance he sits will lean under on every
+  injured player. Gold scores markets after inactives are announced, where that chance is 1.
+- **A book pricing a player is information.** Our injury and roster data can lag by days. When it
+  says a player is out and a sportsbook is still offering his line, the book is usually right, so
+  the board flags the row instead of treating a near-certain under as an edge.
 - **Rolling stats lag a player's current role.** The model trails the market most for players with
   few career games or a long layoff (see `evaluation.market_eval`).
 

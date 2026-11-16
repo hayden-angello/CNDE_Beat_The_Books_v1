@@ -47,6 +47,21 @@ A bet is placed when the model's edge after the spread and Kalshi's taker fee is
 | Game winner | Checkpoint model | 0.10 | 136 | -4.2% | -33.1% to +26.2% | 36.0% |
 | Game winner | Checkpoint model | 0.15 | 52 | -33.4% | -77.4% to +19.1% | 23.1% |
 
+## Overs and unders
+
+The current model's yardage bets from the table above, split by side. The edge board (pipeline.board) uses this to decide which disagreements to treat with caution.
+
+| Market | Side | Min. edge | Bets | ROI | 95% interval | Win rate | Avg. price paid |
+|---|---|---|---|---|---|---|---|
+| Receiving yards | over | 0.05 | 648 | -4.7% | -14.2% to +5.1% | 38.3% | 0.39 |
+| Receiving yards | under | 0.05 | 1,354 | -2.7% | -8.3% to +3.0% | 47.5% | 0.47 |
+| Receiving yards | over | 0.10 | 295 | -5.4% | -20.3% to +10.5% | 38.3% | 0.39 |
+| Receiving yards | under | 0.10 | 826 | -1.8% | -8.6% to +5.3% | 45.9% | 0.45 |
+| Rushing yards | over | 0.05 | 387 | -12.5% | -25.1% to +0.6% | 30.0% | 0.33 |
+| Rushing yards | under | 0.05 | 743 | +3.2% | -4.2% to +10.6% | 45.0% | 0.42 |
+| Rushing yards | over | 0.10 | 202 | -21.1% | -37.1% to -4.4% | 27.2% | 0.33 |
+| Rushing yards | under | 0.10 | 471 | +2.3% | -7.6% to +13.0% | 41.8% | 0.39 |
+
 ## Where the model trails the market
 
 Brier score by how much recent history the player has (lower is better; gap = model minus market).

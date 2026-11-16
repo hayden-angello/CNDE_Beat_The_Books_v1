@@ -1,16 +1,19 @@
 """The edge board: where the model and the sportsbooks disagree most on upcoming games.
 
 Run: python -m pipeline.board      (after ingest.nflverse, ingest.odds_api props and pipeline.odds)
-Writes data/board/board.csv (every contract) and data/board/board.md (the largest disagreements).
+Writes data/board/board.csv (every contract), data/board/board.md (the largest disagreements)
+and a dated copy of the csv under data/board/history/ for grading once the games are played.
 
 For every rushing and receiving yards contract a book is offering on a game not yet played, the
-yards model gives its probability of the over; the board compares that with the price's
-break-even on each side. edge = model probability of that side minus the break-even of its
-price, so a positive edge is a bet the model thinks is underpriced.
+yards model gives its probability of the over, given that the player plays (a book voids the
+bet if he does not). The board compares that with the price's break-even on each side:
+edge = model probability of that side minus the break-even of its price, so a positive edge is
+a bet the model thinks is underpriced.
 
 Read it as a list of disagreements, not a list of bets. On two seasons of Kalshi prices the
-model's disagreements lost money on overs and roughly broke even on unders
-(reports/market_eval.md), so the board is for paper tracking until that changes.
+model's overs lost 5% to 21% and its unders landed within a few points of break-even
+(reports/market_eval.md, "Overs and unders"), so board.md puts unders on established, healthy
+players first and writes the reason for caution on every other row.
 """
 from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
 
@@ -23,13 +26,15 @@ import pandas as pd
 from ingest import REPO_ROOT
 from pipeline import features as ft
 from pipeline import odds
-from pipeline.yards import FAMILY_TARGETS, LadderModel, apply_availability, model_features, training_rows
+from pipeline.yards import FAMILY_TARGETS, PROB_FLOOR, LadderModel, model_features, training_rows
 
 log = logging.getLogger("board")
 
 BOARD_DIR = REPO_ROOT / "data" / "board"
 INACTIVES_KNOWN_MINUTES = 90  # teams name their inactive players this long before kickoff
 PRICE_FLOOR = -300  # a heavier favourite than this can hit often and still never pay
+THIN_HISTORY_GAMES = 17  # fewer career games than this and the model trails the market badly
+LONG_LAYOFF_DAYS = 16  # longer than this since his last game and the model's picture of his role is stale
 FAMILY_LABEL = {"rec_yds": "receiving yards", "rush_yds": "rushing yards"}
 
 
@@ -57,49 +62,82 @@ def score(contracts: pd.DataFrame, features: pd.DataFrame, now: pd.Timestamp) ->
                 continue
             model = LadderModel(model_features(mode)).fit(training_rows(features, family, season),
                                                           FAMILY_TARGETS[family][0])
-            p_active = part_rows[f"p_active_{mode}"].fillna(1.0).to_numpy()
+            # A sportsbook voids a player prop when the player does not play, so the price is a bet on
+            # his yards given that he plays: P(active) is shown as a warning, not multiplied in.
             scored = part_rows.assign(
-                information=mode, p_active=p_active,
-                model_p_over=apply_availability(model.prob_over(part_rows, part_rows["line"]), p_active),
-                model_yards=model.mean(part_rows) * p_active)
+                information=mode, p_active=part_rows[f"p_active_{mode}"].fillna(1.0).to_numpy(),
+                model_p_over=np.clip(model.prob_over(part_rows, part_rows["line"]), PROB_FLOOR, 1 - PROB_FLOOR),
+                model_yards=model.mean(part_rows))
             out.append(scored)
     if not out:
         return pd.DataFrame()
-    board = pd.concat(out, ignore_index=True)
-    board["over_edge"] = board["model_p_over"] - board["over_breakeven"]
-    board["under_edge"] = (1 - board["model_p_over"]) - board["under_breakeven"]
-    over_ok = board["over_price"] >= PRICE_FLOOR
-    under_ok = board["under_price"] >= PRICE_FLOOR
-    board["over_edge"], board["under_edge"] = board["over_edge"].where(over_ok), board["under_edge"].where(under_ok)
-    take_over = board["over_edge"].fillna(-9) >= board["under_edge"].fillna(-9)
-    board["side"] = np.where(take_over, "over", "under")
-    board["edge"] = np.where(take_over, board["over_edge"], board["under_edge"])
-    board["price"] = np.where(take_over, board["over_price"], board["under_price"])
-    board["breakeven"] = np.where(take_over, board["over_breakeven"], board["under_breakeven"])
-    board["model_p_side"] = np.where(take_over, board["model_p_over"], 1 - board["model_p_over"])
+    board = pd.concat(out, ignore_index=True).copy()
+    over_edge = (board["model_p_over"] - board["over_breakeven"]).where(board["over_price"] >= PRICE_FLOOR)
+    under_edge = ((1 - board["model_p_over"]) - board["under_breakeven"]).where(board["under_price"] >= PRICE_FLOOR)
+    take_over = over_edge.fillna(-9) >= under_edge.fillna(-9)
+    board = board.assign(
+        side=np.where(take_over, "over", "under"), edge=np.where(take_over, over_edge, under_edge),
+        price=np.where(take_over, board["over_price"], board["under_price"]),
+        breakeven=np.where(take_over, board["over_breakeven"], board["under_breakeven"]),
+        model_p_side=np.where(take_over, board["model_p_over"], 1 - board["model_p_over"]))
+    board["flags"] = flags(board)
     keep = ["kickoff_utc", "game_id", "full_name", "team", "opponent", "position", "family", "book", "is_alt", "line",
-            "side", "price", "breakeven", "model_p_side", "edge", "model_yards", "market_p_over", "model_p_over",
-            "over_price", "under_price", "p_active", "information", "report_code", "depth_rank", "fetched_at",
-            "gsis_id"]
+            "side", "price", "breakeven", "model_p_side", "edge", "flags", "model_yards", "market_p_over",
+            "model_p_over", "over_price", "under_price", "p_active", "information", "report_code", "depth_rank",
+            "games_prior", "days_since_last", "fetched_at", "gsis_id"]
     return board.dropna(subset=["edge"])[keep].sort_values("edge", ascending=False).reset_index(drop=True)
+
+
+def flags(board: pd.DataFrame) -> pd.Series:
+    """Reasons to distrust a disagreement, from where the model has trailed the market in backtests.
+
+    Each one marks a case where the price probably reflects something the model cannot see. A row
+    with no flag is an under on an established, healthy player: the model's least-bad spot so far.
+    """
+    reasons = [
+        (board["p_active"] < 0.5, "our data says he is out, but a book is pricing him"),
+        (board["side"] == "over", "model overs lost in the backtest"),
+        (board["report_code"] > 0, "on the injury report"),
+        (board["games_prior"].fillna(0) < THIN_HISTORY_GAMES, "few career games"),
+        (board["days_since_last"].fillna(999) > LONG_LAYOFF_DAYS, "long layoff"),
+    ]
+    out = pd.Series("", index=board.index)
+    for mask, text in reasons:
+        out = out.where(~mask, out + np.where(out == "", "", "; ") + text)
+    return out
 
 
 def write(board: pd.DataFrame, top: int) -> None:
     BOARD_DIR.mkdir(parents=True, exist_ok=True)
     board.to_csv(BOARD_DIR / "board.csv", index=False)
-    # one line per player and market: the best-priced book for the side the model prefers
-    best = board.sort_values("edge", ascending=False).drop_duplicates(["gsis_id", "family", "side"]).head(top)
+    # keep every board as it stood, so its rows can be graded against results and closing prices later
+    history = BOARD_DIR / "history"
+    history.mkdir(exist_ok=True)
+    board.to_csv(history / f"board_{board['fetched_at'].max():%Y%m%dT%H%MZ}.csv", index=False)
+    # one line per player, market and side: the book whose price gives the model's side the most edge
+    best = board.sort_values("edge", ascending=False).drop_duplicates(["gsis_id", "family", "side"])
+    best = best[best["edge"] > 0]
+    header = ["| Player | Game | Market | Bet | Price | Book | Break-even | Model | Edge | Model yards | Caution |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
+
+    def table(rows: pd.DataFrame) -> list[str]:
+        return header + [
+            f"| {r.full_name} ({r.position}) | {r.team} vs {r.opponent} | {FAMILY_LABEL[r.family]} | "
+            f"{r.side} {r.line:g}{' (alt)' if r.is_alt else ''} | {r.price:+.0f} | {r.book} | {r.breakeven:.1%} | "
+            f"{r.model_p_side:.1%} | {r.edge:+.1%} | {r.model_yards:.0f} | {r.flags} |" for r in rows.itertuples()]
+
+    clean, flagged = best[best["flags"] == ""], best[best["flags"] != ""]
     lines = ["# Edge board", "",
-             f"{len(board):,} contracts on {board['game_id'].nunique()} games, prices as of "
-             f"{board['fetched_at'].max():%Y-%m-%d %H:%M} UTC. Edge is the model's probability of that side minus "
-             "the price's break-even. These are disagreements to track on paper, not bets: in the backtest the "
-             "model's overs lost money and its unders roughly broke even.", "",
-             "| Player | Game | Market | Bet | Price | Book | Break-even | Model | Edge | Model yards |",
-             "|---|---|---|---|---|---|---|---|---|---|"]
-    for row in best.itertuples():
-        lines.append(f"| {row.full_name} ({row.position}) | {row.team} vs {row.opponent} | {FAMILY_LABEL[row.family]} | "
-                     f"{row.side} {row.line:g} | {row.price:+.0f} | {row.book} | {row.breakeven:.1%} | "
-                     f"{row.model_p_side:.1%} | {row.edge:+.1%} | {row.model_yards:.0f} |")
+             f"{len(board):,} contracts on {board['game_id'].nunique()} game(s), prices as of "
+             f"{board['fetched_at'].max():%Y-%m-%d %H:%M} UTC. Edge is the model's probability of that side, given the "
+             "player plays, minus the price's break-even. These are disagreements to look into and track on paper, "
+             "not bets: no rule here has beaten its price in a backtest.", "",
+             "## Unders on established, healthy players", "",
+             "The model's least-bad spot so far: no injury designation, a real track record, playing recently.", ""]
+    lines += table(clean.head(top)) if len(clean) else ["None on this slate."]
+    lines += ["", "## Everything else", "",
+              "Each of these has a known reason the price may be right and the model wrong.", ""]
+    lines += table(flagged.head(top)) if len(flagged) else ["None on this slate."]
     (BOARD_DIR / "board.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

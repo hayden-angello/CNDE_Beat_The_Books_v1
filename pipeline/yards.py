@@ -108,6 +108,11 @@ def score_markets(markets: pd.DataFrame, features: pd.DataFrame, mode: str = "pr
     `markets` needs gsis_id, game_id, family, season and threshold. Markets in season S are scored
     by a model fitted on seasons before S. A market whose player is not in the feature table
     (not on that week's roster as a skill player) is left as NaN for the caller to handle.
+
+    model_prob is the probability given that the player plays, because that is what a price is
+    about: Kalshi settles a game-day inactive's markets without a yes/no result and sportsbooks
+    void the bet. p_active is returned alongside so a caller can see when that condition is in
+    doubt; apply_availability gives the unconditional forecast for scoring against outcomes.
     """
     cols, key = model_features(mode), ["gsis_id", "game_id"]
     out = markets.copy()
@@ -120,7 +125,8 @@ def score_markets(markets: pd.DataFrame, features: pd.DataFrame, mode: str = "pr
             continue
         model = LadderModel(cols).fit(training_rows(features, family, int(season)), FAMILY_TARGETS[family][0])
         p_active = rows[f"p_active_{mode}"].fillna(1.0).to_numpy()
-        out.loc[rows["index"], "model_prob"] = apply_availability(model.prob_over(rows, rows["threshold"]), p_active)
-        out.loc[rows["index"], "model_mean_yards"] = model.mean(rows) * p_active
+        out.loc[rows["index"], "model_prob"] = np.clip(model.prob_over(rows, rows["threshold"]),
+                                                       PROB_FLOOR, 1 - PROB_FLOOR)
+        out.loc[rows["index"], "model_mean_yards"] = model.mean(rows)
         out.loc[rows["index"], "p_active"] = p_active
     return out

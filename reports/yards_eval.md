@@ -17,8 +17,9 @@ Populations: *market-like* is every listed player with a current role, including
 | (7) | Ladder + availability: injury report, missing teammates, QB status | 0.1268 | 0.3890 | 19.80 | -0.00086 (-0.00131 to -0.00040) | (6) |
 | (8) | Ladder + team and opponent context | 0.1265 | 0.3881 | 19.85 | -0.00035 (-0.00073 to +0.00004) | (7) |
 | (9) | Ladder + current role: depth chart, draft position, experience (the model kept) | 0.1259 | 0.3864 | 19.78 | -0.00062 (-0.00102 to -0.00021) | (8) |
-| (10) | Kept model + closing sportsbook spread and total (not kept) | 0.1255 | 0.3855 | 19.69 | -0.00037 (-0.00070 to -0.00004) | (9) |
-| (11) | Kept model without game-day inactives (Friday information) | 0.1295 | 0.3975 | 20.23 | +0.00360 (+0.00302 to +0.00414) | (9) |
+| (10) | Kept model + expected yards from the player's chances (not kept) | 0.1258 | 0.3862 | 19.81 | -0.00011 (-0.00041 to +0.00017) | (9) |
+| (11) | Kept model + closing sportsbook spread and total (not kept) | 0.1255 | 0.3855 | 19.69 | -0.00037 (-0.00070 to -0.00004) | (9) |
+| (12) | Kept model without game-day inactives (Friday information) | 0.1295 | 0.3975 | 20.23 | +0.00360 (+0.00302 to +0.00414) | (9) |
 
 ## Receiving yards, played (11,259 player-games, 1,004 games)
 
@@ -33,8 +34,9 @@ Populations: *market-like* is every listed player with a current role, including
 | (7) | Ladder + availability: injury report, missing teammates, QB status | 0.1373 | 0.4206 | 21.41 | -0.00090 (-0.00138 to -0.00042) | (6) |
 | (8) | Ladder + team and opponent context | 0.1369 | 0.4197 | 21.46 | -0.00036 (-0.00078 to +0.00007) | (7) |
 | (9) | Ladder + current role: depth chart, draft position, experience (the model kept) | 0.1363 | 0.4179 | 21.38 | -0.00065 (-0.00108 to -0.00021) | (8) |
-| (10) | Kept model + closing sportsbook spread and total (not kept) | 0.1360 | 0.4170 | 21.29 | -0.00034 (-0.00071 to +0.00001) | (9) |
-| (11) | Kept model without game-day inactives (Friday information) | 0.1375 | 0.4211 | 21.24 | +0.00118 (+0.00069 to +0.00166) | (9) |
+| (10) | Kept model + expected yards from the player's chances (not kept) | 0.1362 | 0.4176 | 21.41 | -0.00011 (-0.00044 to +0.00019) | (9) |
+| (11) | Kept model + closing sportsbook spread and total (not kept) | 0.1360 | 0.4170 | 21.29 | -0.00034 (-0.00071 to +0.00001) | (9) |
+| (12) | Kept model without game-day inactives (Friday information) | 0.1375 | 0.4211 | 21.24 | +0.00118 (+0.00069 to +0.00166) | (9) |
 
 ## Rushing yards, market-like (5,912 player-games, 1,004 games)
 
@@ -49,8 +51,9 @@ Populations: *market-like* is every listed player with a current role, including
 | (7) | Ladder + availability: injury report, missing teammates, QB status | 0.1192 | 0.3683 | 19.38 | -0.00158 (-0.00237 to -0.00072) | (6) |
 | (8) | Ladder + team and opponent context | 0.1184 | 0.3663 | 19.42 | -0.00075 (-0.00131 to -0.00016) | (7) |
 | (9) | Ladder + current role: depth chart, draft position, experience (the model kept) | 0.1173 | 0.3629 | 19.35 | -0.00114 (-0.00175 to -0.00050) | (8) |
-| (10) | Kept model + closing sportsbook spread and total (not kept) | 0.1175 | 0.3635 | 19.27 | +0.00021 (-0.00026 to +0.00072) | (9) |
-| (11) | Kept model without game-day inactives (Friday information) | 0.1216 | 0.3770 | 19.64 | +0.00432 (+0.00315 to +0.00548) | (9) |
+| (10) | Kept model + expected yards from the player's chances (not kept) | 0.1172 | 0.3629 | 19.40 | -0.00008 (-0.00053 to +0.00040) | (9) |
+| (11) | Kept model + closing sportsbook spread and total (not kept) | 0.1175 | 0.3635 | 19.27 | +0.00021 (-0.00026 to +0.00072) | (9) |
+| (12) | Kept model without game-day inactives (Friday information) | 0.1216 | 0.3770 | 19.64 | +0.00432 (+0.00315 to +0.00548) | (9) |
 
 ## Rushing yards, played (5,053 player-games, 1,004 games)
 
@@ -65,5 +68,6 @@ Populations: *market-like* is every listed player with a current role, including
 | (7) | Ladder + availability: injury report, missing teammates, QB status | 0.1325 | 0.4087 | 21.42 | -0.00105 (-0.00194 to -0.00012) | (6) |
 | (8) | Ladder + team and opponent context | 0.1317 | 0.4066 | 21.46 | -0.00075 (-0.00140 to -0.00008) | (7) |
 | (9) | Ladder + current role: depth chart, draft position, experience (the model kept) | 0.1309 | 0.4039 | 21.41 | -0.00083 (-0.00152 to -0.00009) | (8) |
-| (10) | Kept model + closing sportsbook spread and total (not kept) | 0.1311 | 0.4046 | 21.32 | +0.00021 (-0.00035 to +0.00079) | (9) |
-| (11) | Kept model without game-day inactives (Friday information) | 0.1334 | 0.4112 | 20.97 | +0.00248 (+0.00150 to +0.00347) | (9) |
+| (10) | Kept model + expected yards from the player's chances (not kept) | 0.1308 | 0.4039 | 21.46 | -0.00011 (-0.00062 to +0.00045) | (9) |
+| (11) | Kept model + closing sportsbook spread and total (not kept) | 0.1311 | 0.4046 | 21.32 | +0.00021 (-0.00035 to +0.00079) | (9) |
+| (12) | Kept model without game-day inactives (Friday information) | 0.1334 | 0.4112 | 20.97 | +0.00248 (+0.00150 to +0.00347) | (9) |

@@ -24,6 +24,7 @@ log = logging.getLogger("market_eval")
 GOLD = REPO_ROOT / "data" / "gold" / "gold_market_vs_model.parquet"
 REPORTS = REPO_ROOT / "reports"
 EDGES = [0.03, 0.05, 0.10, 0.15]
+SIDE_EDGES = [0.05, 0.10]
 MODELS = {"Current model": "model_prob", "Checkpoint model": "baseline_prob"}
 LADDERS = {"rec_yds": "Receiving yards", "rush_yds": "Rushing yards"}
 FAMILIES = {**LADDERS, "game_winner": "Game winner"}
@@ -61,6 +62,19 @@ def roi_table(gold: pd.DataFrame) -> list[dict]:
                 bets = market.simulate_bets(part.assign(model_prob=part[col]), min_edge=edge,
                                             one_per_ladder=family != "game_winner")
                 rows.append({"family": family, "model": label, "min_edge": edge, **market.summarize_bets(bets)})
+    return rows
+
+
+def roi_by_side(gold: pd.DataFrame) -> list[dict]:
+    """The current model's simulated yardage bets split into overs (buy YES) and unders (buy NO)."""
+    rows = []
+    quotes = gold.rename(columns={"market_prob": "close_mid"})
+    for family in LADDERS:
+        for edge in SIDE_EDGES:
+            bets = market.simulate_bets(quotes[quotes["family"] == family], min_edge=edge)
+            for side, label in (("yes", "over"), ("no", "under")):
+                rows.append({"family": family, "side": label, "min_edge": edge,
+                             **market.summarize_bets(bets[bets["side"] == side])})
     return rows
 
 
@@ -108,6 +122,16 @@ def write_markdown(out: dict) -> None:
             lines.append(f"| {names[row['family']]} | {row['model']} | {row['min_edge']:.2f} | {row['bets']:,} | "
                          f"{row['roi']:+.1%} | {row['roi_ci95'][0]:+.1%} to {row['roi_ci95'][1]:+.1%} | "
                          f"{row['win_rate']:.1%} |")
+    lines += ["", "## Overs and unders", "",
+              "The current model's yardage bets from the table above, split by side. The edge board "
+              "(pipeline.board) uses this to decide which disagreements to treat with caution.", "",
+              "| Market | Side | Min. edge | Bets | ROI | 95% interval | Win rate | Avg. price paid |",
+              "|---|---|---|---|---|---|---|---|"]
+    for row in out["roi_by_side"]:
+        if row["bets"]:
+            lines.append(f"| {names[row['family']]} | {row['side']} | {row['min_edge']:.2f} | {row['bets']:,} | "
+                         f"{row['roi']:+.1%} | {row['roi_ci95'][0]:+.1%} to {row['roi_ci95'][1]:+.1%} | "
+                         f"{row['win_rate']:.1%} | {row['avg_price']:.2f} |")
     lines += ["", "## Where the model trails the market", "",
               "Brier score by how much recent history the player has (lower is better; gap = model minus market).", "",
               "| Split | Group | Market | Markets | Model | Kalshi | Gap |", "|---|---|---|---|---|---|---|"]
@@ -123,7 +147,8 @@ def main() -> None:
     out = {"setup": {"liquid_markets": int(len(gold)), "seasons": sorted(int(s) for s in gold["season"].unique()),
                      "taker_fee_rate": market.KALSHI_TAKER_RATE, "contracts_per_bet": 100,
                      "entry": "last hourly candle before kickoff (Gold snapshot)"},
-           "headline": headline(gold), "roi": roi_table(gold), "gap_by_situation": gap_by_situation(gold)}
+           "headline": headline(gold), "roi": roi_table(gold), "roi_by_side": roi_by_side(gold),
+           "gap_by_situation": gap_by_situation(gold)}
     (REPORTS / "market_eval.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     write_markdown(out)
     print((REPORTS / "market_eval.md").read_text())

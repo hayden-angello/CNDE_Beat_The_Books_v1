@@ -616,6 +616,152 @@
       "beat_close_rate": 0.0
     }
   ],
+  "roi_by_side": [
+    {
+      "family": "rec_yds",
+      "side": "over",
+      "min_edge": 0.05,
+      "bets": 648,
+      "games": 257,
+      "staked": 260.08,
+      "pnl": -12.08,
+      "roi": -0.0465,
+      "win_rate": 0.3827,
+      "avg_price": 0.3863,
+      "roi_ci95": [
+        -0.1424,
+        0.0511
+      ],
+      "avg_clv": -0.0133,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rec_yds",
+      "side": "under",
+      "min_edge": 0.05,
+      "bets": 1354,
+      "games": 321,
+      "staked": 660.85,
+      "pnl": -17.85,
+      "roi": -0.027,
+      "win_rate": 0.4749,
+      "avg_price": 0.4719,
+      "roi_ci95": [
+        -0.0834,
+        0.0299
+      ],
+      "avg_clv": -0.0125,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rec_yds",
+      "side": "over",
+      "min_edge": 0.1,
+      "bets": 295,
+      "games": 171,
+      "staked": 119.47,
+      "pnl": -6.47,
+      "roi": -0.0542,
+      "win_rate": 0.3831,
+      "avg_price": 0.3892,
+      "roi_ci95": [
+        -0.2029,
+        0.1046
+      ],
+      "avg_clv": -0.0137,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rec_yds",
+      "side": "under",
+      "min_edge": 0.1,
+      "bets": 826,
+      "games": 292,
+      "staked": 385.79,
+      "pnl": -6.79,
+      "roi": -0.0176,
+      "win_rate": 0.4588,
+      "avg_price": 0.4507,
+      "roi_ci95": [
+        -0.0858,
+        0.0534
+      ],
+      "avg_clv": -0.0127,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rush_yds",
+      "side": "over",
+      "min_edge": 0.05,
+      "bets": 387,
+      "games": 223,
+      "staked": 132.58,
+      "pnl": -16.58,
+      "roi": -0.125,
+      "win_rate": 0.2997,
+      "avg_price": 0.3285,
+      "roi_ci95": [
+        -0.2505,
+        0.0061
+      ],
+      "avg_clv": -0.0127,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rush_yds",
+      "side": "under",
+      "min_edge": 0.05,
+      "bets": 743,
+      "games": 304,
+      "staked": 323.77,
+      "pnl": 10.23,
+      "roi": 0.0316,
+      "win_rate": 0.4495,
+      "avg_price": 0.4206,
+      "roi_ci95": [
+        -0.0423,
+        0.1062
+      ],
+      "avg_clv": -0.0128,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rush_yds",
+      "side": "over",
+      "min_edge": 0.1,
+      "bets": 202,
+      "games": 149,
+      "staked": 69.73,
+      "pnl": -14.73,
+      "roi": -0.2113,
+      "win_rate": 0.2723,
+      "avg_price": 0.3306,
+      "roi_ci95": [
+        -0.3715,
+        -0.0436
+      ],
+      "avg_clv": -0.0119,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rush_yds",
+      "side": "under",
+      "min_edge": 0.1,
+      "bets": 471,
+      "games": 256,
+      "staked": 192.54,
+      "pnl": 4.46,
+      "roi": 0.0232,
+      "win_rate": 0.4183,
+      "avg_price": 0.3934,
+      "roi_ci95": [
+        -0.0756,
+        0.1299
+      ],
+      "avg_clv": -0.0127,
+      "beat_close_rate": 0.0
+    }
+  ],
   "gap_by_situation": [
     {
       "split": "career_games",

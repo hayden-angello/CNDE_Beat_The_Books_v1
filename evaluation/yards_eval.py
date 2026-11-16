@@ -55,6 +55,7 @@ VARIANTS = {
     "ladder_context": ("Ladder + team and opponent context", "ladder_avail"),
     "ladder_role": ("Ladder + current role: depth chart, draft position, experience (the model kept)",
                     "ladder_context"),
+    "ladder_expected": ("Kept model + expected yards from the player's chances (not kept)", "ladder_role"),
     "ladder_lines": ("Kept model + closing sportsbook spread and total (not kept)", "ladder_role"),
     "ladder_friday": ("Kept model without game-day inactives (Friday information)", "ladder_role"),
 }
@@ -67,6 +68,7 @@ LADDER_SETUPS = {
     "ladder_avail": (ft.GROUP_BASE + ft.GROUP_USAGE + _PREGAME, "pregame"),
     "ladder_context": (ft.GROUP_BASE + ft.GROUP_USAGE + _PREGAME + ft.GROUP_CONTEXT, "pregame"),
     "ladder_role": (model_features("pregame"), "pregame"),
+    "ladder_expected": (model_features("pregame") + ft.GROUP_EXPECTED, "pregame"),
     "ladder_lines": (model_features("pregame") + ft.GROUP_LINES, "pregame"),
     "ladder_friday": (model_features("friday"), "friday"),
 }

@@ -48,6 +48,40 @@ def test_prices_become_two_sided_contracts_with_break_evens(tmp_path, monkeypatc
     assert odds.profit_per_dollar(pd.Series([-110.0, 150.0])).tolist() == pytest.approx([100 / 110, 1.5])
 
 
+def test_flags_name_each_reason_to_distrust_a_row():
+    rows = pd.DataFrame({"p_active": [0.99, 0.99, 0.2, 0.99], "side": ["under", "over", "under", "under"],
+                         "report_code": [0, 0, 3, 0], "games_prior": [40, 40, 40, 5],
+                         "days_since_last": [7, 7, 60, np.nan]})
+    assert board.flags(rows).tolist() == [
+        "",                                                          # an under on a healthy regular: nothing to say
+        "model overs lost in the backtest",
+        "our data says he is out, but a book is pricing him; on the injury report; long layoff",
+        "few career games; long layoff"]                             # never played counts as a long layoff
+
+
+def test_board_file_keeps_unflagged_unders_apart_and_one_row_per_player_side(tmp_path, monkeypatch):
+    def row(name, gsis, side, line, price, book, edge, flag):
+        return {"kickoff_utc": pd.Timestamp("2026-11-22 21:25", tz="UTC"), "game_id": "2026_11_DAL_PHI",
+                "full_name": name, "team": "PHI", "opponent": "DAL", "position": "WR", "family": "rec_yds",
+                "book": book, "is_alt": False, "line": line, "side": side, "price": price, "breakeven": 0.52,
+                "model_p_side": 0.52 + edge, "edge": edge, "flags": flag, "model_yards": 50.0, "gsis_id": gsis,
+                "fetched_at": pd.Timestamp("2026-11-20 18:00", tz="UTC")}
+    scored = pd.DataFrame([
+        row("Steady Vet", "00-1", "under", 60.5, -110, "draftkings", 0.08, ""),
+        row("Steady Vet", "00-1", "under", 61.5, -115, "fanduel", 0.05, ""),          # same bet, worse price
+        row("Hot Rookie", "00-2", "over", 40.5, 120, "betmgm", 0.12, "model overs lost in the backtest"),
+        row("No Edge", "00-3", "under", 30.5, -110, "draftkings", -0.02, "")])
+    monkeypatch.setattr(board, "BOARD_DIR", tmp_path)
+    board.write(scored, top=10)
+    text = (tmp_path / "board.md").read_text(encoding="utf-8")
+    clean, flagged = text.split("## Everything else")
+    assert "Steady Vet" in clean and "draftkings" in clean and "fanduel" not in clean
+    assert "Hot Rookie" in flagged and "Hot Rookie" not in clean
+    assert "No Edge" not in text                                    # the model agrees with the price: not a row
+    assert len(pd.read_csv(tmp_path / "board.csv")) == 4            # the csv keeps every contract
+    assert [f.name for f in (tmp_path / "history").iterdir()] == ["board_20261120T1800Z.csv"]   # kept for grading
+
+
 @pytest.mark.skipif(not (ft.NFLVERSE / "pbp").exists(), reason="nflverse landing data not downloaded")
 def test_board_scores_contracts_on_an_upcoming_game():
     features = ft.build_features(ft.load_tables())
@@ -78,3 +112,6 @@ def test_board_scores_contracts_on_an_upcoming_game():
     expected = row["model_p_over"] if row["side"] == "over" else 1 - row["model_p_over"]
     assert row["edge"] == pytest.approx(expected - row["breakeven"])
     assert scored["edge"].is_monotonic_decreasing
+    overs = scored[scored["side"] == "over"]
+    assert overs["flags"].str.contains("model overs lost").all()   # every over carries the backtest warning
+    assert scored["p_active"].between(0, 1).all()
