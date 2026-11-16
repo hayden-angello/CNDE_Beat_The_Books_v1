@@ -1,0 +1,196 @@
+{
+  "grain": {
+    "dim_team": {
+      "rows": 35,
+      "key": [
+        "team_abbr"
+      ],
+      "duplicate_keys": 0,
+      "ok": true
+    },
+    "dim_game": {
+      "rows": 3300,
+      "key": [
+        "game_id"
+      ],
+      "duplicate_keys": 0,
+      "ok": true
+    },
+    "dim_player": {
+      "rows": 30139,
+      "key": [
+        "player_sk"
+      ],
+      "duplicate_keys": 0,
+      "ok": true
+    },
+    "fact_player_game": {
+      "rows": 210174,
+      "key": [
+        "gsis_id",
+        "game_id"
+      ],
+      "duplicate_keys": 0,
+      "ok": true
+    },
+    "dim_market": {
+      "rows": 41361,
+      "key": [
+        "ticker"
+      ],
+      "duplicate_keys": 0,
+      "ok": true
+    },
+    "fact_market_price": {
+      "rows": 2009375,
+      "key": [
+        "ticker",
+        "period_end_ts"
+      ],
+      "duplicate_keys": 0,
+      "ok": true
+    }
+  },
+  "null_rates": {
+    "dim_game": {
+      "away_score": 0.0376,
+      "home_score": 0.0376,
+      "result": 0.0376,
+      "total": 0.0376,
+      "home_win": 0.0376,
+      "spread_line": 0.033,
+      "total_line": 0.033,
+      "home_moneyline": 0.0333,
+      "away_moneyline": 0.0333,
+      "vegas_home_prob": 0.0333,
+      "roof": 0.0058
+    },
+    "dim_market": {
+      "game_id": 0.0066,
+      "season": 0.0066,
+      "week": 0.0066,
+      "kickoff_utc": 0.0066,
+      "side_team": 0.9744,
+      "player_name": 0.0256,
+      "jersey_number": 0.0277,
+      "player_team": 0.0273,
+      "gsis_id": 0.0273,
+      "match_method": 0.0273,
+      "threshold": 0.0256,
+      "outcome": 0.0144
+    },
+    "fact_player_game": {
+      "gsis_id": 0.0012,
+      "player_display_name": 0.0012,
+      "position": 0.0012,
+      "rushing_epa": 0.8762,
+      "receiving_epa": 0.7569
+    },
+    "gold_market_vs_model": {
+      "gsis_id": 0.0333,
+      "player_name": 0.0333,
+      "side_team": 0.9667,
+      "is_home_side": 0.9667,
+      "threshold": 0.0333,
+      "vegas_prob": 0.9667,
+      "model_mean_yards": 0.0333,
+      "actual_yards": 0.0528
+    }
+  },
+  "reconciliation": {
+    "kalshi_market_records_landing": 43628,
+    "kalshi_unique_tickers_landing": 41361,
+    "dim_market_rows": 41361,
+    "markets_reconcile": true,
+    "duplicate_records_across_tiers": 2267,
+    "candle_files_landing": 32006,
+    "candle_rows_landing": 2196749,
+    "fact_market_price_rows": 2009375,
+    "candles_reconcile": false,
+    "nflverse_games_2015_on": 3300
+  },
+  "coverage": {
+    "game_winner": {
+      "2025": {
+        "games_played": 285,
+        "games_with_markets": 281,
+        "first_week_covered": 1
+      },
+      "2026": {
+        "games_played": 148,
+        "games_with_markets": 148,
+        "first_week_covered": 1
+      }
+    },
+    "rec_yds": {
+      "2025": {
+        "games_played": 285,
+        "games_with_markets": 204,
+        "first_week_covered": 5
+      },
+      "2026": {
+        "games_played": 148,
+        "games_with_markets": 148,
+        "first_week_covered": 1
+      }
+    },
+    "rush_yds": {
+      "2025": {
+        "games_played": 285,
+        "games_with_markets": 199,
+        "first_week_covered": 5
+      },
+      "2026": {
+        "games_played": 148,
+        "games_with_markets": 148,
+        "first_week_covered": 1
+      }
+    },
+    "rungs_per_player_game": 6.0,
+    "threshold_range": {
+      "rec_yds": [
+        -0.5,
+        39.5,
+        204.5
+      ],
+      "rush_yds": [
+        0.5,
+        39.5,
+        209.5
+      ]
+    },
+    "unmatched_game_tickers_sample": [
+      "KXNFLGAME-26AUG28NYGNYJ",
+      "KXNFLGAME-26AUG28TBJAC",
+      "KXNFLGAME-26AUG28ARIGB",
+      "KXNFLGAME-26AUG27PITBUF",
+      "KXNFLGAME-26AUG27NECLE",
+      "KXNFLGAME-26AUG28SEAKC",
+      "KXNFLGAME-26AUG28CINPHI",
+      "KXNFLGAME-26AUG28NODAL",
+      "KXNFLGAME-26AUG28MINDEN",
+      "KXNFLGAME-26AUG29DETIND"
+    ]
+  },
+  "outcome_agreement": {
+    "rec_yds": {
+      "markets_checked": 14492,
+      "agreement": 1.0,
+      "disagree_sample": []
+    },
+    "rush_yds": {
+      "markets_checked": 9659,
+      "agreement": 1.0,
+      "disagree_sample": []
+    },
+    "game_winner": {
+      "markets_checked": 850,
+      "agreement": 1.0
+    }
+  },
+  "api_spot_check": {
+    "markets_checked": 30,
+    "field_mismatches": [],
+    "sample_tickers_with_candles": 22
+  }
+}
