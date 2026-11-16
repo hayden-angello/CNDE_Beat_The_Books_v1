@@ -34,6 +34,8 @@ EFFICIENCY_WINDOW = 16
 RECENT_DAYS = 35  # a missing teammate only "vacates" usage if he played within this many days
 OFFSEASON_DAYS = 270
 DEPTH_MAX_AGE_DAYS = 21  # a depth chart older than this says nothing about this week
+UPCOMING_DAYS = 8  # how far past the last finished game to build rows for games not yet played
+MIN_CELL_GAMES = 30  # fewest past games behind a P(active) rate before a coarser group is used
 NOT_ON_DEPTH_CHART = 9.0  # rank given to a player his team's current chart leaves off
 MODES = ["friday", "pregame"]
 
@@ -86,7 +88,7 @@ def load_tables() -> dict[str, pd.DataFrame]:
     snaps = read_release("snap_counts", ["game_id", "pfr_player_id", "team", "offense_snaps", "offense_pct"])
     snaps = snaps.merge(ids.drop_duplicates("pfr_id"), left_on="pfr_player_id", right_on="pfr_id", how="inner")
     rosters = read_release("weekly_rosters", ["season", "week", "team", "gsis_id", "position", "status",
-                                              "draft_number", "years_exp"])
+                                              "draft_number", "years_exp", "full_name"])
     for col in ("draft_number", "years_exp"):  # stored as text in some seasons
         rosters[col] = pd.to_numeric(rosters[col], errors="coerce")
     injuries = read_release("injuries", ["season", "week", "gsis_id", "report_status", "practice_status"])
@@ -249,10 +251,34 @@ def candidates(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     rosters["inactive_known"] = labeled
     rosters["status_rank"] = rosters["status"].map({"ACT": 0, "INA": 1, "RES": 2})
     rosters = rosters.sort_values("status_rank").drop_duplicates(["season", "week", "gsis_id"])
-    cand = rosters.merge(team_games(tables["games"]), on=["season", "week", "team"], how="inner")
+    schedule = team_games(tables["games"])
+    cand = rosters.merge(schedule, on=["season", "week", "team"], how="inner")
+    cand = pd.concat([cand, upcoming_candidates(rosters, schedule, cand)], ignore_index=True)
     cand["position_code"] = cand["position"].map(POSITION_CODES)
     cand["listed"] = cand["status"].isin(["ACT", "INA"])  # reserve players are never a betting market
     return cand.drop(columns="status_rank").reset_index(drop=True)
+
+
+def upcoming_candidates(rosters: pd.DataFrame, schedule: pd.DataFrame, cand: pd.DataFrame) -> pd.DataFrame:
+    """Rows for games in the next UPCOMING_DAYS that have no weekly roster yet.
+
+    nflverse publishes a week's roster after its games, so a game not yet played borrows the
+    team's most recent roster. Who is inactive is not known yet: reserve players stay on
+    reserve, everyone else is treated as active and P(active) comes from the injury report.
+    """
+    played = schedule[schedule["game_played"]]
+    if played.empty:
+        return cand.iloc[0:0]
+    horizon = played["kickoff_utc"].max() + pd.Timedelta(days=UPCOMING_DAYS)
+    covered = cand[["game_id", "team"]].drop_duplicates().assign(covered=True)
+    ahead = schedule[~schedule["game_played"] & (schedule["kickoff_utc"] <= horizon)]
+    ahead = ahead.merge(covered, on=["game_id", "team"], how="left")
+    ahead = ahead[ahead["covered"].isna()].drop(columns="covered")
+    newest = rosters[rosters["week"] == rosters.groupby(["season", "team"])["week"].transform("max")]
+    rows = ahead.merge(newest.drop(columns="week"), on=["season", "team"], how="inner")
+    rows["status"] = rows["status"].where(rows["status"] == "RES", "ACT")
+    rows["inactive_known"] = False
+    return rows[cand.columns]
 
 
 def add_availability(cand: pd.DataFrame, injuries: pd.DataFrame) -> pd.DataFrame:
@@ -261,16 +287,29 @@ def add_availability(cand: pd.DataFrame, injuries: pd.DataFrame) -> pd.DataFrame
     cand = cand.merge(report, on=["season", "week", "gsis_id"], how="left")
     cand["report_code"] = cand["report_status"].map(REPORT_CODES).fillna(0).astype(int)
     cand["practice_code"] = cand["practice_status"].map(PRACTICE_CODES).fillna(0).astype(int)
-    # P(plays | report status), learned only from earlier seasons so it never sees its own season,
-    # and only from players with a current role: bench players rarely play whatever the report says
+    # P(plays | injury report), learned only from earlier seasons so it never sees its own season.
+    # A healthy starter plays about 99% of the time and a healthy backup far less, and a
+    # Questionable player who practised in full is not the same bet as one who did not practise,
+    # so the rate is looked up by designation, practice status, snap share and QB or not, falling
+    # back to coarser groups when a cell has too few games to trust.
+    cand["snap_tier"] = pd.cut(cand["offense_pct_last4"].fillna(0), [-1, 0.2, 0.5, 2], labels=False)
+    cand["is_qb"] = (cand["position"] == "QB").astype(int)
+    levels = [["report_code", "practice_code", "snap_tier", "is_qb"], ["report_code", "snap_tier", "is_qb"],
+              ["report_code"]]
     cand["p_active_friday"] = np.nan
     scored = cand[cand["listed"] & cand["game_played"] & cand["has_role"]]
     for season in sorted(cand["season"].unique()):
         earlier = scored[scored["season"] < season]
         source = earlier if len(earlier) else scored[scored["season"] == season]  # first season only
-        rates = source.groupby("report_code")["played"].mean()
         rows = cand["season"] == season
-        cand.loc[rows, "p_active_friday"] = cand.loc[rows, "report_code"].map(rates)
+        rate = pd.Series(np.nan, index=cand.index[rows])
+        for keys in levels:
+            cells = source.groupby(keys)["played"].agg(["mean", "size"])
+            cells = cells.loc[cells["size"] >= MIN_CELL_GAMES, "mean"].rename("rate").reset_index()
+            found = cand.loc[rows, keys].merge(cells, on=keys, how="left")["rate"].to_numpy()
+            rate = rate.fillna(pd.Series(found, index=rate.index))
+        cand.loc[rows, "p_active_friday"] = rate
+    cand = cand.drop(columns=["snap_tier", "is_qb"])
     cand.loc[cand["status"] == "RES", "p_active_friday"] = 0.0
     known = cand["inactive_known"] & cand["listed"]
     cand["gameday_inactive"] = (cand["status"] == "INA").astype(float).where(known)

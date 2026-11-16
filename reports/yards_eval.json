@@ -111,97 +111,97 @@
           }
         },
         "ladder_avail": {
-          "brier": 0.12683,
-          "log_loss": 0.38894,
-          "mae": 19.811,
+          "brier": 0.12685,
+          "log_loss": 0.38902,
+          "mae": 19.802,
           "brier_by_season": {
-            "2023": 0.12667,
-            "2024": 0.12711,
-            "2025": 0.12485,
-            "2026": 0.13039
+            "2023": 0.12659,
+            "2024": 0.12709,
+            "2025": 0.1246,
+            "2026": 0.13118
           },
           "brier_change": {
             "vs": "ladder_usage",
-            "change": -0.00088,
+            "change": -0.00086,
             "ci95": [
-              -0.00133,
-              -0.00041
+              -0.00131,
+              -0.0004
             ]
           }
         },
         "ladder_context": {
-          "brier": 0.12633,
-          "log_loss": 0.38774,
-          "mae": 19.855,
+          "brier": 0.12649,
+          "log_loss": 0.38812,
+          "mae": 19.851,
           "brier_by_season": {
-            "2023": 0.12619,
-            "2024": 0.12652,
-            "2025": 0.12433,
-            "2026": 0.13003
+            "2023": 0.12626,
+            "2024": 0.12705,
+            "2025": 0.12436,
+            "2026": 0.12994
           },
           "brier_change": {
             "vs": "ladder_avail",
-            "change": -0.0005,
+            "change": -0.00035,
             "ci95": [
-              -0.00088,
-              -9e-05
+              -0.00073,
+              4e-05
             ]
           }
         },
         "ladder_role": {
-          "brier": 0.12585,
+          "brier": 0.12588,
           "log_loss": 0.38642,
-          "mae": 19.763,
+          "mae": 19.776,
           "brier_by_season": {
-            "2023": 0.12632,
-            "2024": 0.12665,
-            "2025": 0.12325,
-            "2026": 0.12832
+            "2023": 0.12622,
+            "2024": 0.12676,
+            "2025": 0.12315,
+            "2026": 0.1287
           },
           "brier_change": {
             "vs": "ladder_context",
-            "change": -0.00048,
+            "change": -0.00062,
             "ci95": [
-              -0.00088,
-              -9e-05
+              -0.00102,
+              -0.00021
             ]
           }
         },
         "ladder_lines": {
-          "brier": 0.12546,
-          "log_loss": 0.38537,
-          "mae": 19.656,
+          "brier": 0.12551,
+          "log_loss": 0.38546,
+          "mae": 19.69,
           "brier_by_season": {
-            "2023": 0.12578,
-            "2024": 0.12653,
-            "2025": 0.12265,
-            "2026": 0.12812
+            "2023": 0.12601,
+            "2024": 0.1261,
+            "2025": 0.12318,
+            "2026": 0.12784
           },
           "brier_change": {
             "vs": "ladder_role",
-            "change": -0.00039,
+            "change": -0.00037,
             "ci95": [
-              -0.00073,
-              -6e-05
+              -0.0007,
+              -4e-05
             ]
           }
         },
         "ladder_friday": {
-          "brier": 0.13033,
-          "log_loss": 0.4005,
-          "mae": 20.116,
+          "brier": 0.12947,
+          "log_loss": 0.39749,
+          "mae": 20.231,
           "brier_by_season": {
-            "2023": 0.13101,
-            "2024": 0.13148,
-            "2025": 0.12707,
-            "2026": 0.13298
+            "2023": 0.13026,
+            "2024": 0.13001,
+            "2025": 0.12698,
+            "2026": 0.13165
           },
           "brier_change": {
             "vs": "ladder_role",
-            "change": 0.00448,
+            "change": 0.0036,
             "ci95": [
-              0.00388,
-              0.00507
+              0.00302,
+              0.00414
             ]
           }
         }
@@ -318,97 +318,97 @@
           }
         },
         "ladder_avail": {
-          "brier": 0.13729,
-          "log_loss": 0.42056,
-          "mae": 21.415,
+          "brier": 0.13731,
+          "log_loss": 0.42063,
+          "mae": 21.406,
           "brier_by_season": {
-            "2023": 0.13741,
-            "2024": 0.13726,
-            "2025": 0.13555,
-            "2026": 0.14042
+            "2023": 0.13732,
+            "2024": 0.13721,
+            "2025": 0.13527,
+            "2026": 0.1413
           },
           "brier_change": {
             "vs": "ladder_usage",
-            "change": -0.00091,
+            "change": -0.0009,
             "ci95": [
-              -0.0014,
+              -0.00138,
               -0.00042
             ]
           }
         },
         "ladder_context": {
-          "brier": 0.13673,
-          "log_loss": 0.41923,
-          "mae": 21.465,
+          "brier": 0.13695,
+          "log_loss": 0.4197,
+          "mae": 21.457,
           "brier_by_season": {
-            "2023": 0.1369,
-            "2024": 0.13657,
-            "2025": 0.13499,
-            "2026": 0.14001
+            "2023": 0.13697,
+            "2024": 0.13719,
+            "2025": 0.13508,
+            "2026": 0.13994
           },
           "brier_change": {
             "vs": "ladder_avail",
-            "change": -0.00056,
+            "change": -0.00036,
             "ci95": [
-              -0.00096,
-              -0.0001
+              -0.00078,
+              7e-05
             ]
           }
         },
         "ladder_role": {
-          "brier": 0.13627,
-          "log_loss": 0.41791,
-          "mae": 21.366,
+          "brier": 0.1363,
+          "log_loss": 0.41792,
+          "mae": 21.379,
           "brier_by_season": {
-            "2023": 0.13701,
-            "2024": 0.13682,
-            "2025": 0.13386,
-            "2026": 0.13828
+            "2023": 0.13692,
+            "2024": 0.13689,
+            "2025": 0.13377,
+            "2026": 0.13872
           },
           "brier_change": {
             "vs": "ladder_context",
-            "change": -0.00047,
+            "change": -0.00065,
             "ci95": [
-              -0.0009,
-              -4e-05
+              -0.00108,
+              -0.00021
             ]
           }
         },
         "ladder_lines": {
-          "brier": 0.13592,
-          "log_loss": 0.41701,
-          "mae": 21.259,
+          "brier": 0.13596,
+          "log_loss": 0.41704,
+          "mae": 21.292,
           "brier_by_season": {
-            "2023": 0.13655,
-            "2024": 0.13671,
-            "2025": 0.13333,
-            "2026": 0.13807
+            "2023": 0.13679,
+            "2024": 0.13624,
+            "2025": 0.13385,
+            "2026": 0.13775
           },
           "brier_change": {
             "vs": "ladder_role",
             "change": -0.00034,
             "ci95": [
-              -0.00072,
-              3e-05
+              -0.00071,
+              1e-05
             ]
           }
         },
         "ladder_friday": {
-          "brier": 0.13837,
-          "log_loss": 0.42435,
-          "mae": 21.102,
+          "brier": 0.13748,
+          "log_loss": 0.42112,
+          "mae": 21.244,
           "brier_by_season": {
-            "2023": 0.13895,
-            "2024": 0.13918,
-            "2025": 0.13552,
-            "2026": 0.14101
+            "2023": 0.13828,
+            "2024": 0.13758,
+            "2025": 0.13541,
+            "2026": 0.13963
           },
           "brier_change": {
             "vs": "ladder_role",
-            "change": 0.0021,
+            "change": 0.00118,
             "ci95": [
-              0.00155,
-              0.00264
+              0.00069,
+              0.00166
             ]
           }
         }
@@ -527,97 +527,97 @@
           }
         },
         "ladder_avail": {
-          "brier": 0.11887,
-          "log_loss": 0.36736,
-          "mae": 19.432,
+          "brier": 0.11918,
+          "log_loss": 0.36828,
+          "mae": 19.384,
           "brier_by_season": {
-            "2023": 0.11593,
-            "2024": 0.12157,
-            "2025": 0.11956,
-            "2026": 0.11788
+            "2023": 0.11658,
+            "2024": 0.12205,
+            "2025": 0.11932,
+            "2026": 0.11829
           },
           "brier_change": {
             "vs": "ladder_usage",
-            "change": -0.0019,
+            "change": -0.00158,
             "ci95": [
-              -0.00268,
-              -0.00107
+              -0.00237,
+              -0.00072
             ]
           }
         },
         "ladder_context": {
-          "brier": 0.11861,
-          "log_loss": 0.3666,
-          "mae": 19.407,
+          "brier": 0.11844,
+          "log_loss": 0.36626,
+          "mae": 19.42,
           "brier_by_season": {
-            "2023": 0.11589,
-            "2024": 0.12201,
-            "2025": 0.11839,
-            "2026": 0.11758
+            "2023": 0.11516,
+            "2024": 0.12167,
+            "2025": 0.11872,
+            "2026": 0.11785
           },
           "brier_change": {
             "vs": "ladder_avail",
-            "change": -0.00026,
+            "change": -0.00075,
             "ci95": [
-              -0.0009,
-              0.00035
+              -0.00131,
+              -0.00016
             ]
           }
         },
         "ladder_role": {
-          "brier": 0.11747,
-          "log_loss": 0.36349,
-          "mae": 19.288,
+          "brier": 0.1173,
+          "log_loss": 0.36288,
+          "mae": 19.352,
           "brier_by_season": {
-            "2023": 0.11538,
-            "2024": 0.12137,
-            "2025": 0.11593,
-            "2026": 0.11677
+            "2023": 0.11477,
+            "2024": 0.12168,
+            "2025": 0.11627,
+            "2026": 0.11548
           },
           "brier_change": {
             "vs": "ladder_context",
             "change": -0.00114,
             "ci95": [
-              -0.0018,
-              -0.00047
+              -0.00175,
+              -0.0005
             ]
           }
         },
         "ladder_lines": {
-          "brier": 0.11714,
-          "log_loss": 0.3625,
-          "mae": 19.286,
+          "brier": 0.11751,
+          "log_loss": 0.36352,
+          "mae": 19.266,
           "brier_by_season": {
-            "2023": 0.11433,
-            "2024": 0.12158,
-            "2025": 0.11596,
-            "2026": 0.11602
+            "2023": 0.11532,
+            "2024": 0.12156,
+            "2025": 0.11608,
+            "2026": 0.1165
           },
           "brier_change": {
             "vs": "ladder_role",
-            "change": -0.00034,
+            "change": 0.00021,
             "ci95": [
-              -0.00084,
-              0.00016
+              -0.00026,
+              0.00072
             ]
           }
         },
         "ladder_friday": {
-          "brier": 0.12332,
-          "log_loss": 0.38267,
-          "mae": 19.948,
+          "brier": 0.12161,
+          "log_loss": 0.37698,
+          "mae": 19.637,
           "brier_by_season": {
-            "2023": 0.12438,
-            "2024": 0.12672,
-            "2025": 0.11973,
-            "2026": 0.12137
+            "2023": 0.12137,
+            "2024": 0.12492,
+            "2025": 0.11952,
+            "2026": 0.11953
           },
           "brier_change": {
             "vs": "ladder_role",
-            "change": 0.00584,
+            "change": 0.00432,
             "ci95": [
-              0.00475,
-              0.00695
+              0.00315,
+              0.00548
             ]
           }
         }
@@ -734,97 +734,97 @@
           }
         },
         "ladder_avail": {
-          "brier": 0.13201,
-          "log_loss": 0.40732,
-          "mae": 21.469,
+          "brier": 0.13245,
+          "log_loss": 0.40866,
+          "mae": 21.416,
           "brier_by_season": {
-            "2023": 0.12965,
-            "2024": 0.13407,
-            "2025": 0.13206,
-            "2026": 0.13243
+            "2023": 0.13039,
+            "2024": 0.13477,
+            "2025": 0.13183,
+            "2026": 0.13307
           },
           "brier_change": {
             "vs": "ladder_usage",
-            "change": -0.00149,
+            "change": -0.00105,
             "ci95": [
-              -0.0024,
-              -0.00058
+              -0.00194,
+              -0.00012
             ]
           }
         },
         "ladder_context": {
-          "brier": 0.13192,
-          "log_loss": 0.40703,
-          "mae": 21.436,
+          "brier": 0.13171,
+          "log_loss": 0.40659,
+          "mae": 21.465,
           "brier_by_season": {
-            "2023": 0.12965,
-            "2024": 0.13471,
-            "2025": 0.13126,
-            "2026": 0.13204
+            "2023": 0.12877,
+            "2024": 0.13442,
+            "2025": 0.13148,
+            "2026": 0.13244
           },
           "brier_change": {
             "vs": "ladder_avail",
-            "change": -9e-05,
+            "change": -0.00075,
             "ci95": [
-              -0.00085,
-              0.0006
+              -0.0014,
+              -8e-05
             ]
           }
         },
         "ladder_role": {
-          "brier": 0.13111,
-          "log_loss": 0.40471,
-          "mae": 21.329,
+          "brier": 0.13088,
+          "log_loss": 0.40393,
+          "mae": 21.414,
           "brier_by_season": {
-            "2023": 0.12924,
-            "2024": 0.13421,
-            "2025": 0.12931,
-            "2026": 0.13205
+            "2023": 0.12855,
+            "2024": 0.13454,
+            "2025": 0.1296,
+            "2026": 0.13052
           },
           "brier_change": {
             "vs": "ladder_context",
-            "change": -0.00081,
+            "change": -0.00083,
             "ci95": [
-              -0.00157,
-              -5e-05
+              -0.00152,
+              -9e-05
             ]
           }
         },
         "ladder_lines": {
-          "brier": 0.1307,
-          "log_loss": 0.40357,
-          "mae": 21.319,
+          "brier": 0.13109,
+          "log_loss": 0.40462,
+          "mae": 21.323,
           "brier_by_season": {
-            "2023": 0.12831,
-            "2024": 0.13456,
-            "2025": 0.12899,
-            "2026": 0.13094
+            "2023": 0.12907,
+            "2024": 0.13448,
+            "2025": 0.12932,
+            "2026": 0.13166
           },
           "brier_change": {
             "vs": "ladder_role",
-            "change": -0.00041,
+            "change": 0.00021,
             "ci95": [
-              -0.00095,
-              0.00018
+              -0.00035,
+              0.00079
             ]
           }
         },
         "ladder_friday": {
-          "brier": 0.13317,
-          "log_loss": 0.41261,
-          "mae": 21.063,
+          "brier": 0.13336,
+          "log_loss": 0.41118,
+          "mae": 20.973,
           "brier_by_season": {
-            "2023": 0.13197,
-            "2024": 0.13676,
-            "2025": 0.13073,
-            "2026": 0.13305
+            "2023": 0.13076,
+            "2024": 0.13738,
+            "2025": 0.13211,
+            "2026": 0.13278
           },
           "brier_change": {
             "vs": "ladder_role",
-            "change": 0.00206,
+            "change": 0.00248,
             "ci95": [
-              0.00118,
-              0.00295
+              0.0015,
+              0.00347
             ]
           }
         }
@@ -963,67 +963,67 @@
       ]
     },
     "ladder_role": {
-      "calibration_error": 0.00753,
+      "calibration_error": 0.00826,
       "bins": [
         {
           "bucket": 0,
           "predicted": 0.029,
           "observed": 0.0256,
-          "n": 82861
+          "n": 82846
         },
         {
           "bucket": 1,
-          "predicted": 0.1468,
-          "observed": 0.1504,
-          "n": 24739
+          "predicted": 0.1466,
+          "observed": 0.1501,
+          "n": 24717
         },
         {
           "bucket": 2,
-          "predicted": 0.2484,
-          "observed": 0.2537,
-          "n": 18726
+          "predicted": 0.2483,
+          "observed": 0.2562,
+          "n": 18759
         },
         {
           "bucket": 3,
-          "predicted": 0.3487,
-          "observed": 0.3486,
-          "n": 16042
+          "predicted": 0.3488,
+          "observed": 0.345,
+          "n": 15953
         },
         {
           "bucket": 4,
           "predicted": 0.4494,
-          "observed": 0.4351,
-          "n": 14382
+          "observed": 0.4337,
+          "n": 14368
         },
         {
           "bucket": 5,
-          "predicted": 0.5504,
-          "observed": 0.5279,
-          "n": 14245
+          "predicted": 0.5503,
+          "observed": 0.5296,
+          "n": 14187
         },
         {
           "bucket": 6,
-          "predicted": 0.6505,
-          "observed": 0.6229,
-          "n": 14793
+          "predicted": 0.6503,
+          "observed": 0.6221,
+          "n": 14872
         },
         {
           "bucket": 7,
-          "predicted": 0.7505,
-          "observed": 0.7322,
-          "n": 15660
+          "predicted": 0.7504,
+          "observed": 0.7313,
+          "n": 15782
         },
         {
           "bucket": 8,
-          "predicted": 0.8514,
-          "observed": 0.8468,
-          "n": 17448
+          "predicted": 0.8513,
+          "observed": 0.845,
+          "n": 17521
         },
         {
           "bucket": 9,
-          "predicted": 0.943,
-          "observed": 0.9422,
-          "n": 17522
+          "predicted": 0.9429,
+          "observed": 0.9444,
+          "n": 17413
         }
       ]
     }
@@ -1034,7 +1034,7 @@
       "season": 2023,
       "week": 1,
       "baseline": 0.13896,
-      "ladder_role": 0.13865,
+      "ladder_role": 0.13748,
       "player_games": 163
     },
     {
@@ -1042,7 +1042,7 @@
       "season": 2023,
       "week": 2,
       "baseline": 0.13587,
-      "ladder_role": 0.13342,
+      "ladder_role": 0.13376,
       "player_games": 196
     },
     {
@@ -1050,7 +1050,7 @@
       "season": 2023,
       "week": 3,
       "baseline": 0.13776,
-      "ladder_role": 0.1352,
+      "ladder_role": 0.13269,
       "player_games": 191
     },
     {
@@ -1058,7 +1058,7 @@
       "season": 2023,
       "week": 4,
       "baseline": 0.13751,
-      "ladder_role": 0.13593,
+      "ladder_role": 0.13408,
       "player_games": 190
     },
     {
@@ -1066,7 +1066,7 @@
       "season": 2023,
       "week": 5,
       "baseline": 0.13273,
-      "ladder_role": 0.13289,
+      "ladder_role": 0.1321,
       "player_games": 164
     },
     {
@@ -1074,7 +1074,7 @@
       "season": 2023,
       "week": 6,
       "baseline": 0.13165,
-      "ladder_role": 0.13163,
+      "ladder_role": 0.13116,
       "player_games": 177
     },
     {
@@ -1082,7 +1082,7 @@
       "season": 2023,
       "week": 7,
       "baseline": 0.1305,
-      "ladder_role": 0.12949,
+      "ladder_role": 0.13109,
       "player_games": 147
     },
     {
@@ -1090,7 +1090,7 @@
       "season": 2023,
       "week": 8,
       "baseline": 0.14456,
-      "ladder_role": 0.14352,
+      "ladder_role": 0.14459,
       "player_games": 187
     },
     {
@@ -1098,7 +1098,7 @@
       "season": 2023,
       "week": 9,
       "baseline": 0.14182,
-      "ladder_role": 0.14441,
+      "ladder_role": 0.14476,
       "player_games": 160
     },
     {
@@ -1106,7 +1106,7 @@
       "season": 2023,
       "week": 10,
       "baseline": 0.1322,
-      "ladder_role": 0.13168,
+      "ladder_role": 0.12884,
       "player_games": 157
     },
     {
@@ -1114,7 +1114,7 @@
       "season": 2023,
       "week": 11,
       "baseline": 0.13767,
-      "ladder_role": 0.13619,
+      "ladder_role": 0.13672,
       "player_games": 154
     },
     {
@@ -1122,7 +1122,7 @@
       "season": 2023,
       "week": 12,
       "baseline": 0.13699,
-      "ladder_role": 0.13157,
+      "ladder_role": 0.13185,
       "player_games": 179
     },
     {
@@ -1130,7 +1130,7 @@
       "season": 2023,
       "week": 13,
       "baseline": 0.1437,
-      "ladder_role": 0.1382,
+      "ladder_role": 0.14011,
       "player_games": 157
     },
     {
@@ -1138,7 +1138,7 @@
       "season": 2023,
       "week": 14,
       "baseline": 0.14133,
-      "ladder_role": 0.14146,
+      "ladder_role": 0.14357,
       "player_games": 170
     },
     {
@@ -1146,7 +1146,7 @@
       "season": 2023,
       "week": 15,
       "baseline": 0.13012,
-      "ladder_role": 0.13132,
+      "ladder_role": 0.12961,
       "player_games": 185
     },
     {
@@ -1154,7 +1154,7 @@
       "season": 2023,
       "week": 16,
       "baseline": 0.14776,
-      "ladder_role": 0.14817,
+      "ladder_role": 0.14802,
       "player_games": 176
     },
     {
@@ -1162,7 +1162,7 @@
       "season": 2023,
       "week": 17,
       "baseline": 0.13966,
-      "ladder_role": 0.13611,
+      "ladder_role": 0.13764,
       "player_games": 167
     },
     {
@@ -1170,7 +1170,7 @@
       "season": 2023,
       "week": 18,
       "baseline": 0.14765,
-      "ladder_role": 0.1467,
+      "ladder_role": 0.14725,
       "player_games": 174
     },
     {
@@ -1178,7 +1178,7 @@
       "season": 2023,
       "week": 19,
       "baseline": 0.13856,
-      "ladder_role": 0.13948,
+      "ladder_role": 0.14076,
       "player_games": 67
     },
     {
@@ -1186,7 +1186,7 @@
       "season": 2023,
       "week": 20,
       "baseline": 0.12667,
-      "ladder_role": 0.12912,
+      "ladder_role": 0.12863,
       "player_games": 48
     },
     {
@@ -1194,7 +1194,7 @@
       "season": 2023,
       "week": 21,
       "baseline": 0.11997,
-      "ladder_role": 0.11963,
+      "ladder_role": 0.11954,
       "player_games": 22
     },
     {
@@ -1202,7 +1202,7 @@
       "season": 2023,
       "week": 22,
       "baseline": 0.16355,
-      "ladder_role": 0.1796,
+      "ladder_role": 0.17544,
       "player_games": 11
     },
     {
@@ -1210,7 +1210,7 @@
       "season": 2024,
       "week": 1,
       "baseline": 0.14327,
-      "ladder_role": 0.13544,
+      "ladder_role": 0.13581,
       "player_games": 183
     },
     {
@@ -1218,7 +1218,7 @@
       "season": 2024,
       "week": 2,
       "baseline": 0.14607,
-      "ladder_role": 0.14062,
+      "ladder_role": 0.14095,
       "player_games": 197
     },
     {
@@ -1226,7 +1226,7 @@
       "season": 2024,
       "week": 3,
       "baseline": 0.1332,
-      "ladder_role": 0.13089,
+      "ladder_role": 0.13019,
       "player_games": 179
     },
     {
@@ -1234,7 +1234,7 @@
       "season": 2024,
       "week": 4,
       "baseline": 0.13763,
-      "ladder_role": 0.13394,
+      "ladder_role": 0.1344,
       "player_games": 178
     },
     {
@@ -1242,7 +1242,7 @@
       "season": 2024,
       "week": 5,
       "baseline": 0.14427,
-      "ladder_role": 0.13914,
+      "ladder_role": 0.13943,
       "player_games": 149
     },
     {
@@ -1250,7 +1250,7 @@
       "season": 2024,
       "week": 6,
       "baseline": 0.13428,
-      "ladder_role": 0.13542,
+      "ladder_role": 0.13544,
       "player_games": 155
     },
     {
@@ -1258,7 +1258,7 @@
       "season": 2024,
       "week": 7,
       "baseline": 0.15877,
-      "ladder_role": 0.15637,
+      "ladder_role": 0.15675,
       "player_games": 181
     },
     {
@@ -1266,7 +1266,7 @@
       "season": 2024,
       "week": 8,
       "baseline": 0.13647,
-      "ladder_role": 0.13592,
+      "ladder_role": 0.1335,
       "player_games": 186
     },
     {
@@ -1274,7 +1274,7 @@
       "season": 2024,
       "week": 9,
       "baseline": 0.14343,
-      "ladder_role": 0.1461,
+      "ladder_role": 0.14684,
       "player_games": 177
     },
     {
@@ -1282,7 +1282,7 @@
       "season": 2024,
       "week": 10,
       "baseline": 0.12975,
-      "ladder_role": 0.12545,
+      "ladder_role": 0.1234,
       "player_games": 163
     },
     {
@@ -1290,7 +1290,7 @@
       "season": 2024,
       "week": 11,
       "baseline": 0.14858,
-      "ladder_role": 0.1444,
+      "ladder_role": 0.1443,
       "player_games": 171
     },
     {
@@ -1298,7 +1298,7 @@
       "season": 2024,
       "week": 12,
       "baseline": 0.1354,
-      "ladder_role": 0.1363,
+      "ladder_role": 0.13604,
       "player_games": 153
     },
     {
@@ -1306,7 +1306,7 @@
       "season": 2024,
       "week": 13,
       "baseline": 0.13803,
-      "ladder_role": 0.13523,
+      "ladder_role": 0.13547,
       "player_games": 189
     },
     {
@@ -1314,7 +1314,7 @@
       "season": 2024,
       "week": 14,
       "baseline": 0.13434,
-      "ladder_role": 0.12825,
+      "ladder_role": 0.12979,
       "player_games": 143
     },
     {
@@ -1322,7 +1322,7 @@
       "season": 2024,
       "week": 15,
       "baseline": 0.14393,
-      "ladder_role": 0.13683,
+      "ladder_role": 0.13691,
       "player_games": 174
     },
     {
@@ -1330,7 +1330,7 @@
       "season": 2024,
       "week": 16,
       "baseline": 0.1308,
-      "ladder_role": 0.12564,
+      "ladder_role": 0.12601,
       "player_games": 167
     },
     {
@@ -1338,7 +1338,7 @@
       "season": 2024,
       "week": 17,
       "baseline": 0.13404,
-      "ladder_role": 0.13142,
+      "ladder_role": 0.13352,
       "player_games": 171
     },
     {
@@ -1346,7 +1346,7 @@
       "season": 2024,
       "week": 18,
       "baseline": 0.14032,
-      "ladder_role": 0.13758,
+      "ladder_role": 0.137,
       "player_games": 151
     },
     {
@@ -1354,7 +1354,7 @@
       "season": 2024,
       "week": 19,
       "baseline": 0.13369,
-      "ladder_role": 0.13368,
+      "ladder_role": 0.13307,
       "player_games": 75
     },
     {
@@ -1362,7 +1362,7 @@
       "season": 2024,
       "week": 20,
       "baseline": 0.1695,
-      "ladder_role": 0.15856,
+      "ladder_role": 0.16124,
       "player_games": 46
     },
     {
@@ -1370,7 +1370,7 @@
       "season": 2024,
       "week": 21,
       "baseline": 0.14448,
-      "ladder_role": 0.1423,
+      "ladder_role": 0.14619,
       "player_games": 22
     },
     {
@@ -1378,7 +1378,7 @@
       "season": 2024,
       "week": 22,
       "baseline": 0.13348,
-      "ladder_role": 0.12389,
+      "ladder_role": 0.12065,
       "player_games": 10
     },
     {
@@ -1386,7 +1386,7 @@
       "season": 2025,
       "week": 1,
       "baseline": 0.15235,
-      "ladder_role": 0.14563,
+      "ladder_role": 0.1439,
       "player_games": 151
     },
     {
@@ -1394,7 +1394,7 @@
       "season": 2025,
       "week": 2,
       "baseline": 0.12791,
-      "ladder_role": 0.12915,
+      "ladder_role": 0.1309,
       "player_games": 174
     },
     {
@@ -1402,7 +1402,7 @@
       "season": 2025,
       "week": 3,
       "baseline": 0.13897,
-      "ladder_role": 0.13023,
+      "ladder_role": 0.13069,
       "player_games": 184
     },
     {
@@ -1410,7 +1410,7 @@
       "season": 2025,
       "week": 4,
       "baseline": 0.14416,
-      "ladder_role": 0.13581,
+      "ladder_role": 0.13494,
       "player_games": 173
     },
     {
@@ -1418,7 +1418,7 @@
       "season": 2025,
       "week": 5,
       "baseline": 0.1369,
-      "ladder_role": 0.12861,
+      "ladder_role": 0.12818,
       "player_games": 147
     },
     {
@@ -1426,7 +1426,7 @@
       "season": 2025,
       "week": 6,
       "baseline": 0.14181,
-      "ladder_role": 0.1364,
+      "ladder_role": 0.13768,
       "player_games": 159
     },
     {
@@ -1434,7 +1434,7 @@
       "season": 2025,
       "week": 7,
       "baseline": 0.14001,
-      "ladder_role": 0.14117,
+      "ladder_role": 0.13973,
       "player_games": 170
     },
     {
@@ -1442,7 +1442,7 @@
       "season": 2025,
       "week": 8,
       "baseline": 0.13398,
-      "ladder_role": 0.12233,
+      "ladder_role": 0.12358,
       "player_games": 147
     },
     {
@@ -1450,7 +1450,7 @@
       "season": 2025,
       "week": 9,
       "baseline": 0.12749,
-      "ladder_role": 0.12679,
+      "ladder_role": 0.12746,
       "player_games": 157
     },
     {
@@ -1458,7 +1458,7 @@
       "season": 2025,
       "week": 10,
       "baseline": 0.14255,
-      "ladder_role": 0.14012,
+      "ladder_role": 0.13855,
       "player_games": 156
     },
     {
@@ -1466,7 +1466,7 @@
       "season": 2025,
       "week": 11,
       "baseline": 0.13548,
-      "ladder_role": 0.13115,
+      "ladder_role": 0.13094,
       "player_games": 169
     },
     {
@@ -1474,7 +1474,7 @@
       "season": 2025,
       "week": 12,
       "baseline": 0.13639,
-      "ladder_role": 0.1326,
+      "ladder_role": 0.13223,
       "player_games": 159
     },
     {
@@ -1482,7 +1482,7 @@
       "season": 2025,
       "week": 13,
       "baseline": 0.13965,
-      "ladder_role": 0.13597,
+      "ladder_role": 0.13699,
       "player_games": 185
     },
     {
@@ -1490,7 +1490,7 @@
       "season": 2025,
       "week": 14,
       "baseline": 0.13798,
-      "ladder_role": 0.1312,
+      "ladder_role": 0.13151,
       "player_games": 161
     },
     {
@@ -1498,7 +1498,7 @@
       "season": 2025,
       "week": 15,
       "baseline": 0.13242,
-      "ladder_role": 0.13259,
+      "ladder_role": 0.13098,
       "player_games": 169
     },
     {
@@ -1506,7 +1506,7 @@
       "season": 2025,
       "week": 16,
       "baseline": 0.13425,
-      "ladder_role": 0.13016,
+      "ladder_role": 0.13203,
       "player_games": 172
     },
     {
@@ -1514,7 +1514,7 @@
       "season": 2025,
       "week": 17,
       "baseline": 0.13753,
-      "ladder_role": 0.13712,
+      "ladder_role": 0.13646,
       "player_games": 177
     },
     {
@@ -1522,7 +1522,7 @@
       "season": 2025,
       "week": 18,
       "baseline": 0.13337,
-      "ladder_role": 0.13117,
+      "ladder_role": 0.1307,
       "player_games": 159
     },
     {
@@ -1530,7 +1530,7 @@
       "season": 2025,
       "week": 19,
       "baseline": 0.15445,
-      "ladder_role": 0.14415,
+      "ladder_role": 0.14396,
       "player_games": 77
     },
     {
@@ -1538,7 +1538,7 @@
       "season": 2025,
       "week": 20,
       "baseline": 0.15081,
-      "ladder_role": 0.1468,
+      "ladder_role": 0.14419,
       "player_games": 52
     },
     {
@@ -1546,7 +1546,7 @@
       "season": 2025,
       "week": 21,
       "baseline": 0.13322,
-      "ladder_role": 0.12645,
+      "ladder_role": 0.12724,
       "player_games": 25
     },
     {
@@ -1554,7 +1554,7 @@
       "season": 2025,
       "week": 22,
       "baseline": 0.16643,
-      "ladder_role": 0.1779,
+      "ladder_role": 0.1722,
       "player_games": 10
     },
     {
@@ -1562,7 +1562,7 @@
       "season": 2026,
       "week": 1,
       "baseline": 0.14389,
-      "ladder_role": 0.13775,
+      "ladder_role": 0.13891,
       "player_games": 162
     },
     {
@@ -1570,7 +1570,7 @@
       "season": 2026,
       "week": 2,
       "baseline": 0.14347,
-      "ladder_role": 0.14197,
+      "ladder_role": 0.14142,
       "player_games": 180
     },
     {
@@ -1578,7 +1578,7 @@
       "season": 2026,
       "week": 3,
       "baseline": 0.13914,
-      "ladder_role": 0.13335,
+      "ladder_role": 0.13258,
       "player_games": 179
     },
     {
@@ -1586,7 +1586,7 @@
       "season": 2026,
       "week": 4,
       "baseline": 0.15319,
-      "ladder_role": 0.14911,
+      "ladder_role": 0.15058,
       "player_games": 179
     },
     {
@@ -1594,7 +1594,7 @@
       "season": 2026,
       "week": 5,
       "baseline": 0.14888,
-      "ladder_role": 0.14426,
+      "ladder_role": 0.14471,
       "player_games": 159
     },
     {
@@ -1602,7 +1602,7 @@
       "season": 2026,
       "week": 6,
       "baseline": 0.13349,
-      "ladder_role": 0.13169,
+      "ladder_role": 0.13128,
       "player_games": 167
     },
     {
@@ -1610,7 +1610,7 @@
       "season": 2026,
       "week": 7,
       "baseline": 0.14399,
-      "ladder_role": 0.13659,
+      "ladder_role": 0.13739,
       "player_games": 161
     },
     {
@@ -1618,7 +1618,7 @@
       "season": 2026,
       "week": 8,
       "baseline": 0.13819,
-      "ladder_role": 0.13359,
+      "ladder_role": 0.13471,
       "player_games": 163
     },
     {
@@ -1626,7 +1626,7 @@
       "season": 2026,
       "week": 9,
       "baseline": 0.12818,
-      "ladder_role": 0.12182,
+      "ladder_role": 0.1233,
       "player_games": 168
     },
     {
@@ -1634,7 +1634,7 @@
       "season": 2026,
       "week": 10,
       "baseline": 0.15373,
-      "ladder_role": 0.15417,
+      "ladder_role": 0.15384,
       "player_games": 146
     },
     {
@@ -1642,7 +1642,7 @@
       "season": 2023,
       "week": 1,
       "baseline": 0.13565,
-      "ladder_role": 0.13067,
+      "ladder_role": 0.12626,
       "player_games": 74
     },
     {
@@ -1650,7 +1650,7 @@
       "season": 2023,
       "week": 2,
       "baseline": 0.1531,
-      "ladder_role": 0.14671,
+      "ladder_role": 0.1477,
       "player_games": 82
     },
     {
@@ -1658,7 +1658,7 @@
       "season": 2023,
       "week": 3,
       "baseline": 0.13405,
-      "ladder_role": 0.12842,
+      "ladder_role": 0.12541,
       "player_games": 77
     },
     {
@@ -1666,7 +1666,7 @@
       "season": 2023,
       "week": 4,
       "baseline": 0.12925,
-      "ladder_role": 0.12337,
+      "ladder_role": 0.12313,
       "player_games": 81
     },
     {
@@ -1674,7 +1674,7 @@
       "season": 2023,
       "week": 5,
       "baseline": 0.14041,
-      "ladder_role": 0.13037,
+      "ladder_role": 0.13327,
       "player_games": 75
     },
     {
@@ -1682,7 +1682,7 @@
       "season": 2023,
       "week": 6,
       "baseline": 0.13635,
-      "ladder_role": 0.13433,
+      "ladder_role": 0.13013,
       "player_games": 75
     },
     {
@@ -1690,7 +1690,7 @@
       "season": 2023,
       "week": 7,
       "baseline": 0.12016,
-      "ladder_role": 0.11668,
+      "ladder_role": 0.12187,
       "player_games": 64
     },
     {
@@ -1698,7 +1698,7 @@
       "season": 2023,
       "week": 8,
       "baseline": 0.12827,
-      "ladder_role": 0.12415,
+      "ladder_role": 0.12462,
       "player_games": 82
     },
     {
@@ -1706,7 +1706,7 @@
       "season": 2023,
       "week": 9,
       "baseline": 0.12095,
-      "ladder_role": 0.12524,
+      "ladder_role": 0.12196,
       "player_games": 77
     },
     {
@@ -1714,7 +1714,7 @@
       "season": 2023,
       "week": 10,
       "baseline": 0.13834,
-      "ladder_role": 0.1279,
+      "ladder_role": 0.12818,
       "player_games": 80
     },
     {
@@ -1722,7 +1722,7 @@
       "season": 2023,
       "week": 11,
       "baseline": 0.12817,
-      "ladder_role": 0.12681,
+      "ladder_role": 0.12117,
       "player_games": 72
     },
     {
@@ -1730,7 +1730,7 @@
       "season": 2023,
       "week": 12,
       "baseline": 0.12291,
-      "ladder_role": 0.1243,
+      "ladder_role": 0.1227,
       "player_games": 83
     },
     {
@@ -1738,7 +1738,7 @@
       "season": 2023,
       "week": 13,
       "baseline": 0.1259,
-      "ladder_role": 0.11847,
+      "ladder_role": 0.11537,
       "player_games": 67
     },
     {
@@ -1746,7 +1746,7 @@
       "season": 2023,
       "week": 14,
       "baseline": 0.12048,
-      "ladder_role": 0.1122,
+      "ladder_role": 0.11516,
       "player_games": 74
     },
     {
@@ -1754,7 +1754,7 @@
       "season": 2023,
       "week": 15,
       "baseline": 0.15797,
-      "ladder_role": 0.15736,
+      "ladder_role": 0.15406,
       "player_games": 76
     },
     {
@@ -1762,7 +1762,7 @@
       "season": 2023,
       "week": 16,
       "baseline": 0.14578,
-      "ladder_role": 0.14072,
+      "ladder_role": 0.13529,
       "player_games": 79
     },
     {
@@ -1770,7 +1770,7 @@
       "season": 2023,
       "week": 17,
       "baseline": 0.12353,
-      "ladder_role": 0.124,
+      "ladder_role": 0.12818,
       "player_games": 75
     },
     {
@@ -1778,7 +1778,7 @@
       "season": 2023,
       "week": 18,
       "baseline": 0.14086,
-      "ladder_role": 0.14213,
+      "ladder_role": 0.14301,
       "player_games": 75
     },
     {
@@ -1786,7 +1786,7 @@
       "season": 2023,
       "week": 19,
       "baseline": 0.11522,
-      "ladder_role": 0.11553,
+      "ladder_role": 0.11872,
       "player_games": 30
     },
     {
@@ -1794,7 +1794,7 @@
       "season": 2023,
       "week": 20,
       "baseline": 0.1257,
-      "ladder_role": 0.1264,
+      "ladder_role": 0.12709,
       "player_games": 22
     },
     {
@@ -1802,7 +1802,7 @@
       "season": 2023,
       "week": 21,
       "baseline": 0.11043,
-      "ladder_role": 0.09993,
+      "ladder_role": 0.11281,
       "player_games": 10
     },
     {
@@ -1810,7 +1810,7 @@
       "season": 2023,
       "week": 22,
       "baseline": 0.13937,
-      "ladder_role": 0.10993,
+      "ladder_role": 0.11993,
       "player_games": 6
     },
     {
@@ -1818,7 +1818,7 @@
       "season": 2024,
       "week": 1,
       "baseline": 0.13668,
-      "ladder_role": 0.1363,
+      "ladder_role": 0.13555,
       "player_games": 71
     },
     {
@@ -1826,7 +1826,7 @@
       "season": 2024,
       "week": 2,
       "baseline": 0.14833,
-      "ladder_role": 0.14507,
+      "ladder_role": 0.14762,
       "player_games": 81
     },
     {
@@ -1834,7 +1834,7 @@
       "season": 2024,
       "week": 3,
       "baseline": 0.13625,
-      "ladder_role": 0.13589,
+      "ladder_role": 0.1337,
       "player_games": 81
     },
     {
@@ -1842,7 +1842,7 @@
       "season": 2024,
       "week": 4,
       "baseline": 0.13992,
-      "ladder_role": 0.14117,
+      "ladder_role": 0.13946,
       "player_games": 79
     },
     {
@@ -1850,7 +1850,7 @@
       "season": 2024,
       "week": 5,
       "baseline": 0.16374,
-      "ladder_role": 0.15257,
+      "ladder_role": 0.1509,
       "player_games": 69
     },
     {
@@ -1858,7 +1858,7 @@
       "season": 2024,
       "week": 6,
       "baseline": 0.14356,
-      "ladder_role": 0.15045,
+      "ladder_role": 0.14966,
       "player_games": 70
     },
     {
@@ -1866,7 +1866,7 @@
       "season": 2024,
       "week": 7,
       "baseline": 0.13504,
-      "ladder_role": 0.1327,
+      "ladder_role": 0.13671,
       "player_games": 81
     },
     {
@@ -1874,7 +1874,7 @@
       "season": 2024,
       "week": 8,
       "baseline": 0.12968,
-      "ladder_role": 0.12802,
+      "ladder_role": 0.13014,
       "player_games": 90
     },
     {
@@ -1882,7 +1882,7 @@
       "season": 2024,
       "week": 9,
       "baseline": 0.11832,
-      "ladder_role": 0.12462,
+      "ladder_role": 0.12623,
       "player_games": 80
     },
     {
@@ -1890,7 +1890,7 @@
       "season": 2024,
       "week": 10,
       "baseline": 0.13105,
-      "ladder_role": 0.12822,
+      "ladder_role": 0.12527,
       "player_games": 79
     },
     {
@@ -1898,7 +1898,7 @@
       "season": 2024,
       "week": 11,
       "baseline": 0.1184,
-      "ladder_role": 0.12057,
+      "ladder_role": 0.12185,
       "player_games": 80
     },
     {
@@ -1906,7 +1906,7 @@
       "season": 2024,
       "week": 12,
       "baseline": 0.12559,
-      "ladder_role": 0.13684,
+      "ladder_role": 0.12866,
       "player_games": 68
     },
     {
@@ -1914,7 +1914,7 @@
       "season": 2024,
       "week": 13,
       "baseline": 0.13875,
-      "ladder_role": 0.13227,
+      "ladder_role": 0.13688,
       "player_games": 85
     },
     {
@@ -1922,7 +1922,7 @@
       "season": 2024,
       "week": 14,
       "baseline": 0.1416,
-      "ladder_role": 0.1357,
+      "ladder_role": 0.13818,
       "player_games": 63
     },
     {
@@ -1930,7 +1930,7 @@
       "season": 2024,
       "week": 15,
       "baseline": 0.1352,
-      "ladder_role": 0.13542,
+      "ladder_role": 0.13653,
       "player_games": 81
     },
     {
@@ -1938,7 +1938,7 @@
       "season": 2024,
       "week": 16,
       "baseline": 0.1352,
-      "ladder_role": 0.12927,
+      "ladder_role": 0.12976,
       "player_games": 78
     },
     {
@@ -1946,7 +1946,7 @@
       "season": 2024,
       "week": 17,
       "baseline": 0.13705,
-      "ladder_role": 0.13298,
+      "ladder_role": 0.13321,
       "player_games": 82
     },
     {
@@ -1954,7 +1954,7 @@
       "season": 2024,
       "week": 18,
       "baseline": 0.13261,
-      "ladder_role": 0.13522,
+      "ladder_role": 0.13497,
       "player_games": 74
     },
     {
@@ -1962,7 +1962,7 @@
       "season": 2024,
       "week": 19,
       "baseline": 0.1316,
-      "ladder_role": 0.11425,
+      "ladder_role": 0.11698,
       "player_games": 36
     },
     {
@@ -1970,7 +1970,7 @@
       "season": 2024,
       "week": 20,
       "baseline": 0.11438,
-      "ladder_role": 0.12488,
+      "ladder_role": 0.1281,
       "player_games": 24
     },
     {
@@ -1978,7 +1978,7 @@
       "season": 2024,
       "week": 21,
       "baseline": 0.13405,
-      "ladder_role": 0.13934,
+      "ladder_role": 0.13452,
       "player_games": 15
     },
     {
@@ -1986,7 +1986,7 @@
       "season": 2024,
       "week": 22,
       "baseline": 0.15025,
-      "ladder_role": 0.12867,
+      "ladder_role": 0.14138,
       "player_games": 7
     },
     {
@@ -1994,7 +1994,7 @@
       "season": 2025,
       "week": 1,
       "baseline": 0.13876,
-      "ladder_role": 0.12541,
+      "ladder_role": 0.1287,
       "player_games": 74
     },
     {
@@ -2002,7 +2002,7 @@
       "season": 2025,
       "week": 2,
       "baseline": 0.13796,
-      "ladder_role": 0.12597,
+      "ladder_role": 0.12879,
       "player_games": 84
     },
     {
@@ -2010,7 +2010,7 @@
       "season": 2025,
       "week": 3,
       "baseline": 0.12841,
-      "ladder_role": 0.11671,
+      "ladder_role": 0.12028,
       "player_games": 81
     },
     {
@@ -2018,7 +2018,7 @@
       "season": 2025,
       "week": 4,
       "baseline": 0.13532,
-      "ladder_role": 0.12246,
+      "ladder_role": 0.12305,
       "player_games": 77
     },
     {
@@ -2026,7 +2026,7 @@
       "season": 2025,
       "week": 5,
       "baseline": 0.13664,
-      "ladder_role": 0.13605,
+      "ladder_role": 0.13719,
       "player_games": 67
     },
     {
@@ -2034,7 +2034,7 @@
       "season": 2025,
       "week": 6,
       "baseline": 0.11111,
-      "ladder_role": 0.1046,
+      "ladder_role": 0.10195,
       "player_games": 75
     },
     {
@@ -2042,7 +2042,7 @@
       "season": 2025,
       "week": 7,
       "baseline": 0.13355,
-      "ladder_role": 0.13145,
+      "ladder_role": 0.13148,
       "player_games": 75
     },
     {
@@ -2050,7 +2050,7 @@
       "season": 2025,
       "week": 8,
       "baseline": 0.16545,
-      "ladder_role": 0.15471,
+      "ladder_role": 0.15365,
       "player_games": 68
     },
     {
@@ -2058,7 +2058,7 @@
       "season": 2025,
       "week": 9,
       "baseline": 0.12916,
-      "ladder_role": 0.12746,
+      "ladder_role": 0.12492,
       "player_games": 67
     },
     {
@@ -2066,7 +2066,7 @@
       "season": 2025,
       "week": 10,
       "baseline": 0.14363,
-      "ladder_role": 0.13422,
+      "ladder_role": 0.13592,
       "player_games": 72
     },
     {
@@ -2074,7 +2074,7 @@
       "season": 2025,
       "week": 11,
       "baseline": 0.14356,
-      "ladder_role": 0.13509,
+      "ladder_role": 0.13138,
       "player_games": 73
     },
     {
@@ -2082,7 +2082,7 @@
       "season": 2025,
       "week": 12,
       "baseline": 0.12368,
-      "ladder_role": 0.11718,
+      "ladder_role": 0.11858,
       "player_games": 64
     },
     {
@@ -2090,7 +2090,7 @@
       "season": 2025,
       "week": 13,
       "baseline": 0.12622,
-      "ladder_role": 0.12493,
+      "ladder_role": 0.12548,
       "player_games": 82
     },
     {
@@ -2098,7 +2098,7 @@
       "season": 2025,
       "week": 14,
       "baseline": 0.13749,
-      "ladder_role": 0.13927,
+      "ladder_role": 0.13997,
       "player_games": 74
     },
     {
@@ -2106,7 +2106,7 @@
       "season": 2025,
       "week": 15,
       "baseline": 0.12648,
-      "ladder_role": 0.12293,
+      "ladder_role": 0.12223,
       "player_games": 81
     },
     {
@@ -2114,7 +2114,7 @@
       "season": 2025,
       "week": 16,
       "baseline": 0.14315,
-      "ladder_role": 0.1399,
+      "ladder_role": 0.1393,
       "player_games": 83
     },
     {
@@ -2122,7 +2122,7 @@
       "season": 2025,
       "week": 17,
       "baseline": 0.12606,
-      "ladder_role": 0.12774,
+      "ladder_role": 0.12945,
       "player_games": 81
     },
     {
@@ -2130,7 +2130,7 @@
       "season": 2025,
       "week": 18,
       "baseline": 0.149,
-      "ladder_role": 0.14436,
+      "ladder_role": 0.14399,
       "player_games": 76
     },
     {
@@ -2138,7 +2138,7 @@
       "season": 2025,
       "week": 19,
       "baseline": 0.1321,
-      "ladder_role": 0.1269,
+      "ladder_role": 0.1281,
       "player_games": 34
     },
     {
@@ -2146,7 +2146,7 @@
       "season": 2025,
       "week": 20,
       "baseline": 0.14109,
-      "ladder_role": 0.13137,
+      "ladder_role": 0.12814,
       "player_games": 22
     },
     {
@@ -2154,7 +2154,7 @@
       "season": 2025,
       "week": 21,
       "baseline": 0.13951,
-      "ladder_role": 0.14127,
+      "ladder_role": 0.13334,
       "player_games": 9
     },
     {
@@ -2162,7 +2162,7 @@
       "season": 2025,
       "week": 22,
       "baseline": 0.11617,
-      "ladder_role": 0.11657,
+      "ladder_role": 0.12069,
       "player_games": 6
     },
     {
@@ -2170,7 +2170,7 @@
       "season": 2026,
       "week": 1,
       "baseline": 0.13207,
-      "ladder_role": 0.12406,
+      "ladder_role": 0.11658,
       "player_games": 69
     },
     {
@@ -2178,7 +2178,7 @@
       "season": 2026,
       "week": 2,
       "baseline": 0.13469,
-      "ladder_role": 0.12604,
+      "ladder_role": 0.12536,
       "player_games": 85
     },
     {
@@ -2186,7 +2186,7 @@
       "season": 2026,
       "week": 3,
       "baseline": 0.13043,
-      "ladder_role": 0.12612,
+      "ladder_role": 0.12541,
       "player_games": 82
     },
     {
@@ -2194,7 +2194,7 @@
       "season": 2026,
       "week": 4,
       "baseline": 0.12691,
-      "ladder_role": 0.127,
+      "ladder_role": 0.12749,
       "player_games": 81
     },
     {
@@ -2202,7 +2202,7 @@
       "season": 2026,
       "week": 5,
       "baseline": 0.13745,
-      "ladder_role": 0.13802,
+      "ladder_role": 0.13636,
       "player_games": 74
     },
     {
@@ -2210,7 +2210,7 @@
       "season": 2026,
       "week": 6,
       "baseline": 0.13042,
-      "ladder_role": 0.12229,
+      "ladder_role": 0.1225,
       "player_games": 67
     },
     {
@@ -2218,7 +2218,7 @@
       "season": 2026,
       "week": 7,
       "baseline": 0.15167,
-      "ladder_role": 0.15788,
+      "ladder_role": 0.15322,
       "player_games": 64
     },
     {
@@ -2226,7 +2226,7 @@
       "season": 2026,
       "week": 8,
       "baseline": 0.14702,
-      "ladder_role": 0.15531,
+      "ladder_role": 0.15623,
       "player_games": 67
     },
     {
@@ -2234,7 +2234,7 @@
       "season": 2026,
       "week": 9,
       "baseline": 0.12202,
-      "ladder_role": 0.12882,
+      "ladder_role": 0.12779,
       "player_games": 68
     },
     {
@@ -2242,7 +2242,7 @@
       "season": 2026,
       "week": 10,
       "baseline": 0.12165,
-      "ladder_role": 0.11856,
+      "ladder_role": 0.11711,
       "player_games": 61
     }
   ],

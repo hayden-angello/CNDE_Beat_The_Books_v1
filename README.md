@@ -67,6 +67,12 @@ python -m pytest
 # 4. Live capture and the Bluesky feed (run during games; Ctrl+C to stop)
 python capture.py --series KXNFLGAME KXNFLRSHYDS KXNFLRECYDS
 python -m pipeline.bluesky         # team mentions per 15 minutes from capture/bluesky/
+
+# 5. The edge board for upcoming games (needs ODDS_API_KEY=... in a .env file; free plan is 500 credits a month)
+python -m ingest.odds_api status   # credits left; costs nothing
+python -m ingest.odds_api props    # sportsbook player props for games in the next 60 hours (~2 credits a game)
+python -m pipeline.odds            # props as contracts, matched to games and players
+python -m pipeline.board           # model vs. each book's price -> data/board/board.md
 ```
 
 ## What the reports say
@@ -87,8 +93,8 @@ week's features change, which is how we know no feature looks ahead.
 
 | Folder | What it holds |
 |---|---|
-| `ingest/` | Collectors that write raw source files to `landing/` |
-| `pipeline/` | Silver and Gold builds, player features (`features.py`), the yardage model (`yards.py`), the game model (`games.py`) and the Bluesky feed (`bluesky.py`) |
+| `ingest/` | Collectors that write raw source files to `landing/`: nflverse, Kalshi and sportsbook odds |
+| `pipeline/` | Silver and Gold builds, player features (`features.py`), the yardage model (`yards.py`), the game model (`games.py`), the Bluesky feed (`bluesky.py`), sportsbook props (`odds.py`) and the edge board (`board.py`) |
 | `evaluation/` | Metrics, the walk-forward model comparisons, and bet simulation against Kalshi and sportsbook prices |
 | `notebooks/` | `lakehouse_pipeline.py`, the Databricks version of Bronze, Silver and Gold including Bluesky |
 | `tests/` | Leakage, model, Bluesky and bet-arithmetic tests |
@@ -101,6 +107,11 @@ week's features change, which is how we know no feature looks ahead.
   set of rungs listed for a player (how many, the lowest, the middle) must first drop markets
   whose `open_time` is after kickoff, or it leaks the result. Gold is safe because it only scores
   markets with a price before kickoff.
+- **Never give a contract a price it did not have.** A sportsbook line with only one side quoted keeps
+  the other side empty, and a backtest must grade each bet at the exact price offered. Assuming -110, or
+  pairing a consensus line with the best price on any book, is how an edge gets invented.
+- **A hit rate means nothing without its break-even.** Heavily favoured alternate lines hit often and
+  still lose; every result here is reported against the break-even of the prices actually paid.
 - **Depth charts before 2025 have no publication time.** nflverse's weekly charts through 2024 do not
   say when they were posted, so the feature table uses the previous week's chart for those seasons.
   From 2025 the charts are timestamped and the latest one before kickoff is used.

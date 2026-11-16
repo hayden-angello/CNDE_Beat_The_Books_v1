@@ -14,11 +14,11 @@ Populations: *market-like* is every listed player with a current role, including
 | (4) | Checkpoint + inactive players set to zero | 0.1286 | 0.3941 | 20.16 | -0.01709 (-0.01838 to -0.01584) | (3) |
 | (5) | Ladder model, same inputs as the checkpoint model | 0.1287 | 0.3941 | 19.94 | +0.00012 (-0.00035 to +0.00056) | (4) |
 | (6) | Ladder + usage: shares, snaps, air yards, red zone, efficiency | 0.1277 | 0.3911 | 19.91 | -0.00098 (-0.00152 to -0.00043) | (5) |
-| (7) | Ladder + availability: injury report, missing teammates, QB status | 0.1268 | 0.3889 | 19.81 | -0.00088 (-0.00133 to -0.00041) | (6) |
-| (8) | Ladder + team and opponent context | 0.1263 | 0.3877 | 19.86 | -0.00050 (-0.00088 to -0.00009) | (7) |
-| (9) | Ladder + current role: depth chart, draft position, experience (the model kept) | 0.1258 | 0.3864 | 19.76 | -0.00048 (-0.00088 to -0.00009) | (8) |
-| (10) | Kept model + closing sportsbook spread and total (not kept) | 0.1255 | 0.3854 | 19.66 | -0.00039 (-0.00073 to -0.00006) | (9) |
-| (11) | Kept model without game-day inactives (Friday information) | 0.1303 | 0.4005 | 20.12 | +0.00448 (+0.00388 to +0.00507) | (9) |
+| (7) | Ladder + availability: injury report, missing teammates, QB status | 0.1268 | 0.3890 | 19.80 | -0.00086 (-0.00131 to -0.00040) | (6) |
+| (8) | Ladder + team and opponent context | 0.1265 | 0.3881 | 19.85 | -0.00035 (-0.00073 to +0.00004) | (7) |
+| (9) | Ladder + current role: depth chart, draft position, experience (the model kept) | 0.1259 | 0.3864 | 19.78 | -0.00062 (-0.00102 to -0.00021) | (8) |
+| (10) | Kept model + closing sportsbook spread and total (not kept) | 0.1255 | 0.3855 | 19.69 | -0.00037 (-0.00070 to -0.00004) | (9) |
+| (11) | Kept model without game-day inactives (Friday information) | 0.1295 | 0.3975 | 20.23 | +0.00360 (+0.00302 to +0.00414) | (9) |
 
 ## Receiving yards, played (11,259 player-games, 1,004 games)
 
@@ -30,11 +30,11 @@ Populations: *market-like* is every listed player with a current role, including
 | (4) | Checkpoint + inactive players set to zero | 0.1391 | 0.4259 | 21.79 | +0.00000 (+0.00000 to +0.00000) | (3) |
 | (5) | Ladder model, same inputs as the checkpoint model | 0.1392 | 0.4259 | 21.55 | +0.00013 (-0.00035 to +0.00062) | (4) |
 | (6) | Ladder + usage: shares, snaps, air yards, red zone, efficiency | 0.1382 | 0.4229 | 21.52 | -0.00101 (-0.00159 to -0.00041) | (5) |
-| (7) | Ladder + availability: injury report, missing teammates, QB status | 0.1373 | 0.4206 | 21.41 | -0.00091 (-0.00140 to -0.00042) | (6) |
-| (8) | Ladder + team and opponent context | 0.1367 | 0.4192 | 21.46 | -0.00056 (-0.00096 to -0.00010) | (7) |
-| (9) | Ladder + current role: depth chart, draft position, experience (the model kept) | 0.1363 | 0.4179 | 21.37 | -0.00047 (-0.00090 to -0.00004) | (8) |
-| (10) | Kept model + closing sportsbook spread and total (not kept) | 0.1359 | 0.4170 | 21.26 | -0.00034 (-0.00072 to +0.00003) | (9) |
-| (11) | Kept model without game-day inactives (Friday information) | 0.1384 | 0.4244 | 21.10 | +0.00210 (+0.00155 to +0.00264) | (9) |
+| (7) | Ladder + availability: injury report, missing teammates, QB status | 0.1373 | 0.4206 | 21.41 | -0.00090 (-0.00138 to -0.00042) | (6) |
+| (8) | Ladder + team and opponent context | 0.1369 | 0.4197 | 21.46 | -0.00036 (-0.00078 to +0.00007) | (7) |
+| (9) | Ladder + current role: depth chart, draft position, experience (the model kept) | 0.1363 | 0.4179 | 21.38 | -0.00065 (-0.00108 to -0.00021) | (8) |
+| (10) | Kept model + closing sportsbook spread and total (not kept) | 0.1360 | 0.4170 | 21.29 | -0.00034 (-0.00071 to +0.00001) | (9) |
+| (11) | Kept model without game-day inactives (Friday information) | 0.1375 | 0.4211 | 21.24 | +0.00118 (+0.00069 to +0.00166) | (9) |
 
 ## Rushing yards, market-like (5,912 player-games, 1,004 games)
 
@@ -46,11 +46,11 @@ Populations: *market-like* is every listed player with a current role, including
 | (4) | Checkpoint + inactive players set to zero | 0.1217 | 0.3766 | 19.67 | -0.02021 (-0.02206 to -0.01834) | (3) |
 | (5) | Ladder model, same inputs as the checkpoint model | 0.1215 | 0.3745 | 19.69 | -0.00016 (-0.00089 to +0.00060) | (4) |
 | (6) | Ladder + usage: shares, snaps, air yards, red zone, efficiency | 0.1208 | 0.3723 | 19.52 | -0.00076 (-0.00157 to -0.00001) | (5) |
-| (7) | Ladder + availability: injury report, missing teammates, QB status | 0.1189 | 0.3674 | 19.43 | -0.00190 (-0.00268 to -0.00107) | (6) |
-| (8) | Ladder + team and opponent context | 0.1186 | 0.3666 | 19.41 | -0.00026 (-0.00090 to +0.00035) | (7) |
-| (9) | Ladder + current role: depth chart, draft position, experience (the model kept) | 0.1175 | 0.3635 | 19.29 | -0.00114 (-0.00180 to -0.00047) | (8) |
-| (10) | Kept model + closing sportsbook spread and total (not kept) | 0.1171 | 0.3625 | 19.29 | -0.00034 (-0.00084 to +0.00016) | (9) |
-| (11) | Kept model without game-day inactives (Friday information) | 0.1233 | 0.3827 | 19.95 | +0.00584 (+0.00475 to +0.00695) | (9) |
+| (7) | Ladder + availability: injury report, missing teammates, QB status | 0.1192 | 0.3683 | 19.38 | -0.00158 (-0.00237 to -0.00072) | (6) |
+| (8) | Ladder + team and opponent context | 0.1184 | 0.3663 | 19.42 | -0.00075 (-0.00131 to -0.00016) | (7) |
+| (9) | Ladder + current role: depth chart, draft position, experience (the model kept) | 0.1173 | 0.3629 | 19.35 | -0.00114 (-0.00175 to -0.00050) | (8) |
+| (10) | Kept model + closing sportsbook spread and total (not kept) | 0.1175 | 0.3635 | 19.27 | +0.00021 (-0.00026 to +0.00072) | (9) |
+| (11) | Kept model without game-day inactives (Friday information) | 0.1216 | 0.3770 | 19.64 | +0.00432 (+0.00315 to +0.00548) | (9) |
 
 ## Rushing yards, played (5,053 player-games, 1,004 games)
 
@@ -62,8 +62,8 @@ Populations: *market-like* is every listed player with a current role, including
 | (4) | Checkpoint + inactive players set to zero | 0.1344 | 0.4155 | 21.67 | +0.00000 (+0.00000 to +0.00000) | (3) |
 | (5) | Ladder model, same inputs as the checkpoint model | 0.1341 | 0.4131 | 21.69 | -0.00032 (-0.00110 to +0.00053) | (4) |
 | (6) | Ladder + usage: shares, snaps, air yards, red zone, efficiency | 0.1335 | 0.4115 | 21.51 | -0.00054 (-0.00143 to +0.00031) | (5) |
-| (7) | Ladder + availability: injury report, missing teammates, QB status | 0.1320 | 0.4073 | 21.47 | -0.00149 (-0.00240 to -0.00058) | (6) |
-| (8) | Ladder + team and opponent context | 0.1319 | 0.4070 | 21.44 | -0.00009 (-0.00085 to +0.00060) | (7) |
-| (9) | Ladder + current role: depth chart, draft position, experience (the model kept) | 0.1311 | 0.4047 | 21.33 | -0.00081 (-0.00157 to -0.00005) | (8) |
-| (10) | Kept model + closing sportsbook spread and total (not kept) | 0.1307 | 0.4036 | 21.32 | -0.00041 (-0.00095 to +0.00018) | (9) |
-| (11) | Kept model without game-day inactives (Friday information) | 0.1332 | 0.4126 | 21.06 | +0.00206 (+0.00118 to +0.00295) | (9) |
+| (7) | Ladder + availability: injury report, missing teammates, QB status | 0.1325 | 0.4087 | 21.42 | -0.00105 (-0.00194 to -0.00012) | (6) |
+| (8) | Ladder + team and opponent context | 0.1317 | 0.4066 | 21.46 | -0.00075 (-0.00140 to -0.00008) | (7) |
+| (9) | Ladder + current role: depth chart, draft position, experience (the model kept) | 0.1309 | 0.4039 | 21.41 | -0.00083 (-0.00152 to -0.00009) | (8) |
+| (10) | Kept model + closing sportsbook spread and total (not kept) | 0.1311 | 0.4046 | 21.32 | +0.00021 (-0.00035 to +0.00079) | (9) |
+| (11) | Kept model without game-day inactives (Friday information) | 0.1334 | 0.4112 | 20.97 | +0.00248 (+0.00150 to +0.00347) | (9) |
