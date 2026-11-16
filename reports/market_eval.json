@@ -1,0 +1,618 @@
+{
+  "setup": {
+    "liquid_markets": 32311,
+    "seasons": [
+      2025,
+      2026
+    ],
+    "taker_fee_rate": 0.07,
+    "contracts_per_bet": 100,
+    "entry": "last hourly candle before kickoff (Gold snapshot)"
+  },
+  "headline": [
+    {
+      "family": "rec_yds",
+      "season": "all",
+      "markets": 20814,
+      "games": 345,
+      "brier_kalshi": 0.175,
+      "brier_ladder": 0.1833,
+      "brier_checkpoint": 0.1849,
+      "ladder_minus_kalshi": [
+        0.0083,
+        0.0057,
+        0.0108
+      ],
+      "ladder_minus_checkpoint": [
+        -0.0015,
+        -0.0033,
+        0.0003
+      ]
+    },
+    {
+      "family": "rec_yds",
+      "season": "2025",
+      "markets": 6015,
+      "games": 197,
+      "brier_kalshi": 0.2156,
+      "brier_ladder": 0.2267,
+      "brier_checkpoint": 0.2286,
+      "ladder_minus_kalshi": [
+        0.0111,
+        0.0065,
+        0.0156
+      ],
+      "ladder_minus_checkpoint": [
+        -0.0019,
+        -0.0056,
+        0.0019
+      ]
+    },
+    {
+      "family": "rec_yds",
+      "season": "2026",
+      "markets": 14799,
+      "games": 148,
+      "brier_kalshi": 0.1585,
+      "brier_ladder": 0.1657,
+      "brier_checkpoint": 0.1671,
+      "ladder_minus_kalshi": [
+        0.0072,
+        0.004,
+        0.0105
+      ],
+      "ladder_minus_checkpoint": [
+        -0.0014,
+        -0.0034,
+        0.0005
+      ]
+    },
+    {
+      "family": "rush_yds",
+      "season": "all",
+      "markets": 10705,
+      "games": 339,
+      "brier_kalshi": 0.1713,
+      "brier_ladder": 0.1841,
+      "brier_checkpoint": 0.1855,
+      "ladder_minus_kalshi": [
+        0.0128,
+        0.0089,
+        0.0168
+      ],
+      "ladder_minus_checkpoint": [
+        -0.0015,
+        -0.0043,
+        0.0014
+      ]
+    },
+    {
+      "family": "rush_yds",
+      "season": "2025",
+      "markets": 3207,
+      "games": 191,
+      "brier_kalshi": 0.2108,
+      "brier_ladder": 0.2212,
+      "brier_checkpoint": 0.2256,
+      "ladder_minus_kalshi": [
+        0.0104,
+        0.0028,
+        0.0179
+      ],
+      "ladder_minus_checkpoint": [
+        -0.0044,
+        -0.0102,
+        0.0013
+      ]
+    },
+    {
+      "family": "rush_yds",
+      "season": "2026",
+      "markets": 7498,
+      "games": 148,
+      "brier_kalshi": 0.1544,
+      "brier_ladder": 0.1682,
+      "brier_checkpoint": 0.1684,
+      "ladder_minus_kalshi": [
+        0.0138,
+        0.009,
+        0.0185
+      ],
+      "ladder_minus_checkpoint": [
+        -0.0002,
+        -0.0035,
+        0.0031
+      ]
+    }
+  ],
+  "roi": [
+    {
+      "family": "rec_yds",
+      "model": "Ladder model",
+      "min_edge": 0.03,
+      "bets": 2496,
+      "games": 340,
+      "staked": 1138.55,
+      "pnl": -49.55,
+      "roi": -0.0435,
+      "win_rate": 0.4363,
+      "avg_price": 0.4407,
+      "roi_ci95": [
+        -0.0863,
+        0.0003
+      ],
+      "avg_clv": -0.0134,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rec_yds",
+      "model": "Ladder model",
+      "min_edge": 0.05,
+      "bets": 2032,
+      "games": 336,
+      "staked": 927.22,
+      "pnl": -30.22,
+      "roi": -0.0326,
+      "win_rate": 0.4414,
+      "avg_price": 0.4407,
+      "roi_ci95": [
+        -0.0757,
+        0.0126
+      ],
+      "avg_clv": -0.0132,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rec_yds",
+      "model": "Ladder model",
+      "min_edge": 0.1,
+      "bets": 1123,
+      "games": 310,
+      "staked": 498.74,
+      "pnl": -3.74,
+      "roi": -0.0075,
+      "win_rate": 0.4408,
+      "avg_price": 0.4281,
+      "roi_ci95": [
+        -0.0746,
+        0.0596
+      ],
+      "avg_clv": -0.0128,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rec_yds",
+      "model": "Ladder model",
+      "min_edge": 0.15,
+      "bets": 606,
+      "games": 252,
+      "staked": 261.38,
+      "pnl": -3.38,
+      "roi": -0.0129,
+      "win_rate": 0.4257,
+      "avg_price": 0.4151,
+      "roi_ci95": [
+        -0.1058,
+        0.0796
+      ],
+      "avg_clv": -0.0121,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rec_yds",
+      "model": "Checkpoint model",
+      "min_edge": 0.03,
+      "bets": 2400,
+      "games": 335,
+      "staked": 1000.32,
+      "pnl": -28.32,
+      "roi": -0.0283,
+      "win_rate": 0.405,
+      "avg_price": 0.4015,
+      "roi_ci95": [
+        -0.0774,
+        0.019
+      ],
+      "avg_clv": -0.0129,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rec_yds",
+      "model": "Checkpoint model",
+      "min_edge": 0.05,
+      "bets": 1963,
+      "games": 332,
+      "staked": 813.09,
+      "pnl": -23.09,
+      "roi": -0.0284,
+      "win_rate": 0.4024,
+      "avg_price": 0.3987,
+      "roi_ci95": [
+        -0.0822,
+        0.0254
+      ],
+      "avg_clv": -0.0127,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rec_yds",
+      "model": "Checkpoint model",
+      "min_edge": 0.1,
+      "bets": 1118,
+      "games": 310,
+      "staked": 457.15,
+      "pnl": -20.15,
+      "roi": -0.0441,
+      "win_rate": 0.3909,
+      "avg_price": 0.393,
+      "roi_ci95": [
+        -0.1128,
+        0.0229
+      ],
+      "avg_clv": -0.012,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rec_yds",
+      "model": "Checkpoint model",
+      "min_edge": 0.15,
+      "bets": 601,
+      "games": 249,
+      "staked": 240.47,
+      "pnl": -38.47,
+      "roi": -0.16,
+      "win_rate": 0.3361,
+      "avg_price": 0.3842,
+      "roi_ci95": [
+        -0.2482,
+        -0.0653
+      ],
+      "avg_clv": -0.0114,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rush_yds",
+      "model": "Ladder model",
+      "min_edge": 0.03,
+      "bets": 1333,
+      "games": 328,
+      "staked": 530.79,
+      "pnl": -11.79,
+      "roi": -0.0222,
+      "win_rate": 0.3893,
+      "avg_price": 0.3836,
+      "roi_ci95": [
+        -0.0837,
+        0.0399
+      ],
+      "avg_clv": -0.0132,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rush_yds",
+      "model": "Ladder model",
+      "min_edge": 0.05,
+      "bets": 1144,
+      "games": 322,
+      "staked": 454.03,
+      "pnl": -14.03,
+      "roi": -0.0309,
+      "win_rate": 0.3846,
+      "avg_price": 0.3821,
+      "roi_ci95": [
+        -0.0994,
+        0.0387
+      ],
+      "avg_clv": -0.013,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rush_yds",
+      "model": "Ladder model",
+      "min_edge": 0.1,
+      "bets": 731,
+      "games": 299,
+      "staked": 289.35,
+      "pnl": -9.35,
+      "roi": -0.0323,
+      "win_rate": 0.383,
+      "avg_price": 0.3807,
+      "roi_ci95": [
+        -0.1197,
+        0.0532
+      ],
+      "avg_clv": -0.0125,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rush_yds",
+      "model": "Ladder model",
+      "min_edge": 0.15,
+      "bets": 438,
+      "games": 233,
+      "staked": 169.13,
+      "pnl": -9.13,
+      "roi": -0.054,
+      "win_rate": 0.3653,
+      "avg_price": 0.3708,
+      "roi_ci95": [
+        -0.1642,
+        0.0616
+      ],
+      "avg_clv": -0.0124,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rush_yds",
+      "model": "Checkpoint model",
+      "min_edge": 0.03,
+      "bets": 1354,
+      "games": 331,
+      "staked": 512.57,
+      "pnl": 3.43,
+      "roi": 0.0067,
+      "win_rate": 0.3811,
+      "avg_price": 0.364,
+      "roi_ci95": [
+        -0.0592,
+        0.0745
+      ],
+      "avg_clv": -0.0134,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rush_yds",
+      "model": "Checkpoint model",
+      "min_edge": 0.05,
+      "bets": 1171,
+      "games": 328,
+      "staked": 444.76,
+      "pnl": 7.24,
+      "roi": 0.0163,
+      "win_rate": 0.386,
+      "avg_price": 0.365,
+      "roi_ci95": [
+        -0.0549,
+        0.0872
+      ],
+      "avg_clv": -0.0132,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rush_yds",
+      "model": "Checkpoint model",
+      "min_edge": 0.1,
+      "bets": 785,
+      "games": 306,
+      "staked": 297.33,
+      "pnl": 8.67,
+      "roi": 0.0291,
+      "win_rate": 0.3898,
+      "avg_price": 0.3637,
+      "roi_ci95": [
+        -0.0523,
+        0.1186
+      ],
+      "avg_clv": -0.0129,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "rush_yds",
+      "model": "Checkpoint model",
+      "min_edge": 0.15,
+      "bets": 485,
+      "games": 256,
+      "staked": 177.11,
+      "pnl": 6.89,
+      "roi": 0.0389,
+      "win_rate": 0.3794,
+      "avg_price": 0.3502,
+      "roi_ci95": [
+        -0.083,
+        0.1562
+      ],
+      "avg_clv": -0.0125,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "game_winner",
+      "model": "Game model",
+      "min_edge": 0.03,
+      "bets": 381,
+      "games": 195,
+      "staked": 158.13,
+      "pnl": -2.13,
+      "roi": -0.0135,
+      "win_rate": 0.4094,
+      "avg_price": 0.4001,
+      "roi_ci95": [
+        -0.1743,
+        0.1519
+      ],
+      "avg_clv": -0.0051,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "game_winner",
+      "model": "Game model",
+      "min_edge": 0.05,
+      "bets": 303,
+      "games": 154,
+      "staked": 119.32,
+      "pnl": -7.32,
+      "roi": -0.0614,
+      "win_rate": 0.3696,
+      "avg_price": 0.3787,
+      "roi_ci95": [
+        -0.2501,
+        0.1232
+      ],
+      "avg_clv": -0.0051,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "game_winner",
+      "model": "Game model",
+      "min_edge": 0.1,
+      "bets": 136,
+      "games": 69,
+      "staked": 51.15,
+      "pnl": -2.15,
+      "roi": -0.042,
+      "win_rate": 0.3603,
+      "avg_price": 0.3613,
+      "roi_ci95": [
+        -0.3313,
+        0.2617
+      ],
+      "avg_clv": -0.0051,
+      "beat_close_rate": 0.0
+    },
+    {
+      "family": "game_winner",
+      "model": "Game model",
+      "min_edge": 0.15,
+      "bets": 52,
+      "games": 27,
+      "staked": 18.03,
+      "pnl": -6.03,
+      "roi": -0.3343,
+      "win_rate": 0.2308,
+      "avg_price": 0.3323,
+      "roi_ci95": [
+        -0.7738,
+        0.1915
+      ],
+      "avg_clv": -0.005,
+      "beat_close_rate": 0.0
+    }
+  ],
+  "gap_by_situation": [
+    {
+      "split": "career_games",
+      "group": "0-3 games",
+      "family": "rec_yds",
+      "markets": 528,
+      "brier_model": 0.2006,
+      "brier_market": 0.1767,
+      "gap": 0.0239
+    },
+    {
+      "split": "career_games",
+      "group": "4-16 games",
+      "family": "rec_yds",
+      "markets": 2198,
+      "brier_model": 0.1918,
+      "brier_market": 0.1764,
+      "gap": 0.0154
+    },
+    {
+      "split": "career_games",
+      "group": "17+ games",
+      "family": "rec_yds",
+      "markets": 18088,
+      "brier_model": 0.1818,
+      "brier_market": 0.1748,
+      "gap": 0.007
+    },
+    {
+      "split": "career_games",
+      "group": "0-3 games",
+      "family": "rush_yds",
+      "markets": 334,
+      "brier_model": 0.2008,
+      "brier_market": 0.1613,
+      "gap": 0.0395
+    },
+    {
+      "split": "career_games",
+      "group": "4-16 games",
+      "family": "rush_yds",
+      "markets": 1373,
+      "brier_model": 0.2082,
+      "brier_market": 0.1853,
+      "gap": 0.0229
+    },
+    {
+      "split": "career_games",
+      "group": "17+ games",
+      "family": "rush_yds",
+      "markets": 8998,
+      "brier_model": 0.1797,
+      "brier_market": 0.1695,
+      "gap": 0.0102
+    },
+    {
+      "split": "last_played",
+      "group": "within 16 days",
+      "family": "rec_yds",
+      "markets": 18972,
+      "brier_model": 0.1845,
+      "brier_market": 0.177,
+      "gap": 0.0075
+    },
+    {
+      "split": "last_played",
+      "group": "17-35 days ago",
+      "family": "rec_yds",
+      "markets": 314,
+      "brier_model": 0.1854,
+      "brier_market": 0.1817,
+      "gap": 0.0037
+    },
+    {
+      "split": "last_played",
+      "group": "last season",
+      "family": "rec_yds",
+      "markets": 1351,
+      "brier_model": 0.1672,
+      "brier_market": 0.1504,
+      "gap": 0.0168
+    },
+    {
+      "split": "last_played",
+      "group": "over 300 days or never",
+      "family": "rec_yds",
+      "markets": 177,
+      "brier_model": 0.1716,
+      "brier_market": 0.1348,
+      "gap": 0.0368
+    },
+    {
+      "split": "last_played",
+      "group": "within 16 days",
+      "family": "rush_yds",
+      "markets": 9584,
+      "brier_model": 0.1838,
+      "brier_market": 0.1727,
+      "gap": 0.0111
+    },
+    {
+      "split": "last_played",
+      "group": "17-35 days ago",
+      "family": "rush_yds",
+      "markets": 157,
+      "brier_model": 0.2326,
+      "brier_market": 0.2225,
+      "gap": 0.0101
+    },
+    {
+      "split": "last_played",
+      "group": "last season",
+      "family": "rush_yds",
+      "markets": 813,
+      "brier_model": 0.1675,
+      "brier_market": 0.1464,
+      "gap": 0.0211
+    },
+    {
+      "split": "last_played",
+      "group": "over 300 days or never",
+      "family": "rush_yds",
+      "markets": 151,
+      "brier_model": 0.2367,
+      "brier_market": 0.1623,
+      "gap": 0.0744
+    }
+  ]
+}

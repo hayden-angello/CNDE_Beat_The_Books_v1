@@ -111,6 +111,9 @@ def result_yard_ladders(gold: pd.DataFrame) -> dict:
     ladders = gold[gold["family"].isin(["rush_yds", "rec_yds"]) & gold["liquid"]].dropna(
         subset=["model_prob", "market_prob"])
     cols = {"Kalshi": "market_prob", "Stats model": "model_prob"}
+    has_baseline = "baseline_prob" in ladders and ladders["baseline_prob"].notna().any()
+    if has_baseline:  # the checkpoint model, kept beside the ladder model that replaced it
+        cols["Checkpoint model"] = "baseline_prob"
     out = {}
     for family, part in ladders.groupby("family"):
         part = part.assign(b_model=(part["model_prob"] - part["outcome"]) ** 2,
@@ -118,6 +121,9 @@ def result_yard_ladders(gold: pd.DataFrame) -> dict:
         res = score(part, cols)
         res["players"] = int(part["gsis_id"].nunique())
         res["model_minus_kalshi_brier_ci95"] = cluster_bootstrap_diff(part, "b_model", "b_market")
+        if has_baseline:
+            part = part.assign(b_baseline=(part["baseline_prob"] - part["outcome"]) ** 2)
+            res["model_minus_checkpoint_brier_ci95"] = cluster_bootstrap_diff(part, "b_model", "b_baseline")
         for season, sub in part.groupby("season"):
             res[f"season_{int(season)}"] = score(sub, cols)
         out[family] = res

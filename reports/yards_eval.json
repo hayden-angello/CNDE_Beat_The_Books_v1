@@ -1,0 +1,2198 @@
+{
+  "rec_yds": {
+    "market_like": {
+      "player_games": 12262,
+      "games": 1003,
+      "variants": {
+        "naive_avg8": {
+          "brier": 0.14558,
+          "log_loss": 0.44522,
+          "mae": 22.883,
+          "brier_by_season": {
+            "2023": 0.1434,
+            "2024": 0.14652,
+            "2025": 0.14567,
+            "2026": 0.14794
+          }
+        },
+        "baseline": {
+          "brier": 0.14602,
+          "log_loss": 0.44691,
+          "mae": 22.634,
+          "brier_by_season": {
+            "2023": 0.14352,
+            "2024": 0.14779,
+            "2025": 0.14542,
+            "2026": 0.14866
+          },
+          "brier_change": {
+            "vs": "naive_avg8",
+            "change": 0.00043,
+            "ci95": [
+              -0.00031,
+              0.00107
+            ]
+          }
+        },
+        "baseline_oof": {
+          "brier": 0.14571,
+          "log_loss": 0.44507,
+          "mae": 22.634,
+          "brier_by_season": {
+            "2023": 0.14338,
+            "2024": 0.14736,
+            "2025": 0.14512,
+            "2026": 0.14823
+          },
+          "brier_change": {
+            "vs": "baseline",
+            "change": -0.00031,
+            "ci95": [
+              -0.00045,
+              -0.00017
+            ]
+          }
+        },
+        "baseline_avail": {
+          "brier": 0.12887,
+          "log_loss": 0.39501,
+          "mae": 20.18,
+          "brier_by_season": {
+            "2023": 0.12753,
+            "2024": 0.12968,
+            "2025": 0.12692,
+            "2026": 0.13366
+          },
+          "brier_change": {
+            "vs": "baseline_oof",
+            "change": -0.01684,
+            "ci95": [
+              -0.01815,
+              -0.01556
+            ]
+          }
+        },
+        "ladder_base": {
+          "brier": 0.12891,
+          "log_loss": 0.39483,
+          "mae": 19.967,
+          "brier_by_season": {
+            "2023": 0.12856,
+            "2024": 0.12948,
+            "2025": 0.12648,
+            "2026": 0.13317
+          },
+          "brier_change": {
+            "vs": "baseline_avail",
+            "change": 4e-05,
+            "ci95": [
+              -0.00043,
+              0.00051
+            ]
+          }
+        },
+        "ladder_usage": {
+          "brier": 0.12796,
+          "log_loss": 0.39187,
+          "mae": 19.939,
+          "brier_by_season": {
+            "2023": 0.12746,
+            "2024": 0.12842,
+            "2025": 0.12575,
+            "2026": 0.13228
+          },
+          "brier_change": {
+            "vs": "ladder_base",
+            "change": -0.00095,
+            "ci95": [
+              -0.00145,
+              -0.00041
+            ]
+          }
+        },
+        "ladder_avail": {
+          "brier": 0.12665,
+          "log_loss": 0.38851,
+          "mae": 19.858,
+          "brier_by_season": {
+            "2023": 0.12632,
+            "2024": 0.12688,
+            "2025": 0.12438,
+            "2026": 0.13119
+          },
+          "brier_change": {
+            "vs": "ladder_usage",
+            "change": -0.00131,
+            "ci95": [
+              -0.00176,
+              -0.00088
+            ]
+          }
+        },
+        "ladder_context": {
+          "brier": 0.12664,
+          "log_loss": 0.38858,
+          "mae": 19.871,
+          "brier_by_season": {
+            "2023": 0.12637,
+            "2024": 0.12675,
+            "2025": 0.12412,
+            "2026": 0.1318
+          },
+          "brier_change": {
+            "vs": "ladder_avail",
+            "change": -0.0,
+            "ci95": [
+              -0.00037,
+              0.00036
+            ]
+          }
+        },
+        "ladder_lines": {
+          "brier": 0.12646,
+          "log_loss": 0.38806,
+          "mae": 19.771,
+          "brier_by_season": {
+            "2023": 0.12618,
+            "2024": 0.12683,
+            "2025": 0.12384,
+            "2026": 0.1313
+          },
+          "brier_change": {
+            "vs": "ladder_context",
+            "change": -0.00018,
+            "ci95": [
+              -0.00054,
+              0.00017
+            ]
+          }
+        },
+        "ladder_friday": {
+          "brier": 0.13087,
+          "log_loss": 0.40189,
+          "mae": 20.223,
+          "brier_by_season": {
+            "2023": 0.13125,
+            "2024": 0.13183,
+            "2025": 0.12763,
+            "2026": 0.13447
+          },
+          "brier_change": {
+            "vs": "ladder_context",
+            "change": 0.00423,
+            "ci95": [
+              0.00359,
+              0.00486
+            ]
+          }
+        }
+      }
+    },
+    "played": {
+      "player_games": 11239,
+      "games": 1003,
+      "variants": {
+        "naive_avg8": {
+          "brier": 0.14066,
+          "log_loss": 0.4308,
+          "mae": 22.044,
+          "brier_by_season": {
+            "2023": 0.13998,
+            "2024": 0.14065,
+            "2025": 0.13966,
+            "2026": 0.14394
+          }
+        },
+        "baseline": {
+          "brier": 0.13933,
+          "log_loss": 0.42685,
+          "mae": 21.784,
+          "brier_by_season": {
+            "2023": 0.13819,
+            "2024": 0.14,
+            "2025": 0.138,
+            "2026": 0.14276
+          },
+          "brier_change": {
+            "vs": "naive_avg8",
+            "change": -0.00134,
+            "ci95": [
+              -0.00205,
+              -0.00069
+            ]
+          }
+        },
+        "baseline_oof": {
+          "brier": 0.1392,
+          "log_loss": 0.42629,
+          "mae": 21.784,
+          "brier_by_season": {
+            "2023": 0.13818,
+            "2024": 0.13982,
+            "2025": 0.13788,
+            "2026": 0.14249
+          },
+          "brier_change": {
+            "vs": "baseline",
+            "change": -0.00013,
+            "ci95": [
+              -0.00026,
+              -1e-05
+            ]
+          }
+        },
+        "baseline_avail": {
+          "brier": 0.1392,
+          "log_loss": 0.42629,
+          "mae": 21.784,
+          "brier_by_season": {
+            "2023": 0.13818,
+            "2024": 0.13982,
+            "2025": 0.13788,
+            "2026": 0.14249
+          },
+          "brier_change": {
+            "vs": "baseline_oof",
+            "change": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "ladder_base": {
+          "brier": 0.13927,
+          "log_loss": 0.42615,
+          "mae": 21.55,
+          "brier_by_season": {
+            "2023": 0.13926,
+            "2024": 0.13964,
+            "2025": 0.13734,
+            "2026": 0.1422
+          },
+          "brier_change": {
+            "vs": "baseline_avail",
+            "change": 7e-05,
+            "ci95": [
+              -0.00046,
+              0.00056
+            ]
+          }
+        },
+        "ladder_usage": {
+          "brier": 0.13825,
+          "log_loss": 0.42304,
+          "mae": 21.522,
+          "brier_by_season": {
+            "2023": 0.13811,
+            "2024": 0.13857,
+            "2025": 0.13647,
+            "2026": 0.14132
+          },
+          "brier_change": {
+            "vs": "ladder_base",
+            "change": -0.00101,
+            "ci95": [
+              -0.00155,
+              -0.00044
+            ]
+          }
+        },
+        "ladder_avail": {
+          "brier": 0.13696,
+          "log_loss": 0.41971,
+          "mae": 21.443,
+          "brier_by_season": {
+            "2023": 0.137,
+            "2024": 0.13696,
+            "2025": 0.13512,
+            "2026": 0.14039
+          },
+          "brier_change": {
+            "vs": "ladder_usage",
+            "change": -0.00129,
+            "ci95": [
+              -0.00179,
+              -0.00084
+            ]
+          }
+        },
+        "ladder_context": {
+          "brier": 0.13693,
+          "log_loss": 0.41973,
+          "mae": 21.457,
+          "brier_by_season": {
+            "2023": 0.13704,
+            "2024": 0.13682,
+            "2025": 0.13483,
+            "2026": 0.14096
+          },
+          "brier_change": {
+            "vs": "ladder_avail",
+            "change": -3e-05,
+            "ci95": [
+              -0.00042,
+              0.00037
+            ]
+          }
+        },
+        "ladder_lines": {
+          "brier": 0.1368,
+          "log_loss": 0.41937,
+          "mae": 21.353,
+          "brier_by_season": {
+            "2023": 0.1369,
+            "2024": 0.13696,
+            "2025": 0.13463,
+            "2026": 0.14045
+          },
+          "brier_change": {
+            "vs": "ladder_context",
+            "change": -0.00013,
+            "ci95": [
+              -0.00049,
+              0.00024
+            ]
+          }
+        },
+        "ladder_friday": {
+          "brier": 0.13883,
+          "log_loss": 0.42555,
+          "mae": 21.206,
+          "brier_by_season": {
+            "2023": 0.13916,
+            "2024": 0.13931,
+            "2025": 0.13598,
+            "2026": 0.14268
+          },
+          "brier_change": {
+            "vs": "ladder_context",
+            "change": 0.0019,
+            "ci95": [
+              0.00133,
+              0.00248
+            ]
+          }
+        }
+      }
+    }
+  },
+  "rush_yds": {
+    "market_like": {
+      "player_games": 5907,
+      "games": 1003,
+      "variants": {
+        "naive_avg8": {
+          "brier": 0.14212,
+          "log_loss": 0.43859,
+          "mae": 23.027,
+          "brier_by_season": {
+            "2023": 0.14241,
+            "2024": 0.14301,
+            "2025": 0.14193,
+            "2026": 0.14012
+          }
+        },
+        "baseline": {
+          "brier": 0.14212,
+          "log_loss": 0.44019,
+          "mae": 22.56,
+          "brier_by_season": {
+            "2023": 0.14509,
+            "2024": 0.14311,
+            "2025": 0.13946,
+            "2026": 0.13941
+          },
+          "brier_change": {
+            "vs": "naive_avg8",
+            "change": -0.0,
+            "ci95": [
+              -0.00116,
+              0.0011
+            ]
+          }
+        },
+        "baseline_oof": {
+          "brier": 0.14179,
+          "log_loss": 0.43669,
+          "mae": 22.56,
+          "brier_by_season": {
+            "2023": 0.14403,
+            "2024": 0.1434,
+            "2025": 0.13889,
+            "2026": 0.13977
+          },
+          "brier_change": {
+            "vs": "baseline",
+            "change": -0.00033,
+            "ci95": [
+              -0.00076,
+              0.0001
+            ]
+          }
+        },
+        "baseline_avail": {
+          "brier": 0.12193,
+          "log_loss": 0.37725,
+          "mae": 19.717,
+          "brier_by_season": {
+            "2023": 0.11895,
+            "2024": 0.12443,
+            "2025": 0.12226,
+            "2026": 0.1221
+          },
+          "brier_change": {
+            "vs": "baseline_oof",
+            "change": -0.01986,
+            "ci95": [
+              -0.02175,
+              -0.01804
+            ]
+          }
+        },
+        "ladder_base": {
+          "brier": 0.12187,
+          "log_loss": 0.37518,
+          "mae": 19.656,
+          "brier_by_season": {
+            "2023": 0.11856,
+            "2024": 0.12433,
+            "2025": 0.12244,
+            "2026": 0.12234
+          },
+          "brier_change": {
+            "vs": "baseline_avail",
+            "change": -6e-05,
+            "ci95": [
+              -0.00079,
+              0.0007
+            ]
+          }
+        },
+        "ladder_usage": {
+          "brier": 0.12138,
+          "log_loss": 0.37402,
+          "mae": 19.564,
+          "brier_by_season": {
+            "2023": 0.11785,
+            "2024": 0.12434,
+            "2025": 0.12225,
+            "2026": 0.12069
+          },
+          "brier_change": {
+            "vs": "ladder_base",
+            "change": -0.00049,
+            "ci95": [
+              -0.00123,
+              0.00022
+            ]
+          }
+        },
+        "ladder_avail": {
+          "brier": 0.11987,
+          "log_loss": 0.37017,
+          "mae": 19.431,
+          "brier_by_season": {
+            "2023": 0.11702,
+            "2024": 0.12235,
+            "2025": 0.11962,
+            "2026": 0.12102
+          },
+          "brier_change": {
+            "vs": "ladder_usage",
+            "change": -0.00151,
+            "ci95": [
+              -0.00235,
+              -0.0007
+            ]
+          }
+        },
+        "ladder_context": {
+          "brier": 0.11883,
+          "log_loss": 0.36745,
+          "mae": 19.386,
+          "brier_by_season": {
+            "2023": 0.11544,
+            "2024": 0.12152,
+            "2025": 0.11911,
+            "2026": 0.11961
+          },
+          "brier_change": {
+            "vs": "ladder_avail",
+            "change": -0.00104,
+            "ci95": [
+              -0.00166,
+              -0.00042
+            ]
+          }
+        },
+        "ladder_lines": {
+          "brier": 0.11866,
+          "log_loss": 0.36679,
+          "mae": 19.274,
+          "brier_by_season": {
+            "2023": 0.11567,
+            "2024": 0.12079,
+            "2025": 0.11885,
+            "2026": 0.11989
+          },
+          "brier_change": {
+            "vs": "ladder_context",
+            "change": -0.00018,
+            "ci95": [
+              -0.00069,
+              0.00033
+            ]
+          }
+        },
+        "ladder_friday": {
+          "brier": 0.12477,
+          "log_loss": 0.38646,
+          "mae": 19.951,
+          "brier_by_season": {
+            "2023": 0.125,
+            "2024": 0.1263,
+            "2025": 0.12355,
+            "2026": 0.12365
+          },
+          "brier_change": {
+            "vs": "ladder_context",
+            "change": 0.00594,
+            "ci95": [
+              0.0049,
+              0.00705
+            ]
+          }
+        }
+      }
+    },
+    "played": {
+      "player_games": 5047,
+      "games": 1003,
+      "variants": {
+        "naive_avg8": {
+          "brier": 0.13642,
+          "log_loss": 0.42144,
+          "mae": 22.198,
+          "brier_by_season": {
+            "2023": 0.13374,
+            "2024": 0.13768,
+            "2025": 0.1378,
+            "2026": 0.13648
+          }
+        },
+        "baseline": {
+          "brier": 0.13425,
+          "log_loss": 0.41516,
+          "mae": 21.676,
+          "brier_by_season": {
+            "2023": 0.13275,
+            "2024": 0.13565,
+            "2025": 0.13501,
+            "2026": 0.13286
+          },
+          "brier_change": {
+            "vs": "naive_avg8",
+            "change": -0.00217,
+            "ci95": [
+              -0.00334,
+              -0.001
+            ]
+          }
+        },
+        "baseline_oof": {
+          "brier": 0.13432,
+          "log_loss": 0.41511,
+          "mae": 21.676,
+          "brier_by_season": {
+            "2023": 0.13244,
+            "2024": 0.13648,
+            "2025": 0.13451,
+            "2026": 0.13326
+          },
+          "brier_change": {
+            "vs": "baseline",
+            "change": 7e-05,
+            "ci95": [
+              -0.00037,
+              0.00049
+            ]
+          }
+        },
+        "baseline_avail": {
+          "brier": 0.13432,
+          "log_loss": 0.41511,
+          "mae": 21.676,
+          "brier_by_season": {
+            "2023": 0.13244,
+            "2024": 0.13648,
+            "2025": 0.13451,
+            "2026": 0.13326
+          },
+          "brier_change": {
+            "vs": "baseline_oof",
+            "change": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "ladder_base": {
+          "brier": 0.134,
+          "log_loss": 0.41253,
+          "mae": 21.592,
+          "brier_by_season": {
+            "2023": 0.13199,
+            "2024": 0.13628,
+            "2025": 0.13375,
+            "2026": 0.13384
+          },
+          "brier_change": {
+            "vs": "baseline_avail",
+            "change": -0.00032,
+            "ci95": [
+              -0.00106,
+              0.00051
+            ]
+          }
+        },
+        "ladder_usage": {
+          "brier": 0.13374,
+          "log_loss": 0.41201,
+          "mae": 21.509,
+          "brier_by_season": {
+            "2023": 0.13184,
+            "2024": 0.13651,
+            "2025": 0.13367,
+            "2026": 0.13195
+          },
+          "brier_change": {
+            "vs": "ladder_base",
+            "change": -0.00026,
+            "ci95": [
+              -0.00111,
+              0.00054
+            ]
+          }
+        },
+        "ladder_avail": {
+          "brier": 0.13283,
+          "log_loss": 0.40949,
+          "mae": 21.44,
+          "brier_by_season": {
+            "2023": 0.13112,
+            "2024": 0.13524,
+            "2025": 0.13184,
+            "2026": 0.13327
+          },
+          "brier_change": {
+            "vs": "ladder_usage",
+            "change": -0.00091,
+            "ci95": [
+              -0.00184,
+              0.0
+            ]
+          }
+        },
+        "ladder_context": {
+          "brier": 0.13184,
+          "log_loss": 0.40693,
+          "mae": 21.393,
+          "brier_by_season": {
+            "2023": 0.12942,
+            "2024": 0.13458,
+            "2025": 0.13141,
+            "2026": 0.13193
+          },
+          "brier_change": {
+            "vs": "ladder_avail",
+            "change": -0.00099,
+            "ci95": [
+              -0.00167,
+              -0.00028
+            ]
+          }
+        },
+        "ladder_lines": {
+          "brier": 0.13171,
+          "log_loss": 0.40646,
+          "mae": 21.26,
+          "brier_by_season": {
+            "2023": 0.12974,
+            "2024": 0.13392,
+            "2025": 0.13104,
+            "2026": 0.13248
+          },
+          "brier_change": {
+            "vs": "ladder_context",
+            "change": -0.00013,
+            "ci95": [
+              -0.00071,
+              0.00043
+            ]
+          }
+        },
+        "ladder_friday": {
+          "brier": 0.13427,
+          "log_loss": 0.41551,
+          "mae": 21.051,
+          "brier_by_season": {
+            "2023": 0.13268,
+            "2024": 0.13676,
+            "2025": 0.13324,
+            "2026": 0.13441
+          },
+          "brier_change": {
+            "vs": "ladder_context",
+            "change": 0.00243,
+            "ci95": [
+              0.00163,
+              0.00327
+            ]
+          }
+        }
+      }
+    }
+  },
+  "calibration": {
+    "baseline": {
+      "calibration_error": 0.03627,
+      "bins": [
+        {
+          "bucket": 0,
+          "predicted": 0.0352,
+          "observed": 0.0317,
+          "n": 68296
+        },
+        {
+          "bucket": 1,
+          "predicted": 0.1486,
+          "observed": 0.1371,
+          "n": 26322
+        },
+        {
+          "bucket": 2,
+          "predicted": 0.25,
+          "observed": 0.231,
+          "n": 20769
+        },
+        {
+          "bucket": 3,
+          "predicted": 0.3517,
+          "observed": 0.3184,
+          "n": 18003
+        },
+        {
+          "bucket": 4,
+          "predicted": 0.4502,
+          "observed": 0.4048,
+          "n": 17642
+        },
+        {
+          "bucket": 5,
+          "predicted": 0.5505,
+          "observed": 0.4933,
+          "n": 16738
+        },
+        {
+          "bucket": 6,
+          "predicted": 0.6513,
+          "observed": 0.5839,
+          "n": 16334
+        },
+        {
+          "bucket": 7,
+          "predicted": 0.7502,
+          "observed": 0.6794,
+          "n": 16190
+        },
+        {
+          "bucket": 8,
+          "predicted": 0.8512,
+          "observed": 0.7701,
+          "n": 15769
+        },
+        {
+          "bucket": 9,
+          "predicted": 0.9548,
+          "observed": 0.8681,
+          "n": 20134
+        }
+      ]
+    },
+    "baseline_avail": {
+      "calibration_error": 0.00734,
+      "bins": [
+        {
+          "bucket": 0,
+          "predicted": 0.0298,
+          "observed": 0.0249,
+          "n": 79107
+        },
+        {
+          "bucket": 1,
+          "predicted": 0.1482,
+          "observed": 0.14,
+          "n": 24082
+        },
+        {
+          "bucket": 2,
+          "predicted": 0.2496,
+          "observed": 0.2439,
+          "n": 20233
+        },
+        {
+          "bucket": 3,
+          "predicted": 0.3508,
+          "observed": 0.3431,
+          "n": 17407
+        },
+        {
+          "bucket": 4,
+          "predicted": 0.4498,
+          "observed": 0.4415,
+          "n": 16874
+        },
+        {
+          "bucket": 5,
+          "predicted": 0.5498,
+          "observed": 0.5343,
+          "n": 15663
+        },
+        {
+          "bucket": 6,
+          "predicted": 0.6496,
+          "observed": 0.6382,
+          "n": 15444
+        },
+        {
+          "bucket": 7,
+          "predicted": 0.7502,
+          "observed": 0.7448,
+          "n": 15922
+        },
+        {
+          "bucket": 8,
+          "predicted": 0.8503,
+          "observed": 0.8469,
+          "n": 15621
+        },
+        {
+          "bucket": 9,
+          "predicted": 0.9496,
+          "observed": 0.9366,
+          "n": 15844
+        }
+      ]
+    },
+    "ladder_context": {
+      "calibration_error": 0.00802,
+      "bins": [
+        {
+          "bucket": 0,
+          "predicted": 0.029,
+          "observed": 0.026,
+          "n": 82132
+        },
+        {
+          "bucket": 1,
+          "predicted": 0.1467,
+          "observed": 0.1482,
+          "n": 24135
+        },
+        {
+          "bucket": 2,
+          "predicted": 0.2484,
+          "observed": 0.2489,
+          "n": 18821
+        },
+        {
+          "bucket": 3,
+          "predicted": 0.3489,
+          "observed": 0.3447,
+          "n": 16003
+        },
+        {
+          "bucket": 4,
+          "predicted": 0.4496,
+          "observed": 0.428,
+          "n": 14703
+        },
+        {
+          "bucket": 5,
+          "predicted": 0.5504,
+          "observed": 0.5241,
+          "n": 14569
+        },
+        {
+          "bucket": 6,
+          "predicted": 0.6506,
+          "observed": 0.6229,
+          "n": 15394
+        },
+        {
+          "bucket": 7,
+          "predicted": 0.7504,
+          "observed": 0.7309,
+          "n": 16278
+        },
+        {
+          "bucket": 8,
+          "predicted": 0.851,
+          "observed": 0.8459,
+          "n": 17305
+        },
+        {
+          "bucket": 9,
+          "predicted": 0.942,
+          "observed": 0.9425,
+          "n": 16857
+        }
+      ]
+    }
+  },
+  "by_week": [
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 1,
+      "baseline": 0.13921,
+      "ladder_context": 0.13802,
+      "player_games": 163
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 2,
+      "baseline": 0.1367,
+      "ladder_context": 0.13494,
+      "player_games": 196
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 3,
+      "baseline": 0.13735,
+      "ladder_context": 0.13499,
+      "player_games": 191
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 4,
+      "baseline": 0.13735,
+      "ladder_context": 0.13387,
+      "player_games": 190
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 5,
+      "baseline": 0.13354,
+      "ladder_context": 0.13237,
+      "player_games": 164
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 6,
+      "baseline": 0.13204,
+      "ladder_context": 0.12832,
+      "player_games": 177
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 7,
+      "baseline": 0.13029,
+      "ladder_context": 0.13326,
+      "player_games": 147
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 8,
+      "baseline": 0.14486,
+      "ladder_context": 0.14411,
+      "player_games": 187
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 9,
+      "baseline": 0.14268,
+      "ladder_context": 0.14275,
+      "player_games": 160
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 10,
+      "baseline": 0.13215,
+      "ladder_context": 0.12977,
+      "player_games": 157
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 11,
+      "baseline": 0.13807,
+      "ladder_context": 0.13228,
+      "player_games": 154
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 12,
+      "baseline": 0.13692,
+      "ladder_context": 0.1345,
+      "player_games": 179
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 13,
+      "baseline": 0.144,
+      "ladder_context": 0.13773,
+      "player_games": 157
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 14,
+      "baseline": 0.14102,
+      "ladder_context": 0.14439,
+      "player_games": 170
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 15,
+      "baseline": 0.12986,
+      "ladder_context": 0.12925,
+      "player_games": 185
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 16,
+      "baseline": 0.14718,
+      "ladder_context": 0.1489,
+      "player_games": 176
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 17,
+      "baseline": 0.13949,
+      "ladder_context": 0.13674,
+      "player_games": 167
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 18,
+      "baseline": 0.14737,
+      "ladder_context": 0.15121,
+      "player_games": 174
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 19,
+      "baseline": 0.13944,
+      "ladder_context": 0.1405,
+      "player_games": 67
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 20,
+      "baseline": 0.12626,
+      "ladder_context": 0.13084,
+      "player_games": 48
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 21,
+      "baseline": 0.11918,
+      "ladder_context": 0.11505,
+      "player_games": 22
+    },
+    {
+      "family": "rec_yds",
+      "season": 2023,
+      "week": 22,
+      "baseline": 0.17069,
+      "ladder_context": 0.16585,
+      "player_games": 11
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 1,
+      "baseline": 0.14328,
+      "ladder_context": 0.13485,
+      "player_games": 183
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 2,
+      "baseline": 0.14597,
+      "ladder_context": 0.14291,
+      "player_games": 197
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 3,
+      "baseline": 0.13273,
+      "ladder_context": 0.13138,
+      "player_games": 179
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 4,
+      "baseline": 0.13671,
+      "ladder_context": 0.13191,
+      "player_games": 178
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 5,
+      "baseline": 0.14468,
+      "ladder_context": 0.13847,
+      "player_games": 149
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 6,
+      "baseline": 0.13387,
+      "ladder_context": 0.1374,
+      "player_games": 155
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 7,
+      "baseline": 0.15859,
+      "ladder_context": 0.15919,
+      "player_games": 181
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 8,
+      "baseline": 0.13698,
+      "ladder_context": 0.13418,
+      "player_games": 186
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 9,
+      "baseline": 0.14429,
+      "ladder_context": 0.14463,
+      "player_games": 177
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 10,
+      "baseline": 0.12904,
+      "ladder_context": 0.12512,
+      "player_games": 163
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 11,
+      "baseline": 0.14918,
+      "ladder_context": 0.14481,
+      "player_games": 171
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 12,
+      "baseline": 0.13562,
+      "ladder_context": 0.13497,
+      "player_games": 153
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 13,
+      "baseline": 0.13772,
+      "ladder_context": 0.13569,
+      "player_games": 189
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 14,
+      "baseline": 0.13396,
+      "ladder_context": 0.12764,
+      "player_games": 143
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 15,
+      "baseline": 0.14511,
+      "ladder_context": 0.13882,
+      "player_games": 174
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 16,
+      "baseline": 0.13084,
+      "ladder_context": 0.12363,
+      "player_games": 167
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 17,
+      "baseline": 0.13372,
+      "ladder_context": 0.13387,
+      "player_games": 171
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 18,
+      "baseline": 0.13945,
+      "ladder_context": 0.13416,
+      "player_games": 151
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 19,
+      "baseline": 0.1326,
+      "ladder_context": 0.1341,
+      "player_games": 75
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 20,
+      "baseline": 0.16675,
+      "ladder_context": 0.15554,
+      "player_games": 46
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 21,
+      "baseline": 0.14608,
+      "ladder_context": 0.14101,
+      "player_games": 22
+    },
+    {
+      "family": "rec_yds",
+      "season": 2024,
+      "week": 22,
+      "baseline": 0.137,
+      "ladder_context": 0.14565,
+      "player_games": 10
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 1,
+      "baseline": 0.15272,
+      "ladder_context": 0.14716,
+      "player_games": 151
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 2,
+      "baseline": 0.12963,
+      "ladder_context": 0.12999,
+      "player_games": 174
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 3,
+      "baseline": 0.13779,
+      "ladder_context": 0.13124,
+      "player_games": 184
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 4,
+      "baseline": 0.14433,
+      "ladder_context": 0.13878,
+      "player_games": 173
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 5,
+      "baseline": 0.13614,
+      "ladder_context": 0.1308,
+      "player_games": 147
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 6,
+      "baseline": 0.14161,
+      "ladder_context": 0.1369,
+      "player_games": 159
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 7,
+      "baseline": 0.1396,
+      "ladder_context": 0.14215,
+      "player_games": 170
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 8,
+      "baseline": 0.13404,
+      "ladder_context": 0.12505,
+      "player_games": 147
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 9,
+      "baseline": 0.12772,
+      "ladder_context": 0.12836,
+      "player_games": 157
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 10,
+      "baseline": 0.14193,
+      "ladder_context": 0.14002,
+      "player_games": 156
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 11,
+      "baseline": 0.1358,
+      "ladder_context": 0.13023,
+      "player_games": 169
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 12,
+      "baseline": 0.13569,
+      "ladder_context": 0.13044,
+      "player_games": 159
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 13,
+      "baseline": 0.14015,
+      "ladder_context": 0.13992,
+      "player_games": 185
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 14,
+      "baseline": 0.1377,
+      "ladder_context": 0.13509,
+      "player_games": 161
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 15,
+      "baseline": 0.13247,
+      "ladder_context": 0.13107,
+      "player_games": 169
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 16,
+      "baseline": 0.13447,
+      "ladder_context": 0.13059,
+      "player_games": 172
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 17,
+      "baseline": 0.13725,
+      "ladder_context": 0.13734,
+      "player_games": 177
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 18,
+      "baseline": 0.13322,
+      "ladder_context": 0.13109,
+      "player_games": 159
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 19,
+      "baseline": 0.15282,
+      "ladder_context": 0.14472,
+      "player_games": 77
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 20,
+      "baseline": 0.14994,
+      "ladder_context": 0.14967,
+      "player_games": 52
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 21,
+      "baseline": 0.13701,
+      "ladder_context": 0.12534,
+      "player_games": 25
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "week": 22,
+      "baseline": 0.16549,
+      "ladder_context": 0.16788,
+      "player_games": 10
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "week": 1,
+      "baseline": 0.14405,
+      "ladder_context": 0.14192,
+      "player_games": 162
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "week": 2,
+      "baseline": 0.14366,
+      "ladder_context": 0.14221,
+      "player_games": 180
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "week": 3,
+      "baseline": 0.13946,
+      "ladder_context": 0.13581,
+      "player_games": 179
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "week": 4,
+      "baseline": 0.15326,
+      "ladder_context": 0.15305,
+      "player_games": 179
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "week": 5,
+      "baseline": 0.1504,
+      "ladder_context": 0.14758,
+      "player_games": 159
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "week": 6,
+      "baseline": 0.13327,
+      "ladder_context": 0.13465,
+      "player_games": 167
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "week": 7,
+      "baseline": 0.14407,
+      "ladder_context": 0.13836,
+      "player_games": 161
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "week": 8,
+      "baseline": 0.13752,
+      "ladder_context": 0.13554,
+      "player_games": 163
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "week": 9,
+      "baseline": 0.12781,
+      "ladder_context": 0.12261,
+      "player_games": 168
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "week": 10,
+      "baseline": 0.15759,
+      "ladder_context": 0.16294,
+      "player_games": 126
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 1,
+      "baseline": 0.13569,
+      "ladder_context": 0.12669,
+      "player_games": 74
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 2,
+      "baseline": 0.15294,
+      "ladder_context": 0.15018,
+      "player_games": 82
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 3,
+      "baseline": 0.1327,
+      "ladder_context": 0.13741,
+      "player_games": 77
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 4,
+      "baseline": 0.12997,
+      "ladder_context": 0.12314,
+      "player_games": 81
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 5,
+      "baseline": 0.13939,
+      "ladder_context": 0.13143,
+      "player_games": 75
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 6,
+      "baseline": 0.13623,
+      "ladder_context": 0.12881,
+      "player_games": 75
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 7,
+      "baseline": 0.11919,
+      "ladder_context": 0.11636,
+      "player_games": 64
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 8,
+      "baseline": 0.12969,
+      "ladder_context": 0.12924,
+      "player_games": 82
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 9,
+      "baseline": 0.12266,
+      "ladder_context": 0.12276,
+      "player_games": 77
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 10,
+      "baseline": 0.1376,
+      "ladder_context": 0.13539,
+      "player_games": 80
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 11,
+      "baseline": 0.12559,
+      "ladder_context": 0.12426,
+      "player_games": 72
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 12,
+      "baseline": 0.12107,
+      "ladder_context": 0.12814,
+      "player_games": 83
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 13,
+      "baseline": 0.12474,
+      "ladder_context": 0.1099,
+      "player_games": 67
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 14,
+      "baseline": 0.12024,
+      "ladder_context": 0.11185,
+      "player_games": 74
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 15,
+      "baseline": 0.15886,
+      "ladder_context": 0.15525,
+      "player_games": 76
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 16,
+      "baseline": 0.14501,
+      "ladder_context": 0.13646,
+      "player_games": 79
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 17,
+      "baseline": 0.12152,
+      "ladder_context": 0.12561,
+      "player_games": 75
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 18,
+      "baseline": 0.14187,
+      "ladder_context": 0.13847,
+      "player_games": 75
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 19,
+      "baseline": 0.12044,
+      "ladder_context": 0.1135,
+      "player_games": 30
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 20,
+      "baseline": 0.12559,
+      "ladder_context": 0.13594,
+      "player_games": 22
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 21,
+      "baseline": 0.11088,
+      "ladder_context": 0.10736,
+      "player_games": 10
+    },
+    {
+      "family": "rush_yds",
+      "season": 2023,
+      "week": 22,
+      "baseline": 0.13427,
+      "ladder_context": 0.11193,
+      "player_games": 6
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 1,
+      "baseline": 0.13897,
+      "ladder_context": 0.1411,
+      "player_games": 71
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 2,
+      "baseline": 0.14671,
+      "ladder_context": 0.15082,
+      "player_games": 81
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 3,
+      "baseline": 0.13582,
+      "ladder_context": 0.13226,
+      "player_games": 81
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 4,
+      "baseline": 0.13866,
+      "ladder_context": 0.14002,
+      "player_games": 79
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 5,
+      "baseline": 0.16154,
+      "ladder_context": 0.14669,
+      "player_games": 69
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 6,
+      "baseline": 0.14276,
+      "ladder_context": 0.14888,
+      "player_games": 70
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 7,
+      "baseline": 0.13465,
+      "ladder_context": 0.13379,
+      "player_games": 81
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 8,
+      "baseline": 0.13024,
+      "ladder_context": 0.13112,
+      "player_games": 90
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 9,
+      "baseline": 0.11957,
+      "ladder_context": 0.12869,
+      "player_games": 80
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 10,
+      "baseline": 0.13276,
+      "ladder_context": 0.13299,
+      "player_games": 79
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 11,
+      "baseline": 0.11865,
+      "ladder_context": 0.12196,
+      "player_games": 80
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 12,
+      "baseline": 0.12786,
+      "ladder_context": 0.13149,
+      "player_games": 68
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 13,
+      "baseline": 0.14111,
+      "ladder_context": 0.13397,
+      "player_games": 85
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 14,
+      "baseline": 0.14302,
+      "ladder_context": 0.13303,
+      "player_games": 63
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 15,
+      "baseline": 0.13615,
+      "ladder_context": 0.13662,
+      "player_games": 81
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 16,
+      "baseline": 0.13588,
+      "ladder_context": 0.1261,
+      "player_games": 78
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 17,
+      "baseline": 0.13891,
+      "ladder_context": 0.13456,
+      "player_games": 82
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 18,
+      "baseline": 0.13157,
+      "ladder_context": 0.12907,
+      "player_games": 74
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 19,
+      "baseline": 0.12858,
+      "ladder_context": 0.1204,
+      "player_games": 36
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 20,
+      "baseline": 0.11455,
+      "ladder_context": 0.12675,
+      "player_games": 24
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 21,
+      "baseline": 0.13467,
+      "ladder_context": 0.13877,
+      "player_games": 15
+    },
+    {
+      "family": "rush_yds",
+      "season": 2024,
+      "week": 22,
+      "baseline": 0.15438,
+      "ladder_context": 0.1394,
+      "player_games": 7
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 1,
+      "baseline": 0.14096,
+      "ladder_context": 0.13332,
+      "player_games": 74
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 2,
+      "baseline": 0.13832,
+      "ladder_context": 0.13278,
+      "player_games": 84
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 3,
+      "baseline": 0.1282,
+      "ladder_context": 0.12206,
+      "player_games": 81
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 4,
+      "baseline": 0.13307,
+      "ladder_context": 0.12686,
+      "player_games": 77
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 5,
+      "baseline": 0.13655,
+      "ladder_context": 0.13612,
+      "player_games": 67
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 6,
+      "baseline": 0.11137,
+      "ladder_context": 0.09949,
+      "player_games": 75
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 7,
+      "baseline": 0.1345,
+      "ladder_context": 0.13303,
+      "player_games": 75
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 8,
+      "baseline": 0.16429,
+      "ladder_context": 0.15441,
+      "player_games": 68
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 9,
+      "baseline": 0.12712,
+      "ladder_context": 0.12878,
+      "player_games": 67
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 10,
+      "baseline": 0.14282,
+      "ladder_context": 0.14038,
+      "player_games": 72
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 11,
+      "baseline": 0.14215,
+      "ladder_context": 0.13533,
+      "player_games": 73
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 12,
+      "baseline": 0.12303,
+      "ladder_context": 0.11951,
+      "player_games": 64
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 13,
+      "baseline": 0.12593,
+      "ladder_context": 0.12799,
+      "player_games": 82
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 14,
+      "baseline": 0.13861,
+      "ladder_context": 0.14015,
+      "player_games": 74
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 15,
+      "baseline": 0.1286,
+      "ladder_context": 0.12299,
+      "player_games": 81
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 16,
+      "baseline": 0.14393,
+      "ladder_context": 0.14644,
+      "player_games": 83
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 17,
+      "baseline": 0.1277,
+      "ladder_context": 0.12512,
+      "player_games": 81
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 18,
+      "baseline": 0.14543,
+      "ladder_context": 0.14788,
+      "player_games": 76
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 19,
+      "baseline": 0.13391,
+      "ladder_context": 0.12704,
+      "player_games": 34
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 20,
+      "baseline": 0.14048,
+      "ladder_context": 0.12487,
+      "player_games": 22
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 21,
+      "baseline": 0.13382,
+      "ladder_context": 0.13095,
+      "player_games": 9
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "week": 22,
+      "baseline": 0.11794,
+      "ladder_context": 0.10908,
+      "player_games": 6
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "week": 1,
+      "baseline": 0.13192,
+      "ladder_context": 0.13062,
+      "player_games": 69
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "week": 2,
+      "baseline": 0.1342,
+      "ladder_context": 0.12929,
+      "player_games": 85
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "week": 3,
+      "baseline": 0.12841,
+      "ladder_context": 0.12469,
+      "player_games": 82
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "week": 4,
+      "baseline": 0.12854,
+      "ladder_context": 0.12549,
+      "player_games": 81
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "week": 5,
+      "baseline": 0.13796,
+      "ladder_context": 0.13743,
+      "player_games": 74
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "week": 6,
+      "baseline": 0.12926,
+      "ladder_context": 0.12042,
+      "player_games": 67
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "week": 7,
+      "baseline": 0.15121,
+      "ladder_context": 0.15749,
+      "player_games": 64
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "week": 8,
+      "baseline": 0.14611,
+      "ladder_context": 0.14889,
+      "player_games": 67
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "week": 9,
+      "baseline": 0.12257,
+      "ladder_context": 0.12695,
+      "player_games": 68
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "week": 10,
+      "baseline": 0.11767,
+      "ladder_context": 0.1203,
+      "player_games": 55
+    }
+  ],
+  "setup": {
+    "seasons": [
+      2023,
+      2024,
+      2025,
+      2026
+    ],
+    "thresholds": [
+      4.5,
+      9.5,
+      14.5,
+      19.5,
+      24.5,
+      29.5,
+      39.5,
+      49.5,
+      59.5,
+      69.5,
+      79.5,
+      99.5,
+      124.5
+    ],
+    "first_train_season": 2016,
+    "kept_model": "ladder_context"
+  }
+}

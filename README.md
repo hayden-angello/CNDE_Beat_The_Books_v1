@@ -37,3 +37,56 @@ Every backfill step is resumable. `landing/`, `data/`, `capture/` and `logs/` ar
 ## Data sources and terms
 
 Kalshi public market data (coursework only, not redistributed); nflverse data releases (MIT code, data owned by the NFL and others, used with attribution); Bluesky public posts (deletions honored in Silver).
+
+## Run it locally
+
+Python 3.9 or newer. From the repo root:
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+
+# 1. Collect raw data into landing/ (not committed)
+python -m ingest.nflverse
+python -m ingest.kalshi_backfill markets
+python -m ingest.kalshi_backfill candles --tier live --workers 8
+python -m ingest.kalshi_backfill candles --tier historical --workers 8
+
+# 2. Build tables into data/ (not committed)
+python -m pipeline.silver      # dimensions, player stats, Kalshi markets and hourly prices
+python -m pipeline.gold        # player features + model probability for every market
+python -m pipeline.results     # model vs. market report -> reports/
+python -m pipeline.validate
+python -m evaluation.market_eval   # simulated bets after fees, and where the model trails the market
+
+# 3. Model evaluation on outcomes only (needs just ingest.nflverse)
+python -m pipeline.features
+python -m evaluation.yards_eval
+python -m pytest
+```
+
+## How the yardage model is judged
+
+`reports/yards_eval.md` compares every version of the rushing and receiving yards model on
+seasons it was not trained on, using only information available before kickoff. A change to
+the model is kept only if it lowers out-of-sample error there. `tests/test_features_leakage.py`
+rebuilds the feature table from data cut off before a given week and fails if any of that
+week's features change, which is how we know no feature looks ahead.
+
+| Folder | What it holds |
+|---|---|
+| `ingest/` | Collectors that write raw source files to `landing/` |
+| `pipeline/` | Silver and Gold builds, player features (`features.py`) and the yardage model (`yards.py`) |
+| `evaluation/` | Metrics, the walk-forward model comparison, and bet simulation against Kalshi prices |
+| `tests/` | Leakage, model and bet-arithmetic tests |
+| `reports/` | Committed results and figures |
+
+## Data traps we have hit
+
+- **Kalshi adds ladder rungs during games.** About 9% of 2026 yard-ladder markets opened after
+  kickoff, and which rungs get added depends on how the player is doing. Anything built from the
+  set of rungs listed for a player (how many, the lowest, the middle) must first drop markets
+  whose `open_time` is after kickoff, or it leaks the result. Gold is safe because it only scores
+  markets with a price before kickoff.
+- **Rolling stats lag a player's current role.** The model trails the market most for players with
+  few career games or a long layoff (see `evaluation.market_eval`).
+
