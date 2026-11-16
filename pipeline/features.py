@@ -33,6 +33,8 @@ WINDOWS = [4, 8]
 EFFICIENCY_WINDOW = 16
 RECENT_DAYS = 35  # a missing teammate only "vacates" usage if he played within this many days
 OFFSEASON_DAYS = 270
+DEPTH_MAX_AGE_DAYS = 21  # a depth chart older than this says nothing about this week
+NOT_ON_DEPTH_CHART = 9.0  # rank given to a player his team's current chart leaves off
 MODES = ["friday", "pregame"]
 
 STAT_COLS = ["carries", "rushing_yards", "targets", "receptions", "receiving_yards",
@@ -59,6 +61,7 @@ GROUP_CONTEXT = (["is_home", "rest", "div_game", "roof_code", "week"] + [f"team_
                  + [f"{c}_last8" for c in ["def_dropbacks", "def_rushes", "def_pass_epa", "def_rush_epa"]]
                  + ["def_rec_yds_pos_last8"])
 GROUP_LINES = ["implied_total", "team_spread", "total_line"]  # closing sportsbook lines: market information
+GROUP_ROLE = ["depth_rank", "draft_number", "years_exp"]  # current role, for players whose history is thin or stale
 
 
 def group_availability(mode: str) -> list[str]:
@@ -82,14 +85,49 @@ def load_tables() -> dict[str, pd.DataFrame]:
     ids = pd.read_parquet(NFLVERSE / "players" / "players.parquet", columns=["gsis_id", "pfr_id"]).dropna()
     snaps = read_release("snap_counts", ["game_id", "pfr_player_id", "team", "offense_snaps", "offense_pct"])
     snaps = snaps.merge(ids.drop_duplicates("pfr_id"), left_on="pfr_player_id", right_on="pfr_id", how="inner")
-    rosters = read_release("weekly_rosters", ["season", "week", "team", "gsis_id", "position", "status"])
+    rosters = read_release("weekly_rosters", ["season", "week", "team", "gsis_id", "position", "status",
+                                              "draft_number", "years_exp"])
+    for col in ("draft_number", "years_exp"):  # stored as text in some seasons
+        rosters[col] = pd.to_numeric(rosters[col], errors="coerce")
     injuries = read_release("injuries", ["season", "week", "gsis_id", "report_status", "practice_status"])
     plays = read_release("pbp", ["game_id", "posteam", "defteam", "play_type", "epa", "yards_gained",
                                  "yardline_100", "receiver_player_id", "rusher_player_id"])
     plays = plays[plays["play_type"].isin(["pass", "run"]) & plays["epa"].notna()]
     return {"games": games, "stats": stats, "snaps": snaps[["gsis_id", "game_id", "team", "offense_snaps",
                                                            "offense_pct"]],
-            "rosters": rosters, "injuries": injuries, "plays": plays}
+            "rosters": rosters, "injuries": injuries, "plays": plays, "depth": load_depth_charts(games)}
+
+
+def load_depth_charts(games: pd.DataFrame) -> pd.DataFrame:
+    """Depth-chart rank of every offensive skill player per team per snapshot (1 = starter).
+
+    nflverse has two formats. From 2025 the charts are timestamped snapshots, so "as of kickoff"
+    is exact. Through 2024 there is one chart per team per week with no publication time; to be
+    safe each is treated as known only once that week's games are over, so a game sees the
+    previous week's chart. Returns team, snapshot_utc, gsis_id, depth_rank.
+    """
+    week_end = (games.groupby(["season", "week"])["kickoff_utc"].max() + pd.Timedelta(hours=6)
+                ).rename("snapshot_utc").reset_index()
+    frames = []
+    for path in sorted((NFLVERSE / "depth_charts").glob("*.parquet")):
+        raw = pd.read_parquet(path)
+        if "dt" in raw.columns:
+            part = raw[raw["pos_abb"].isin(SKILL_POSITIONS) & raw["gsis_id"].notna()]
+            part = pd.DataFrame({"team": part["team"], "snapshot_utc": pd.to_datetime(part["dt"], utc=True),
+                                 "gsis_id": part["gsis_id"], "depth_rank": part["pos_rank"].astype(float)})
+        else:
+            part = raw[(raw["formation"] == "Offense") & raw["position"].isin(SKILL_POSITIONS)
+                       & raw["gsis_id"].notna() & raw["week"].notna()]
+            part = part.assign(week=part["week"].astype(int), depth_rank=pd.to_numeric(part["depth_team"],
+                                                                                    errors="coerce"))
+            part = part.merge(week_end, on=["season", "week"], how="inner").rename(columns={"club_code": "team"})
+        frames.append(part[["team", "snapshot_utc", "gsis_id", "depth_rank"]])
+    if not frames:  # depth charts not downloaded: the feature is simply missing
+        return pd.DataFrame({"team": pd.Series(dtype=str), "snapshot_utc": pd.Series(dtype=games["kickoff_utc"].dtype),
+                             "gsis_id": pd.Series(dtype=str), "depth_rank": pd.Series(dtype=float)})
+    depth = pd.concat(frames, ignore_index=True)
+    depth["snapshot_utc"] = depth["snapshot_utc"].astype(games["kickoff_utc"].dtype)
+    return depth.groupby(["team", "snapshot_utc", "gsis_id"], as_index=False)["depth_rank"].min()
 
 
 def truncate_tables(tables: dict[str, pd.DataFrame], cutoff: pd.Timestamp) -> dict[str, pd.DataFrame]:
@@ -258,6 +296,20 @@ def add_vacated(cand: pd.DataFrame) -> pd.DataFrame:
     return cand.merge(qb1, on=team_game, how="left")
 
 
+def add_depth_rank(cand: pd.DataFrame, depth: pd.DataFrame) -> pd.DataFrame:
+    """Each player's rank on his team's latest depth chart published before kickoff."""
+    if depth.empty:
+        return cand.assign(depth_rank=np.nan)
+    snapshots = depth[["team", "snapshot_utc"]].drop_duplicates().assign(kickoff_utc=lambda d: d["snapshot_utc"])
+    cand = attach_asof(cand, cand[["team", "kickoff_utc"]], snapshots, "team", ["snapshot_utc"])
+    stale = (cand["kickoff_utc"] - cand["snapshot_utc"]) > pd.Timedelta(days=DEPTH_MAX_AGE_DAYS)
+    cand.loc[stale, "snapshot_utc"] = pd.NaT
+    cand = cand.merge(depth, on=["team", "snapshot_utc", "gsis_id"], how="left")
+    off_chart = cand["depth_rank"].isna() & cand["snapshot_utc"].notna()
+    cand.loc[off_chart, "depth_rank"] = NOT_ON_DEPTH_CHART
+    return cand.drop(columns="snapshot_utc")
+
+
 # ---------- assemble ----------
 
 def attach_asof(cand: pd.DataFrame, keys: pd.DataFrame, state: pd.DataFrame, by: str,
@@ -294,6 +346,7 @@ def build_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     outcome_cols = ["rushing_yards", "receiving_yards", "carries", "targets"]
     cand[outcome_cols] = cand[outcome_cols].fillna(0).where(cand["game_played"], np.nan)
     cand = add_vacated(add_availability(cand, tables["injuries"]))
+    cand = add_depth_rank(cand, tables["depth"])
     return cand.drop(columns=["state_kickoff", "report_status", "practice_status"]).reset_index(drop=True)
 
 

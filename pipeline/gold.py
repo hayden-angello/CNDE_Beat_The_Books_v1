@@ -242,18 +242,15 @@ def predict_player_markets(markets: pd.DataFrame, fact: pd.DataFrame, dim_game: 
     return pd.concat(out, ignore_index=True)
 
 
-def add_ladder_model(player_mkts: pd.DataFrame) -> pd.DataFrame:
+def add_ladder_model(player_mkts: pd.DataFrame, features: pd.DataFrame) -> pd.DataFrame:
     """Score player markets with the ladder model (pipeline.yards); keep the model above as baseline_*.
 
     The ladder model knows who is inactive, who is hurt and how each player is used, which the
     checkpoint model above does not. A market whose player is missing from the feature table
     falls back to the checkpoint probability so every market still has a number.
     """
-    from pipeline import features as ft, yards  # imported here: pipeline.features imports this module
+    from pipeline import yards  # imported here: pipeline.features imports this module
 
-    features = ft.build_features(ft.load_tables())
-    ft.FEATURES_DIR.mkdir(parents=True, exist_ok=True)
-    features.to_parquet(ft.FEATURES_DIR / "player_game.parquet", index=False)
     baseline = player_mkts.rename(columns={"model_prob": "baseline_prob", "model_mean_yards": "baseline_mean_yards"})
     scored = yards.score_markets(baseline, features)
     missing = scored["model_prob"].isna()
@@ -264,6 +261,22 @@ def add_ladder_model(player_mkts: pd.DataFrame) -> pd.DataFrame:
     return scored
 
 
+def add_game_model(games: pd.DataFrame, tables: dict, features: pd.DataFrame) -> pd.DataFrame:
+    """Score games with the margin model (pipeline.games); keep the logistic above as baseline_home_prob.
+
+    The margin model adds the starting quarterback, pass/rush splits and missing usage, and also
+    gives an expected margin and total. It is fitted walk-forward like everything else here.
+    """
+    from pipeline import games as gm  # imported here: pipeline.features imports this module
+
+    inputs = gm.build_game_features(tables, features)
+    new = pd.concat([gm.predict_season(inputs, season) for season in SCORED_SEASONS], ignore_index=True)
+    games = games.rename(columns={"model_home_prob": "baseline_home_prob"}).merge(
+        new[["game_id", "model_home_prob", "model_margin", "model_total"]], on="game_id", how="left")
+    games["model_home_prob"] = games["model_home_prob"].fillna(games["baseline_home_prob"])
+    return games
+
+
 # ---------- assemble ----------
 
 def build_gold() -> pd.DataFrame:
@@ -272,21 +285,28 @@ def build_gold() -> pd.DataFrame:
     prices = pd.read_parquet(SILVER / "fact_market_price.parquet")
     fact = pd.read_parquet(SILVER / "fact_player_game.parquet")
 
+    from pipeline import features as ft  # imported here: pipeline.features imports this module
+
+    tables = ft.load_tables()
+    features = ft.build_features(tables)
+    ft.FEATURES_DIR.mkdir(parents=True, exist_ok=True)
+    features.to_parquet(ft.FEATURES_DIR / "player_game.parquet", index=False)
+
     snap = market_snapshot(dim_market, prices)
-    games = predict_games(game_features(dim_game))
+    games = add_game_model(predict_games(game_features(dim_game)), tables, features)
     GOLD.mkdir(parents=True, exist_ok=True)
     games.to_parquet(GOLD / "game_predictions.parquet", index=False)
 
     game_mkts = dim_market[(dim_market["family"] == "game_winner") & dim_market["game_id"].notna()]
     game_mkts = game_mkts.merge(games[["game_id", "home_team", "away_team", "model_home_prob",
-                                       "vegas_home_prob"]], on="game_id", how="inner")
+                                       "baseline_home_prob", "vegas_home_prob"]], on="game_id", how="inner")
     is_home = game_mkts["side_team"] == game_mkts["home_team"]
-    game_mkts["model_prob"] = np.where(is_home, game_mkts["model_home_prob"], 1 - game_mkts["model_home_prob"])
-    game_mkts["vegas_prob"] = np.where(is_home, game_mkts["vegas_home_prob"], 1 - game_mkts["vegas_home_prob"])
+    for col in ("model", "baseline", "vegas"):
+        game_mkts[f"{col}_prob"] = np.where(is_home, game_mkts[f"{col}_home_prob"], 1 - game_mkts[f"{col}_home_prob"])
     game_mkts["is_home_side"] = is_home
 
     player_mkts = add_ladder_model(predict_player_markets(
-        dim_market[dim_market["family"].isin(list(YARD_TARGETS))], fact, dim_game))
+        dim_market[dim_market["family"].isin(list(YARD_TARGETS))], fact, dim_game), features)
 
     gold = pd.concat([game_mkts, player_mkts], ignore_index=True)
     gold = gold.merge(snap, on="ticker", how="inner").rename(columns={"mid": "market_prob"})

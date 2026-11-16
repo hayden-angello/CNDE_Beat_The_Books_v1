@@ -60,9 +60,22 @@ python -m evaluation.market_eval   # simulated bets after fees, and where the mo
 
 # 3. Model evaluation on outcomes only (needs just ingest.nflverse)
 python -m pipeline.features
-python -m evaluation.yards_eval
+python -m evaluation.yards_eval    # yards model, one change at a time
+python -m evaluation.games_eval    # game model vs. sportsbook closing lines
 python -m pytest
+
+# 4. Live capture and the Bluesky feed (run during games; Ctrl+C to stop)
+python capture.py --series KXNFLGAME KXNFLRSHYDS KXNFLRECYDS
+python -m pipeline.bluesky         # team mentions per 15 minutes from capture/bluesky/
 ```
+
+## What the reports say
+
+| Report | Question | Answer so far |
+|---|---|---|
+| `reports/yards_eval.md` | Which changes to the yards model lower error on seasons it has not seen? | Usage, availability, context and current role do. Closing sportsbook lines add almost nothing and are left out. |
+| `reports/market_eval.md` | Does the model price Kalshi's markets better than Kalshi, and would betting its disagreements pay? | No. Kalshi is ahead on all three markets and simulated bets lose after fees. |
+| `reports/games_eval.md` | Does the game model beat the sportsbooks' closing lines? | No. It trails the line on win probability, margin and total in every season from 2018. |
 
 ## How the yardage model is judged
 
@@ -75,9 +88,10 @@ week's features change, which is how we know no feature looks ahead.
 | Folder | What it holds |
 |---|---|
 | `ingest/` | Collectors that write raw source files to `landing/` |
-| `pipeline/` | Silver and Gold builds, player features (`features.py`) and the yardage model (`yards.py`) |
-| `evaluation/` | Metrics, the walk-forward model comparison, and bet simulation against Kalshi prices |
-| `tests/` | Leakage, model and bet-arithmetic tests |
+| `pipeline/` | Silver and Gold builds, player features (`features.py`), the yardage model (`yards.py`), the game model (`games.py`) and the Bluesky feed (`bluesky.py`) |
+| `evaluation/` | Metrics, the walk-forward model comparisons, and bet simulation against Kalshi and sportsbook prices |
+| `notebooks/` | `lakehouse_pipeline.py`, the Databricks version of Bronze, Silver and Gold including Bluesky |
+| `tests/` | Leakage, model, Bluesky and bet-arithmetic tests |
 | `reports/` | Committed results and figures |
 
 ## Data traps we have hit
@@ -87,6 +101,13 @@ week's features change, which is how we know no feature looks ahead.
   set of rungs listed for a player (how many, the lowest, the middle) must first drop markets
   whose `open_time` is after kickoff, or it leaks the result. Gold is safe because it only scores
   markets with a price before kickoff.
+- **Depth charts before 2025 have no publication time.** nflverse's weekly charts through 2024 do not
+  say when they were posted, so the feature table uses the previous week's chart for those seasons.
+  From 2025 the charts are timestamped and the latest one before kickoff is used.
+- **The game model's quarterback is the actual starter.** nflverse records who started; starters are
+  announced before kickoff, so this is fair against a closing line but not against an early-week line.
+- **Team nicknames are ambiguous on Bluesky.** "Giants", "Cardinals", "Jets", "Bills" and "Panthers"
+  also match other sports and ordinary words, so raw mention counts overstate NFL attention.
 - **Rolling stats lag a player's current role.** The model trails the market most for players with
   few career games or a long layoff (see `evaluation.market_eval`).
 

@@ -1,0 +1,77 @@
+"""Game model building blocks and the closing-line scoring arithmetic, on hand-built data."""
+import numpy as np
+import pandas as pd
+import pytest
+
+from evaluation import games_eval
+from pipeline import games as gm
+
+
+def kick(day):
+    return pd.Timestamp(f"2026-09-{day:02d} 17:00", tz="UTC")
+
+
+def test_each_starting_quarterback_gets_his_own_value():
+    # two teams, three weeks; the good quarterback plays for AAA, the poor one for BBB
+    games = pd.DataFrame({"game_id": ["g1", "g2", "g3"], "kickoff_utc": [kick(6), kick(13), kick(20)],
+                          "home_team": ["AAA", "BBB", "AAA"], "away_team": ["BBB", "AAA", "BBB"],
+                          "home_qb_id": ["good", "poor", None], "away_qb_id": ["poor", "good", None]})
+    plays = pd.DataFrame({"game_id": ["g1"] * 60 + ["g2"] * 60, "qb_dropback": 1,
+                          "passer_player_id": (["good"] * 30 + ["poor"] * 30) * 2, "rusher_player_id": None,
+                          "qb_epa": ([0.4] * 30 + [-0.4] * 30) * 2})
+    states = gm.quarterback_states(plays, games)
+    starters = gm.expected_starters(games)
+    assert starters["qb_id"].notna().all()                       # the unplayed game inherits each team's starter
+    week3 = starters[starters["game_id"] == "g3"].set_index("team")["qb_id"]
+    assert week3["AAA"] == "good" and week3["BBB"] == "poor"
+    values = gm.asof_before(starters[["qb_id", "kickoff_utc"]], states, "qb_id", ["qb_value"])["qb_value"]
+    starters["qb_value"] = values.to_numpy()
+    by_game = starters.set_index(["game_id", "qb_id"])["qb_value"]
+    assert np.isnan(by_game[("g1", "good")])                     # nothing known before his first game
+    assert by_game[("g2", "good")] == pytest.approx(30 * 0.4 / (30 + gm.QB_PRIOR_DROPBACKS))
+    assert by_game[("g3", "good")] == pytest.approx(60 * 0.4 / (60 + gm.QB_PRIOR_DROPBACKS))
+    assert by_game[("g3", "poor")] == pytest.approx(-by_game[("g3", "good")])
+
+
+def test_team_availability_counts_only_recent_players_who_are_out():
+    players = pd.DataFrame({"game_id": "g1", "team": ["AAA", "AAA", "AAA", "BBB"],
+                            "p_active_pregame": [0.0, 1.0, 0.0, np.nan], "recent": [True, True, False, True],
+                            "target_share_last4": [0.25, 0.30, 0.20, 0.10], "carry_share_last4": [0.0, 0.5, 0.4, np.nan]})
+    out = gm.team_availability(players).set_index("team")
+    assert out.loc["AAA", "missing_target"] == pytest.approx(0.25) and out.loc["AAA", "missing_carry"] == 0.0
+    assert out.loc["BBB", "missing_target"] == 0.0
+
+
+def test_american_odds_and_bet_settlement():
+    profit = games_eval.american_profit(pd.Series([-110.0, 150.0, np.nan]))
+    assert profit.tolist() == pytest.approx([100 / 110, 1.5, 100 / 110])
+    result = games_eval.settle(np.array([1.0, 1.0, 1.0, 1.0]), np.array([True, False, True, False]),
+                               np.array([False, False, False, True]))
+    assert result["bets"] == 4 and result["roi"] == pytest.approx(0.25)
+    assert result["win_rate"] == pytest.approx(2 / 3, abs=1e-4)          # the push is left out of the win rate
+
+
+def scored_games(n, model_knows_more, seed=0):
+    rng = np.random.default_rng(seed)
+    line = rng.normal(0, 6, n).round() + 0.5                       # half-point lines: no pushes
+    extra = rng.normal(0, 3, n)                                    # what the model sees beyond the line
+    result = line + (extra if model_knows_more else 0) + rng.normal(0, 13, n)
+    return pd.DataFrame({"game_id": np.arange(n).astype(str), "season": 2025, "result": result.round(),
+                         "spread_line": line, "model_margin": line + extra, "margin_sigma": 13.0,
+                         "total": 45 + rng.normal(0, 13, n).round(), "total_line": 40.5 + rng.integers(0, 10, n),
+                         "model_total": 45.5 + rng.normal(0, 2, n), "model_home_prob": 0.5,
+                         "vegas_home_prob": 0.5, "home_moneyline": -110.0, "away_moneyline": -110.0,
+                         "home_spread_odds": -110.0, "away_spread_odds": -110.0, "over_odds": -110.0,
+                         "under_odds": -110.0})
+
+
+def test_scoring_tells_a_model_with_real_information_from_one_without():
+    blind = games_eval.beyond_the_line(scored_games(6000, model_knows_more=False))["margin"]
+    assert blind["disagreement_ci95"][0] < 0 < blind["disagreement_ci95"][1]
+    sharp_games = scored_games(6000, model_knows_more=True)
+    sharp = games_eval.beyond_the_line(sharp_games)["margin"]
+    assert sharp["disagreement_coefficient"] == pytest.approx(1.0, abs=0.15) and sharp["disagreement_ci95"][0] > 0.5
+    spread = {row["min_disagreement"]: row for row in games_eval.simulate(sharp_games)["spread"]}
+    assert spread[3.0]["win_rate"] > 0.58 and spread[3.0]["roi"] > 0.10      # real information beats -110
+    noise = {row["min_disagreement"]: row for row in games_eval.simulate(scored_games(6000, False))["spread"]}
+    assert abs(noise[3.0]["win_rate"] - 0.5) < 0.04 and noise[3.0]["roi"] < 0  # no information loses the vig

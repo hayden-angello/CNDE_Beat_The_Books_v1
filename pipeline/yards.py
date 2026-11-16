@@ -28,11 +28,13 @@ def model_features(mode: str = "pregame") -> list[str]:
     """Feature columns of the kept model for an information set ("pregame" or "friday").
 
     Chosen by evaluation.yards_eval, one group at a time on out-of-sample seasons: usage,
-    availability and team/opponent context each lowered error and stay. Closing sportsbook
-    lines (features.GROUP_LINES) did not lower it measurably and are left out, which also
-    keeps this a model built from public stats only.
+    availability, team/opponent context and current role (depth chart, draft position) each
+    lowered error and stay. Closing sportsbook lines (features.GROUP_LINES) lowered it by well
+    under half a percent and are left out, which also keeps this a model built from public
+    stats only and usable before the closing line exists.
     """
-    return ft.GROUP_BASE + ft.GROUP_USAGE + ft.group_availability(mode) + ft.GROUP_CONTEXT
+    return (ft.GROUP_BASE + ft.GROUP_USAGE + ft.group_availability(mode) + ft.GROUP_CONTEXT
+            + ft.GROUP_ROLE)
 
 
 class LadderModel:

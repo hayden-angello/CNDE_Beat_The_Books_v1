@@ -24,16 +24,18 @@ log = logging.getLogger("market_eval")
 GOLD = REPO_ROOT / "data" / "gold" / "gold_market_vs_model.parquet"
 REPORTS = REPO_ROOT / "reports"
 EDGES = [0.03, 0.05, 0.10, 0.15]
-MODELS = {"Ladder model": "model_prob", "Checkpoint model": "baseline_prob"}
+MODELS = {"Current model": "model_prob", "Checkpoint model": "baseline_prob"}
 LADDERS = {"rec_yds": "Receiving yards", "rush_yds": "Rushing yards"}
+FAMILIES = {**LADDERS, "game_winner": "Game winner"}
 
 
 def headline(gold: pd.DataFrame) -> list[dict]:
-    """Brier score of Kalshi's price, the ladder model and the checkpoint model on the same markets."""
+    """Brier score of Kalshi's price, the current model and the checkpoint model on the same markets."""
     rows = []
-    ladders = gold[gold["family"].isin(list(LADDERS))].dropna(subset=["baseline_prob"])
-    ladders = ladders.assign(brier_baseline=(ladders["baseline_prob"] - ladders["outcome"]) ** 2)
-    for family, fam in ladders.groupby("family"):
+    scored = gold.dropna(subset=["baseline_prob"])
+    scored = scored.assign(brier_baseline=(scored["baseline_prob"] - scored["outcome"]) ** 2)
+    for family in FAMILIES:
+        fam = scored[scored["family"] == family]
         for label, part in [("all", fam)] + [(str(int(s)), g) for s, g in fam.groupby("season")]:
             games = part["game_id"].to_numpy()
             vs_market = metrics.cluster_bootstrap_diff(part["brier_model"].to_numpy(), part["brier_market"].to_numpy(), games)
@@ -42,26 +44,23 @@ def headline(gold: pd.DataFrame) -> list[dict]:
             rows.append({"family": family, "season": label, "markets": int(len(part)),
                          "games": int(part["game_id"].nunique()),
                          "brier_kalshi": round(float(part["brier_market"].mean()), 4),
-                         "brier_ladder": round(float(part["brier_model"].mean()), 4),
+                         "brier_model": round(float(part["brier_model"].mean()), 4),
                          "brier_checkpoint": round(float(part["brier_baseline"].mean()), 4),
-                         "ladder_minus_kalshi": [round(x, 4) for x in vs_market],
-                         "ladder_minus_checkpoint": [round(x, 4) for x in vs_checkpoint]})
+                         "model_minus_kalshi": [round(x, 4) for x in vs_market],
+                         "model_minus_checkpoint": [round(x, 4) for x in vs_checkpoint]})
     return rows
 
 
 def roi_table(gold: pd.DataFrame) -> list[dict]:
     rows = []
     quotes = gold.rename(columns={"market_prob": "close_mid"})
-    for family in list(LADDERS) + ["game_winner"]:
+    for family in FAMILIES:
         part = quotes[quotes["family"] == family]
         for label, col in MODELS.items():
-            if family == "game_winner" and col == "baseline_prob":
-                continue  # game winners have one model
             for edge in EDGES:
                 bets = market.simulate_bets(part.assign(model_prob=part[col]), min_edge=edge,
                                             one_per_ladder=family != "game_winner")
-                rows.append({"family": family, "model": label if family != "game_winner" else "Game model",
-                             "min_edge": edge, **market.summarize_bets(bets)})
+                rows.append({"family": family, "model": label, "min_edge": edge, **market.summarize_bets(bets)})
     return rows
 
 
@@ -92,18 +91,18 @@ def write_markdown(out: dict) -> None:
              f"{out['setup']['liquid_markets']:,} liquid markets from seasons {out['setup']['seasons']}, each scored at "
              "the last quote before kickoff. Brier score: lower is better. Differences carry a 95% interval from "
              "resampling whole games; an interval that includes zero is not a real difference.", "",
-             "## Yard ladders: who prices them better", "",
-             "| Market | Season | Markets | Games | Kalshi | Ladder model | Checkpoint model | Ladder minus Kalshi | "
-             "Ladder minus checkpoint |", "|---|---|---|---|---|---|---|---|---|"]
+             "## Who prices each market better", "",
+             "| Market | Season | Markets | Games | Kalshi | Current model | Checkpoint model | Model minus Kalshi | "
+             "Model minus checkpoint |", "|---|---|---|---|---|---|---|---|---|"]
     for row in out["headline"]:
-        lines.append(f"| {LADDERS[row['family']]} | {row['season']} | {row['markets']:,} | {row['games']} | "
-                     f"{row['brier_kalshi']:.4f} | {row['brier_ladder']:.4f} | {row['brier_checkpoint']:.4f} | "
-                     f"{span(row['ladder_minus_kalshi'])} | {span(row['ladder_minus_checkpoint'])} |")
+        lines.append(f"| {FAMILIES[row['family']]} | {row['season']} | {row['markets']:,} | {row['games']} | "
+                     f"{row['brier_kalshi']:.4f} | {row['brier_model']:.4f} | {row['brier_checkpoint']:.4f} | "
+                     f"{span(row['model_minus_kalshi'])} | {span(row['model_minus_checkpoint'])} |")
     lines += ["", "## Simulated bets", "",
               "A bet is placed when the model's edge after the spread and Kalshi's taker fee is at least the "
               "threshold: 100 contracts, one bet per player ladder. ROI is profit over money staked.", "",
               "| Market | Model | Min. edge | Bets | ROI | 95% interval | Win rate |", "|---|---|---|---|---|---|---|"]
-    names = {**LADDERS, "game_winner": "Game winner"}
+    names = FAMILIES
     for row in out["roi"]:
         if row["bets"]:
             lines.append(f"| {names[row['family']]} | {row['model']} | {row['min_edge']:.2f} | {row['bets']:,} | "

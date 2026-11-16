@@ -25,6 +25,7 @@ PER_SEASON = {
     "weekly_rosters": "roster_weekly_{season}.parquet",
     "snap_counts": "snap_counts_{season}.parquet",
     "injuries": "injuries_{season}.parquet",
+    "depth_charts": "depth_charts_{season}.parquet",
 }
 SINGLE_FILES = {"players": "players.parquet"}
 
