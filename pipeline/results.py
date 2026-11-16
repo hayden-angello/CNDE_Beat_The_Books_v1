@@ -164,6 +164,21 @@ def eda(gold: pd.DataFrame, dim_market: pd.DataFrame) -> dict:
     return out
 
 
+def disagreement_buckets(gold: pd.DataFrame) -> list[dict]:
+    """When the model and market disagree by more, who turns out closer? Sets up the sentiment question."""
+    rows = gold[gold["liquid"]].dropna(subset=["model_prob", "market_prob"]).copy()
+    rows["abs_edge"] = rows["edge"].abs()
+    rows["bucket"] = pd.cut(rows["abs_edge"], [0, 0.05, 0.10, 0.20, 1.0], include_lowest=True,
+                            labels=["0-5 pts", "5-10 pts", "10-20 pts", "20+ pts"])
+    # model "wins" a disagreement when the outcome lands on the model's side of the market price
+    rows["model_side_right"] = np.sign(rows["edge"]) == np.sign(rows["outcome"] - rows["market_prob"])
+    out = (rows.groupby(["family", "bucket"], observed=True)
+           .agg(markets=("ticker", "size"), brier_model=("brier_model", "mean"),
+                brier_market=("brier_market", "mean"), model_side_right=("model_side_right", "mean"))
+           .round(4).reset_index())
+    return out.to_dict("records")
+
+
 def player_match_sample(dim_market: pd.DataFrame) -> None:
     """50 random matched player markets for a hand check against nflverse names."""
     dim_player = pd.read_parquet(SILVER / "dim_player.parquet")
@@ -180,7 +195,8 @@ def main() -> None:
     gold = pd.read_parquet(GOLD / "gold_market_vs_model.parquet")
     dim_market = pd.read_parquet(SILVER / "dim_market.parquet")
     results = {"eda": eda(gold, dim_market), "result_1_game_winner": result_game_winner(gold),
-               "result_2_yard_ladders": result_yard_ladders(gold)}
+               "result_2_yard_ladders": result_yard_ladders(gold),
+               "disagreement_buckets": disagreement_buckets(gold)}
     player_match_sample(dim_market)
     (REPORTS / "results.json").write_text(json.dumps(results, indent=2, default=str))
     print(json.dumps(results, indent=2, default=str))
