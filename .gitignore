@@ -2,3 +2,7 @@ capture/
 *.jsonl
 __pycache__/
 .env
+CLAUDE.md
+landing/
+data/
+logs/
