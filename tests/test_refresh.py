@@ -39,3 +39,11 @@ def test_every_mode_ends_with_the_warehouse(monkeypatch):
         monkeypatch.setattr(refresh, "run", fake_run(calls))
         assert refresh.main(mode, sync=False) == 0
         assert calls[-1] == "warehouse.build"
+
+
+def test_an_incomplete_kalshi_history_never_rebuilds_silver(monkeypatch):
+    calls = []
+    monkeypatch.setattr(refresh, "run", fake_run(calls, failing={"ingest.kalshi_backfill"}))
+    assert refresh.main("full", sync=False) == 1
+    assert "pipeline.silver" not in calls and "pipeline.gold" not in calls
+    assert "pipeline.features" in calls and calls[-1] == "warehouse.build"

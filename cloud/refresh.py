@@ -38,13 +38,14 @@ STEPS = {
               ODDS + ["--max-credits", "80"], ["-m", "pipeline.odds"], ["-m", "pipeline.board"]],
     "close": [ODDS + ["--hours", "3", "--max-credits", "40"], ["-m", "pipeline.odds"]],
     "full": [NFLVERSE, ["-m", "ingest.kalshi_backfill", "markets"],
-             ["-m", "ingest.kalshi_backfill", "candles", "--tier", "historical", "--workers", "8", "--rate", "15"],
-             ["-m", "ingest.kalshi_backfill", "candles", "--tier", "live", "--workers", "8", "--rate", "15"],
+             ["-m", "ingest.kalshi_backfill", "candles", "--tier", "historical", "--workers", "4"],
+             ["-m", "ingest.kalshi_backfill", "candles", "--tier", "live", "--workers", "4"],
              ["-m", "pipeline.silver"], ["-m", "pipeline.gold"], ["-m", "pipeline.features"],
              ["-m", "pipeline.results"]],
 }
 NEEDS_ODDS = {"ingest.odds_api", "pipeline.odds", "pipeline.board"}  # skipped without a key
 AFTER_ODDS = {"pipeline.odds", "pipeline.board"}  # skipped when the odds pull failed
+AFTER_KALSHI = {"pipeline.silver", "pipeline.gold", "pipeline.results"}  # never rebuilt from a partial history
 
 
 def bucket():
@@ -107,7 +108,7 @@ def main(mode: str, sync: bool) -> int:
         pull_lake()
     since = time.time()  # files written after this are what the run produced
     have_key = bool(os.environ.get("ODDS_API_KEY"))
-    odds_ok, failures = True, []
+    odds_ok, kalshi_ok, failures = True, True, []
     for step in STEPS[mode]:
         module = step[1]
         if module in NEEDS_ODDS and not have_key:
@@ -116,11 +117,17 @@ def main(mode: str, sync: bool) -> int:
         if module in AFTER_ODDS and not odds_ok:
             log.warning("skipped %s: the odds pull failed, keeping the last board", module)
             continue
+        if module in AFTER_KALSHI and not kalshi_ok:
+            log.warning("skipped %s: the Kalshi history is incomplete, keeping the last tables", module)
+            continue
         if not run(step):
             failures.append(module)
             odds_ok = odds_ok and module != "ingest.odds_api"
-    if sync:  # save the lake before the warehouse step, so a Snowflake failure loses no collected data
-        upload(changed_since(since), "lake/")
+            kalshi_ok = kalshi_ok and module != "ingest.kalshi_backfill"
+        if sync:  # save after every step, so a timeout or a crash loses nothing already collected
+            step_done = time.time()
+            upload(changed_since(since), "lake/")
+            since = step_done
     if not run(["-m", "warehouse.build", "--target", "snowflake"]):
         failures.append("warehouse.build")
     if sync:

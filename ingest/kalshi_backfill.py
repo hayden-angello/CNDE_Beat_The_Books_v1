@@ -170,6 +170,7 @@ def backfill_candles(session: RateLimitedSession, workers: int, tier: str) -> No
             if (done + failed) % 200 == 0:
                 log.info("progress %d/%d requests (%d failed)", done + failed, len(jobs), failed)
     log.info("candles done: %d fetched, %d failed (rerun to retry)", done, failed)
+    return failed
 
 
 if __name__ == "__main__":
@@ -184,4 +185,5 @@ if __name__ == "__main__":
     if args.step == "markets":
         backfill_markets(client)
     else:
-        backfill_candles(client, args.workers, args.tier)
+        # a non-zero exit tells a scheduled run the history is incomplete, so it keeps the last Silver
+        raise SystemExit(1 if backfill_candles(client, args.workers, args.tier) else 0)
