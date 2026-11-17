@@ -1,0 +1,152 @@
+"""The live capture service, run against stand-in Bluesky and Kalshi streams into a local folder."""
+import asyncio
+import gzip
+import json
+
+from stream import bluesky, kalshi
+from stream.service import Capture, collections_from
+from stream.sink import LocalSink, PartWriter
+
+
+def post(time_us, rkey, text, op="create"):
+    commit = {"rev": "x", "operation": op, "collection": "app.bsky.feed.post", "rkey": rkey}
+    if op == "create":
+        commit["record"] = {"$type": "app.bsky.feed.post", "text": text, "createdAt": "2026-11-17T01:00:00Z",
+                            "langs": ["en"]}
+    return json.dumps({"did": "did:plc:abc", "time_us": time_us, "kind": "commit", "commit": commit})
+
+
+def like(time_us):
+    return json.dumps({"did": "did:plc:xyz", "time_us": time_us, "kind": "commit",
+                       "commit": {"operation": "create", "collection": "app.bsky.feed.like", "rkey": "l1",
+                                  "record": {"subject": {"uri": "at://ravens"}}}})
+
+
+EVENTS = [post(1_000_000, "a", "Ravens fans are not happy tonight"), like(1_000_100),
+          post(1_000_200, "b", "making dinner"), post(1_000_300, "c", "billsmafia forever"),
+          post(1_000_400, "a", "", op="delete"), post(1_000_500, "d", "Chargers and RAVENS, what a game")]
+
+
+class FakeSocket:
+    def __init__(self, messages, stop):
+        self.messages, self.stop = messages, stop
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    def __aiter__(self):
+        return self._iterate()
+
+    async def _iterate(self):
+        for message in self.messages:
+            yield message
+            await asyncio.sleep(0)
+        await asyncio.sleep(0.3)
+        self.stop.set()
+
+
+def fake_kalshi(path, params=None):
+    market = {"ticker": f"{params['series_ticker']}-1", "status": "active", "yes_bid_dollars": "0.4100",
+              "yes_ask_dollars": "0.4400", "no_bid_dollars": "0.5600", "no_ask_dollars": "0.5900",
+              "volume_fp": "120.00", "open_interest_fp": "80.00", "title": "long text"}
+    return {"markets": [market], "cursor": ""}
+
+
+def read_parts(root, source):
+    lines = []
+    for path in sorted((root / source).rglob("*.jsonl.gz")):
+        with gzip.open(path, "rt", encoding="utf-8") as handle:
+            lines += [json.loads(line) for line in handle]
+    return lines
+
+
+def test_nfl_filter_keeps_team_posts_and_every_deletion():
+    kept = [bluesky.nfl_record(event) for event in EVENTS]
+    assert [k is not None for k in kept] == [True, False, False, False, True, True]
+    first, deletion, last = (json.loads(k) for k in kept if k)
+    assert first["teams"] == ["BAL"] and first["rkey"] == "a" and first["text"].startswith("Ravens")
+    assert deletion == {"time_us": 1_000_400, "did": "did:plc:abc", "rkey": "a", "operation": "delete"}
+    assert sorted(last["teams"]) == ["BAL", "LAC"]             # any case, whole words; "billsmafia" is not a team
+
+
+def test_subscribe_url_and_collections_setting():
+    assert bluesky.url("h", [], None) == "wss://h/subscribe"
+    assert bluesky.url("h", ["app.bsky.feed.post"], 42) == "wss://h/subscribe?wantedCollections=app.bsky.feed.post&cursor=42"
+    assert collections_from("all") == [] and collections_from("a, b") == ["a", "b"]
+
+
+def test_parts_are_gzip_with_a_manifest_per_part(tmp_path):
+    writer = PartWriter("demo", LocalSink(tmp_path), part_seconds=3600, tmp_dir=str(tmp_path))
+    assert writer.close_part() is None                         # an empty part is never written
+    writer.write('{"a":1}', 5)
+    writer.write('{"a":2}', 9)
+    manifest = writer.upload(writer.close_part())
+    assert manifest["events"] == 2 and manifest["raw_bytes"] == 16 and manifest["first_event_us"] == 5
+    assert manifest["last_event_us"] == 9 and sum(m["events"] for m in manifest["minutes"]) == 2
+    assert read_parts(tmp_path, "demo") == [{"a": 1}, {"a": 2}]
+    manifests = list((tmp_path / "_manifests" / "demo").rglob("*.json"))
+    assert len(manifests) == 1 and json.loads(manifests[0].read_text())["key"] == manifest["key"]
+
+
+def test_service_lands_both_streams_and_saves_its_position(tmp_path):
+    async def run():
+        capture = Capture(str(tmp_path), ["KXNFLGAME"], [], part_seconds=3600, interval=0.05,
+                          connect=lambda url, **kw: FakeSocket(EVENTS, capture.stop), fetch=fake_kalshi, hosts=["h"])
+        await capture.run()
+        return capture
+
+    capture = asyncio.run(run())
+    assert len(read_parts(tmp_path, "bluesky")) == len(EVENTS)  # the whole stream, untouched
+    assert [r["rkey"] for r in read_parts(tmp_path, "bluesky_nfl")] == ["a", "a", "d"]
+    quotes = read_parts(tmp_path, "kalshi_quotes")
+    assert len(quotes) >= 2 and quotes[0]["yes_bid"] == 0.41 and quotes[0]["volume"] == 120.0
+    assert "title" not in quotes[0]                             # quotes stay slim
+    assert len(read_parts(tmp_path, "kalshi_market_details")) == 1   # details once per market per hour
+    assert (tmp_path / bluesky.CURSOR_KEY).read_text() == "1000500"
+    assert capture.status()["parts_waiting_to_upload"] == 0
+
+
+def test_a_restart_resumes_a_little_before_the_saved_position(tmp_path):
+    LocalSink(tmp_path).put_text(bluesky.CURSOR_KEY, "9000000")
+    seen = []
+
+    async def run():
+        capture = Capture(str(tmp_path), [], [], 3600, 1, fetch=fake_kalshi, hosts=["h"],
+                          connect=lambda url, **kw: (seen.append(url), FakeSocket([], capture.stop))[1])
+        await capture.run()
+
+    asyncio.run(run())
+    assert seen == [f"wss://h/subscribe?cursor={9_000_000 - bluesky.REWIND_US}"]
+
+
+def test_a_failed_upload_is_kept_and_retried(tmp_path):
+    class FlakySink(LocalSink):
+        failures = 1
+
+        def put(self, local_path, key):
+            if self.failures:
+                self.failures -= 1
+                raise OSError("network down")
+            super().put(local_path, key)
+
+    async def run():
+        capture = Capture(str(tmp_path), [], [], 3600, 1, bluesky_on=False)
+        capture.sink = FlakySink(tmp_path)
+        writer = PartWriter("bluesky", capture.sink, 3600, tmp_dir=str(tmp_path))
+        capture.writers = {"bluesky": writer}
+        writer.write('{"x":1}', 1)
+        await capture.flush(everything=True)
+        assert len(capture.pending) == 1                         # kept, not dropped
+        await capture.flush()
+        assert capture.pending == []
+
+    asyncio.run(run())
+    assert read_parts(tmp_path, "bluesky") == [{"x": 1}]
+
+
+def test_kalshi_quote_keeps_prices_as_numbers():
+    line = json.loads(kalshi.quote_line(fake_kalshi("/markets", {"series_ticker": "S"})["markets"][0], "S", "t"))
+    assert line["yes_ask"] == 0.44 and line["open_interest"] == 80.0 and line["last_price"] is None
