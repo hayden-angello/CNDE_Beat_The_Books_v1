@@ -1,0 +1,896 @@
+{
+  "shape": [
+    {
+      "table": "kalshi_candles",
+      "what": "Kalshi hourly prices",
+      "origin": "Kalshi REST API, one JSON file per market",
+      "rows": 2474065,
+      "columns": 7,
+      "first": "2025-07-24",
+      "last": "2026-11-16"
+    },
+    {
+      "table": "kalshi_markets",
+      "what": "Kalshi markets",
+      "origin": "Kalshi REST API",
+      "rows": 41361,
+      "columns": 20,
+      "first": "2025-05-20",
+      "last": "2026-11-16"
+    },
+    {
+      "table": "nfl_rosters_weekly",
+      "what": "Weekly rosters",
+      "origin": "nflverse release files",
+      "rows": 522805,
+      "columns": 12,
+      "first": "2015",
+      "last": "2026"
+    },
+    {
+      "table": "nfl_player_stats",
+      "what": "Player box scores",
+      "origin": "nflverse release files",
+      "rows": 209998,
+      "columns": 18,
+      "first": "2015",
+      "last": "2026"
+    },
+    {
+      "table": "nfl_injuries",
+      "what": "Injury reports",
+      "origin": "nflverse release files",
+      "rows": 63956,
+      "columns": 11,
+      "first": "2015",
+      "last": "2026"
+    },
+    {
+      "table": "nfl_games",
+      "what": "Schedule, scores, closing lines",
+      "origin": "nflverse games.csv",
+      "rows": 3300,
+      "columns": 22,
+      "first": "2015-09-11",
+      "last": "2027-01-10"
+    },
+    {
+      "table": "odds_quotes",
+      "what": "Sportsbook player props",
+      "origin": "The Odds API, one JSON file per game per pull",
+      "rows": 852,
+      "columns": 12,
+      "first": "2026-11-16",
+      "last": "2026-11-16"
+    },
+    {
+      "table": "bluesky_team_mentions",
+      "what": "Bluesky posts naming a team",
+      "origin": "Bluesky Jetstream WebSocket",
+      "rows": null
+    }
+  ],
+  "landing": [
+    {
+      "source": "kalshi",
+      "files": 38205,
+      "megabytes": 1017.3
+    },
+    {
+      "source": "nflverse",
+      "files": 86,
+      "megabytes": 280.9
+    },
+    {
+      "source": "odds_api",
+      "files": 2,
+      "megabytes": 0.1
+    }
+  ],
+  "stream": null,
+  "missing": [
+    {
+      "table": "kalshi_markets",
+      "column": "side_team",
+      "rows": 41361,
+      "missing_share": 0.9743719929402094
+    },
+    {
+      "table": "odds_quotes",
+      "column": "under_price",
+      "rows": 852,
+      "missing_share": 0.8908450704225352
+    },
+    {
+      "table": "nfl_player_stats",
+      "column": "rushing_epa",
+      "rows": 209998,
+      "missing_share": 0.8760035809864856
+    },
+    {
+      "table": "kalshi_candles",
+      "column": "price_close",
+      "rows": 2474065,
+      "missing_share": 0.8015141073496452
+    },
+    {
+      "table": "nfl_player_stats",
+      "column": "receiving_epa",
+      "rows": 209998,
+      "missing_share": 0.7566024438327984
+    },
+    {
+      "table": "nfl_injuries",
+      "column": "report_status",
+      "rows": 63956,
+      "missing_share": 0.47962661830008135
+    },
+    {
+      "table": "nfl_injuries",
+      "column": "report_primary_injury",
+      "rows": 63956,
+      "missing_share": 0.47962661830008135
+    },
+    {
+      "table": "nfl_rosters_weekly",
+      "column": "draft_number",
+      "rows": 522805,
+      "missing_share": 0.4537504423255324
+    },
+    {
+      "table": "kalshi_markets",
+      "column": "close_time",
+      "rows": 41361,
+      "missing_share": 0.3735402915790237
+    },
+    {
+      "table": "nfl_rosters_weekly",
+      "column": "depth_chart_position",
+      "rows": 522805,
+      "missing_share": 0.06142634443052386
+    },
+    {
+      "table": "nfl_games",
+      "column": "home_win",
+      "rows": 3300,
+      "missing_share": 0.037272727272727235
+    },
+    {
+      "table": "nfl_games",
+      "column": "away_score",
+      "rows": 3300,
+      "missing_share": 0.037272727272727235
+    },
+    {
+      "table": "nfl_games",
+      "column": "total",
+      "rows": 3300,
+      "missing_share": 0.037272727272727235
+    },
+    {
+      "table": "nfl_games",
+      "column": "home_score",
+      "rows": 3300,
+      "missing_share": 0.037272727272727235
+    },
+    {
+      "table": "nfl_games",
+      "column": "result",
+      "rows": 3300,
+      "missing_share": 0.037272727272727235
+    },
+    {
+      "table": "nfl_games",
+      "column": "vegas_home_prob",
+      "rows": 3300,
+      "missing_share": 0.033333333333333326
+    },
+    {
+      "table": "nfl_games",
+      "column": "home_moneyline",
+      "rows": 3300,
+      "missing_share": 0.033333333333333326
+    },
+    {
+      "table": "nfl_games",
+      "column": "away_moneyline",
+      "rows": 3300,
+      "missing_share": 0.033333333333333326
+    },
+    {
+      "table": "nfl_games",
+      "column": "spread_line",
+      "rows": 3300,
+      "missing_share": 0.033030303030303076
+    },
+    {
+      "table": "nfl_games",
+      "column": "total_line",
+      "rows": 3300,
+      "missing_share": 0.033030303030303076
+    },
+    {
+      "table": "kalshi_markets",
+      "column": "jersey_number",
+      "rows": 41361,
+      "missing_share": 0.027707260462754735
+    },
+    {
+      "table": "kalshi_markets",
+      "column": "gsis_id",
+      "rows": 41361,
+      "missing_share": 0.027344599985493545
+    },
+    {
+      "table": "kalshi_markets",
+      "column": "match_method",
+      "rows": 41361,
+      "missing_share": 0.027344599985493545
+    },
+    {
+      "table": "kalshi_markets",
+      "column": "player_team",
+      "rows": 41361,
+      "missing_share": 0.027344599985493545
+    },
+    {
+      "table": "kalshi_markets",
+      "column": "threshold",
+      "rows": 41361,
+      "missing_share": 0.025628007059790625
+    },
+    {
+      "table": "kalshi_markets",
+      "column": "player_name",
+      "rows": 41361,
+      "missing_share": 0.025628007059790625
+    },
+    {
+      "table": "kalshi_markets",
+      "column": "outcome",
+      "rows": 41361,
+      "missing_share": 0.01443388699499526
+    },
+    {
+      "table": "kalshi_markets",
+      "column": "game_id",
+      "rows": 41361,
+      "missing_share": 0.00660042068615363
+    },
+    {
+      "table": "nfl_games",
+      "column": "roof",
+      "rows": 3300,
+      "missing_share": 0.005757575757575739
+    },
+    {
+      "table": "nfl_rosters_weekly",
+      "column": "years_exp",
+      "rows": 522805,
+      "missing_share": 0.004954045963600162
+    },
+    {
+      "table": "nfl_injuries",
+      "column": "practice_primary_injury",
+      "rows": 63956,
+      "missing_share": 0.004206016636437604
+    },
+    {
+      "table": "nfl_rosters_weekly",
+      "column": "jersey_number",
+      "rows": 522805,
+      "missing_share": 0.0017023555627815323
+    },
+    {
+      "table": "nfl_injuries",
+      "column": "practice_status",
+      "rows": 63956,
+      "missing_share": 0.0007661517293139353
+    },
+    {
+      "table": "nfl_rosters_weekly",
+      "column": "position",
+      "rows": 522805,
+      "missing_share": 6.312104895711546e-05
+    },
+    {
+      "table": "nfl_rosters_weekly",
+      "column": "status",
+      "rows": 522805,
+      "missing_share": 3.442966306743678e-05
+    },
+    {
+      "table": "nfl_rosters_weekly",
+      "column": "full_name",
+      "rows": 522805,
+      "missing_share": 3.060414494893138e-05
+    }
+  ],
+  "yards": [
+    {
+      "position": "WR",
+      "stat": "receiving_yards",
+      "player_games": 28565,
+      "mean": 34.4,
+      "median": 23.0,
+      "share_at_zero_or_less": 0.229,
+      "p99": 154.0,
+      "max": 300.0,
+      "min": -13.0,
+      "skewness": 1.41
+    },
+    {
+      "position": "RB",
+      "stat": "rushing_yards",
+      "player_games": 19096,
+      "mean": 30.9,
+      "median": 18.0,
+      "share_at_zero_or_less": 0.225,
+      "p99": 149.04999999999927,
+      "max": 255.0,
+      "min": -14.0,
+      "skewness": 1.53
+    }
+  ],
+  "spreads": [
+    {
+      "family": "game_winner",
+      "hours_before": 156.0,
+      "median_spread": 0.01999999999999999,
+      "liquid_share": 0.918828722144472,
+      "candles": 9289
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 144.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 0.9979862215156333,
+      "candles": 9435
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 132.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 0.9989457037427517,
+      "candles": 9485
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 120.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 0.9983214435585397,
+      "candles": 9532
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 108.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 0.999262925134253,
+      "candles": 9497
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 96.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 0.9969636687257879,
+      "candles": 9551
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 84.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 0.999052731291443,
+      "candles": 9501
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 72.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 1.0,
+      "candles": 9139
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 60.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 1.0,
+      "candles": 9548
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 48.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 1.0,
+      "candles": 9546
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 36.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 1.0,
+      "candles": 9550
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 24.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 1.0,
+      "candles": 9551
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 12.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 1.0,
+      "candles": 9525
+    },
+    {
+      "family": "game_winner",
+      "hours_before": 0.0,
+      "median_spread": 0.010000000000000009,
+      "liquid_share": 1.0,
+      "candles": 9536
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 156.0,
+      "median_spread": 0.12000000000000001,
+      "liquid_share": 0.46211867247737176,
+      "candles": 5966
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 144.0,
+      "median_spread": 0.11,
+      "liquid_share": 0.49540593462870913,
+      "candles": 6639
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 132.0,
+      "median_spread": 0.13,
+      "liquid_share": 0.44953184484000414,
+      "candles": 9719
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 120.0,
+      "median_spread": 0.08999999999999997,
+      "liquid_share": 0.5416246909057606,
+      "candles": 10919
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 108.0,
+      "median_spread": 0.07000000000000006,
+      "liquid_share": 0.6358719286801479,
+      "candles": 36792
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 96.0,
+      "median_spread": 0.07,
+      "liquid_share": 0.6901190127624395,
+      "candles": 58061
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 84.0,
+      "median_spread": 0.06,
+      "liquid_share": 0.7213983661147407,
+      "candles": 86787
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 72.0,
+      "median_spread": 0.06,
+      "liquid_share": 0.7756286266924565,
+      "candles": 101849
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 60.0,
+      "median_spread": 0.05,
+      "liquid_share": 0.8201745668952267,
+      "candles": 120756
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 48.0,
+      "median_spread": 0.05,
+      "liquid_share": 0.8409480673673101,
+      "candles": 136446
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 36.0,
+      "median_spread": 0.04999999999999999,
+      "liquid_share": 0.8349344674539071,
+      "candles": 172586
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 24.0,
+      "median_spread": 0.049999999999999996,
+      "liquid_share": 0.8143070609065881,
+      "candles": 195414
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 12.0,
+      "median_spread": 0.030000000000000027,
+      "liquid_share": 0.8779645586382572,
+      "candles": 217486
+    },
+    {
+      "family": "rec_yds",
+      "hours_before": 0.0,
+      "median_spread": 0.020000000000000018,
+      "liquid_share": 0.8864794120608074,
+      "candles": 248325
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 156.0,
+      "median_spread": 0.12,
+      "liquid_share": 0.47698533131006576,
+      "candles": 3954
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 144.0,
+      "median_spread": 0.13,
+      "liquid_share": 0.44518272425249167,
+      "candles": 4515
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 132.0,
+      "median_spread": 0.13,
+      "liquid_share": 0.44752349100175187,
+      "candles": 6279
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 120.0,
+      "median_spread": 0.08999999999999997,
+      "liquid_share": 0.5503208639849742,
+      "candles": 6389
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 108.0,
+      "median_spread": 0.07,
+      "liquid_share": 0.6664516723486593,
+      "candles": 21706
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 96.0,
+      "median_spread": 0.07,
+      "liquid_share": 0.7090791459995687,
+      "candles": 32459
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 84.0,
+      "median_spread": 0.060000000000000005,
+      "liquid_share": 0.7463107454838436,
+      "candles": 47164
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 72.0,
+      "median_spread": 0.06,
+      "liquid_share": 0.8108264792202616,
+      "candles": 55198
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 60.0,
+      "median_spread": 0.04999999999999999,
+      "liquid_share": 0.8419321380945325,
+      "candles": 67490
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 48.0,
+      "median_spread": 0.04999999999999993,
+      "liquid_share": 0.8683245060501354,
+      "candles": 74957
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 36.0,
+      "median_spread": 0.04999999999999993,
+      "liquid_share": 0.8356880074885169,
+      "candles": 91874
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 24.0,
+      "median_spread": 0.040000000000000036,
+      "liquid_share": 0.8117900931829328,
+      "candles": 101950
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 12.0,
+      "median_spread": 0.030000000000000013,
+      "liquid_share": 0.8746640887603877,
+      "candles": 112753
+    },
+    {
+      "family": "rush_yds",
+      "hours_before": 0.0,
+      "median_spread": 0.020000000000000018,
+      "liquid_share": 0.8955235697433218,
+      "candles": 126306
+    }
+  ],
+  "volume": {
+    "markets_with_prices": 38133,
+    "contracts_traded": 6955983100.510001,
+    "median_contracts_per_market": 1980.65,
+    "max_contracts_in_one_market": 55640308.0,
+    "candles": 2474065,
+    "share_of_candles_with_a_trade": 0.19848589265035477,
+    "bands": [
+      {
+        "band": "Top 1% of markets",
+        "markets": 381,
+        "share_of_volume": 0.7220609429343996
+      },
+      {
+        "band": "Next 9%",
+        "markets": 3432,
+        "share_of_volume": 0.25894529827680834
+      },
+      {
+        "band": "Next 40%",
+        "markets": 15253,
+        "share_of_volume": 0.017357858431419633
+      },
+      {
+        "band": "Bottom 50%",
+        "markets": 19066,
+        "share_of_volume": 0.0016359003573723015
+      }
+    ]
+  },
+  "play_rate": [
+    {
+      "report_status": "Probable",
+      "practice_status": "Limited Participation in Practice",
+      "player_weeks": 96,
+      "play_rate": 0.9270833333333334
+    },
+    {
+      "report_status": "Probable",
+      "practice_status": "Full Participation in Practice",
+      "player_weeks": 599,
+      "play_rate": 0.9232053422370617
+    },
+    {
+      "report_status": "No designation",
+      "practice_status": "Limited Participation in Practice",
+      "player_weeks": 1194,
+      "play_rate": 0.9221105527638191
+    },
+    {
+      "report_status": "No designation",
+      "practice_status": "Full Participation in Practice",
+      "player_weeks": 7422,
+      "play_rate": 0.917946645109135
+    },
+    {
+      "report_status": "Questionable",
+      "practice_status": "Full Participation in Practice",
+      "player_weeks": 985,
+      "play_rate": 0.7421319796954314
+    },
+    {
+      "report_status": "No designation",
+      "practice_status": "Did Not Participate In Practice",
+      "player_weeks": 731,
+      "play_rate": 0.6812585499316005
+    },
+    {
+      "report_status": "Questionable",
+      "practice_status": "Limited Participation in Practice",
+      "player_weeks": 3184,
+      "play_rate": 0.6388190954773869
+    },
+    {
+      "report_status": "Questionable",
+      "practice_status": "Did Not Participate In Practice",
+      "player_weeks": 762,
+      "play_rate": 0.41338582677165353
+    },
+    {
+      "report_status": "Doubtful",
+      "practice_status": "Limited Participation in Practice",
+      "player_weeks": 141,
+      "play_rate": 0.014184397163120567
+    },
+    {
+      "report_status": "Doubtful",
+      "practice_status": "Did Not Participate In Practice",
+      "player_weeks": 430,
+      "play_rate": 0.009302325581395349
+    },
+    {
+      "report_status": "Out",
+      "practice_status": "Did Not Participate In Practice",
+      "player_weeks": 3261,
+      "play_rate": 0.00030665440049064706
+    },
+    {
+      "report_status": "Out",
+      "practice_status": "Full Participation in Practice",
+      "player_weeks": 79,
+      "play_rate": 0.0
+    },
+    {
+      "report_status": "Out",
+      "practice_status": "Limited Participation in Practice",
+      "player_weeks": 290,
+      "play_rate": 0.0
+    }
+  ],
+  "markets": {
+    "settled": [
+      {
+        "family": "game_winner",
+        "result": "no",
+        "markets": 523
+      },
+      {
+        "family": "game_winner",
+        "result": "yes",
+        "markets": 523
+      },
+      {
+        "family": "game_winner",
+        "result": "scalar",
+        "markets": 14
+      },
+      {
+        "family": "rec_yds",
+        "result": "no",
+        "markets": 17115
+      },
+      {
+        "family": "rec_yds",
+        "result": "yes",
+        "markets": 9592
+      },
+      {
+        "family": "rec_yds",
+        "result": "scalar",
+        "markets": 411
+      },
+      {
+        "family": "rush_yds",
+        "result": "no",
+        "markets": 8235
+      },
+      {
+        "family": "rush_yds",
+        "result": "yes",
+        "markets": 4776
+      },
+      {
+        "family": "rush_yds",
+        "result": "scalar",
+        "markets": 172
+      }
+    ],
+    "by_season": [
+      {
+        "season": 2025,
+        "family": "game_winner",
+        "markets": 562,
+        "games": 281,
+        "markets_per_game": 2.0,
+        "share_opened_after_kickoff": 0.0
+      },
+      {
+        "season": 2026,
+        "family": "game_winner",
+        "markets": 296,
+        "games": 148,
+        "markets_per_game": 2.0,
+        "share_opened_after_kickoff": 0.0
+      },
+      {
+        "season": 2025,
+        "family": "rec_yds",
+        "markets": 10254,
+        "games": 204,
+        "markets_per_game": 50.26470588235294,
+        "share_opened_after_kickoff": 0.0
+      },
+      {
+        "season": 2026,
+        "family": "rec_yds",
+        "markets": 16836,
+        "games": 148,
+        "markets_per_game": 113.75675675675676,
+        "share_opened_after_kickoff": 0.09224281301971965
+      },
+      {
+        "season": 2025,
+        "family": "rush_yds",
+        "markets": 4639,
+        "games": 199,
+        "markets_per_game": 23.311557788944725,
+        "share_opened_after_kickoff": 0.0
+      },
+      {
+        "season": 2026,
+        "family": "rush_yds",
+        "markets": 8501,
+        "games": 148,
+        "markets_per_game": 57.439189189189186,
+        "share_opened_after_kickoff": 0.08987177979061287
+      }
+    ],
+    "funnel": {
+      "listed": 41361,
+      "matched_to_a_game": 41088,
+      "player_markets": 40301,
+      "player_markets_matched_to_a_player": 40230,
+      "with_any_price": 38133,
+      "settled_with_a_price_before_kickoff": 35259,
+      "of_those_liquid": 32311
+    }
+  },
+  "outliers": {
+    "largest_games": [
+      {
+        "full_name": "Julio Jones",
+        "season": 2016,
+        "week": 4,
+        "receiving_yards": 300,
+        "rushing_yards": 0
+      },
+      {
+        "full_name": "Antonio Brown",
+        "season": 2015,
+        "week": 9,
+        "receiving_yards": 284,
+        "rushing_yards": 22
+      },
+      {
+        "full_name": "Tyreek Hill",
+        "season": 2020,
+        "week": 12,
+        "receiving_yards": 269,
+        "rushing_yards": 0
+      },
+      {
+        "full_name": "Ja'Marr Chase",
+        "season": 2021,
+        "week": 17,
+        "receiving_yards": 266,
+        "rushing_yards": 0
+      },
+      {
+        "full_name": "Amari Cooper",
+        "season": 2023,
+        "week": 16,
+        "receiving_yards": 265,
+        "rushing_yards": 0
+      }
+    ],
+    "player_games_with_negative_yards": 2557,
+    "share_of_pre_kickoff_quotes_one_sided": 0.01602417490954615,
+    "share_of_pre_kickoff_quotes_wider_than_50_cents": 0.03799706626862386,
+    "snapshots_older_than_an_hour": 121,
+    "player_weeks_on_two_rosters": 1790,
+    "roster_rows_with_no_player_id": 11,
+    "markets_settled_without_yes_or_no": 597,
+    "markets_with_no_game": 273
+  }
+}

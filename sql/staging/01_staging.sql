@@ -2,7 +2,7 @@
 CREATE SCHEMA IF NOT EXISTS stg;
 
 -- One row per player per week.
--- nflverse lists a player twice in a week when he changes teams (1,909 player-weeks since 2015).
+-- nflverse lists a player twice in a week when he changes teams (about 1,800 player-weeks since 2015).
 -- Keep the team that has him active, then the alphabetically first, so the result never depends
 -- on file order. Rows with an empty player id (11) cannot be tied to anyone and are dropped.
 CREATE OR REPLACE VIEW stg.roster_week AS

@@ -221,3 +221,35 @@ def test_real_build_reconciles_and_matches_the_committed_report(tmp_path):
         assert round(row.brier_model, 4) == report["brier_model"]
         assert round(row.brier_checkpoint, 4) == report["brier_checkpoint"]
     wh.close()
+
+
+def test_stream_rate_reads_the_capture_log(tmp_path, monkeypatch):
+    from eda import profile
+
+    log_file = tmp_path / "stats.csv"
+    log_file.write_text("minute_utc,source,messages,bytes\n"
+                        "2026-11-17T02:30,bluesky,6000,3000000\n2026-11-17T02:31,bluesky,9000,4500000\n"
+                        "2026-11-17T02:30,kalshi,120,90000\n", encoding="utf-8")
+    monkeypatch.setattr(profile, "CAPTURE_STATS", log_file)
+    rate = profile.stream_rate()
+    bluesky = next(r for r in rate["by_source"] if r["source"] == "bluesky")
+    assert rate["minutes"] == 2 and bluesky["messages"] == 15000 and bluesky["megabytes"] == 7.5
+    assert bluesky["peak_per_second"] == 150.0 and bluesky["mean_per_second"] == 125.0
+
+
+@pytest.mark.skipif(not (STAGE_DIR / "kalshi_candles.parquet").exists(), reason="warehouse stage files not built")
+def test_eda_report_is_written_from_the_warehouse(tmp_path, monkeypatch):
+    from eda import profile
+    from warehouse import DUCKDB_PATH
+
+    if not DUCKDB_PATH.exists():
+        pytest.skip("local warehouse not built")
+    monkeypatch.setattr(profile, "REPORTS", tmp_path)
+    monkeypatch.setattr(profile, "FIGURES", tmp_path / "figures")
+    out = profile.main()
+    text = (tmp_path / "eda.md").read_text(encoding="utf-8")
+    for heading in ("## What the data told us to do", "## Shape", "## Distributions", "## Missing values",
+                    "## Outliers and oddities"):
+        assert heading in text
+    assert len(list((tmp_path / "figures").glob("eda_*.png"))) == 5
+    assert out["volume"]["candles"] == next(r["rows"] for r in out["shape"] if r["table"] == "kalshi_candles")
