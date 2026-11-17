@@ -100,9 +100,7 @@ Each tool has one job:
 The SQL is written once, in Snowflake's dialect. Locally the same files run on a DuckDB file (translated by
 sqlglot) and Postgres runs in Docker, so every number can be reproduced without a cloud account.
 
-**Status (17 Nov):** the capture service runs on Cloud Run and lands in the project's bucket. Everything
-else runs and is tested locally; the Snowflake load and the dashboard on Cloud Run are next. `docs/cloud.md`
-is the runbook.
+**Status (17 Nov):** running in the cloud. The capture service on Cloud Run lands both streams in Cloud Storage around the clock; Snowflake (account FYQPVSG-MX47817) loads the NFL streams every 30 minutes, reads the full Bluesky stream in place, and holds the star schema, built by `python -m warehouse.build --target snowflake` as the key-pair service user `MVM_SERVICE`. On Snowflake 42 reconciliation checks pass and the model-vs-market numbers match the local build to four decimals (`reports/snowflake/`). Cloud SQL is next. `docs/cloud.md` is the runbook.
 
 ### The dimensional model
 
