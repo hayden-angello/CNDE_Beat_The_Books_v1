@@ -53,7 +53,26 @@ member speaks.
   - `gcloud secrets versions access latest --secret snowflake-key > ~/.mvm_sf_key.p8 && chmod 600 ~/.mvm_sf_key.p8`
   - Then in `.env`: `WAREHOUSE_TARGET=snowflake`, `SNOWFLAKE_PRIVATE_KEY_FILE=$HOME/.mvm_sf_key.p8`,
     `SNOWFLAKE_ROLE=MVM_LOADER`, and leave `SNOWFLAKE_STAGE` empty.
-- **Snowflake by hand:** your own Snowflake user is for Snowsight.
+- **Snowflake by hand (Snowsight):**
+  - Snowflake has no "projects". The project is the database `MARKET_VS_MODEL` in Hayden's account
+    (`FYQPVSG-MX47817`), run on the warehouse `MVM_WH`.
+  - You get a **user in Hayden's account**, separate from any Snowflake account of your own. Hayden sends
+    you the account's sign-in link, your username and a temporary password; you set your own password
+    the first time you sign in. The Snowflake sign-in page can switch between your accounts.
+  - Once signed in, the data is under **Catalog** (or **Data → Databases**) → `MARKET_VS_MODEL`:
+    - `RAW`: data as loaded, plus the live streams;
+    - `STG`: cleaned views;
+    - `MART`: the star schema the dashboard reads.
+  - Write and run SQL in **Workspaces** → **+** → **SQL File**. Pick role `MVM_READER` (or `MVM_LOADER`)
+    and warehouse `MVM_WH` at the top of the file.
+  - `MVM_READER` reads everything and can change nothing. `MVM_LOADER` can rebuild the warehouse.
+  - Hayden adds a user like this, in a Workspaces SQL file as `ACCOUNTADMIN`. Don't save the file with
+    the password in it:
+    ```sql
+    CREATE USER aidan_long PASSWORD = '<temporary>' MUST_CHANGE_PASSWORD = TRUE LOGIN_NAME = 'aidan_long'
+      EMAIL = '<their uchicago email>' DEFAULT_ROLE = MVM_READER DEFAULT_WAREHOUSE = MVM_WH;
+    GRANT ROLE MVM_READER TO USER aidan_long;   -- add MVM_LOADER only for someone who rebuilds
+    ```
 
 **Note for Claude sessions:** a Claude cloud workspace usually cannot reach Google Cloud Storage, Snowflake
 or Kalshi directly; its network goes through an allowlist. Do cloud steps through Cloud Shell. Keep each
