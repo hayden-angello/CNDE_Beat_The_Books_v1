@@ -30,6 +30,16 @@ def manifests(uri: str):
             yield json.loads(path.read_text(encoding="utf-8"))
 
 
+def hourly(minutes: dict) -> list[dict]:
+    """Mean events per second in each UTC hour, over the minutes in which the stream delivered anything."""
+    hours = defaultdict(lambda: [0, 0])
+    for minute, (events, _) in minutes.items():
+        hours[minute[:13]][0] += events
+        hours[minute[:13]][1] += 1
+    return [{"hour_utc": h, "events_per_second": round(e / (n * 60), 2), "minutes": n}
+            for h, (e, n) in sorted(hours.items())]
+
+
 def profile(items) -> dict:
     sources = defaultdict(lambda: {"parts": 0, "events": 0, "raw_bytes": 0, "gz_bytes": 0, "first": None,
                                    "last": None, "minutes": defaultdict(lambda: [0, 0])})
@@ -58,7 +68,8 @@ def profile(items) -> dict:
                      "mean_events_per_second": per_second, "peak_events_per_second": peak_events / 60,
                      "peak_mb_per_minute": peak_bytes / 1e6, "raw_gb_per_day_at_mean": raw_per_day / 1e9,
                      "gz_gb_per_day_at_mean": (raw_per_day / 1e9) * (s["gz_bytes"] / s["raw_bytes"])
-                     if s["raw_bytes"] else 0.0}
+                     if s["raw_bytes"] else 0.0,
+                     "hourly": hourly(minutes)}
     return out
 
 

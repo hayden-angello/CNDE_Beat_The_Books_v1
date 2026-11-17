@@ -24,6 +24,9 @@ log = logging.getLogger("eda")
 
 FIGURES = REPORTS / "figures"
 CAPTURE_STATS = REPO_ROOT / "capture" / "stats.csv"
+CLOUD_STREAMS = REPORTS / "stream_profile.json"  # python -m stream.profile gs://BUCKET/landing --json ...
+STREAM_NAMES = {"bluesky": "Full Bluesky stream", "bluesky_nfl": "Bluesky posts naming a team",
+                "kalshi_quotes": "Kalshi quotes, every 15 s"}
 FAMILY = {"rec_yds": "Receiving yards", "rush_yds": "Rushing yards", "game_winner": "Game winner"}
 # raw table -> (what it is, where it comes from, the expression that dates a row)
 SOURCES = {
@@ -86,6 +89,31 @@ def stream_rate() -> dict | None:
                                  "peak_per_second": round(float(part["messages"].max()) / 60, 1),
                                  "mean_per_second": round(float(part["messages"].mean()) / 60, 1)})
     return out
+
+
+def cloud_streams() -> dict | None:
+    """The always-on capture's measured volume and rate, from the part manifests in Cloud Storage."""
+    if not CLOUD_STREAMS.exists():
+        return None
+    profile = json.loads(CLOUD_STREAMS.read_text(encoding="utf-8"))
+    rows = [{"stream": STREAM_NAMES.get(name, name), "events": p["events"], "raw_gb": p["raw_gb"],
+             "gz_gb": p["gz_gb"], "hours": p["minutes_covered"] / 60, "mean": p["mean_events_per_second"],
+             "peak": p["peak_events_per_second"], "per_day": p["raw_gb_per_day_at_mean"],
+             "first": p["first"], "last": p["last"]} for name, p in profile.items()]
+    names = [n for n in STREAM_NAMES if n in profile]
+    fig, axes = style.new_figure(10, 3.6, ncols=len(names))
+    axes = [axes] if len(names) == 1 else list(axes)
+    for ax, name, color in zip(axes, names, style.SERIES):
+        hours = profile[name]["hourly"]
+        x = pd.to_datetime([h["hour_utc"] for h in hours])
+        ax.plot(x, [h["events_per_second"] for h in hours], color=color, linewidth=2)
+        ax.set_ylim(bottom=0)
+        ax.set_title(STREAM_NAMES[name], loc="left", fontsize=9.5, color=style.INK_SECONDARY)
+        ax.tick_params(axis="x", labelrotation=30)
+    style.title(axes[0], "The capture never stops: events per second, hour by hour",
+                "Mean events per second in each UTC hour, from the part manifests; each panel has its own scale")
+    style.save(fig, FIGURES / "eda_stream_rate.png")
+    return {"rows": rows}
 
 
 # ---------- missing values ----------
@@ -320,6 +348,17 @@ def write_markdown(out: dict) -> None:
     else:
         lines += ["No live capture has been run yet, so the message rate of the Bluesky and Kalshi streams is not "
                   "measured here. `python capture.py` during a game produces it."]
+    if out.get("cloud_streams"):
+        lines += ["", "The always-on capture on Cloud Run (`stream/`), measured from what landed in Cloud Storage "
+                  "(`python -m stream.profile gs://BUCKET/landing`). This is the project's big-data source: the "
+                  "full stream is far larger than one laptop can hold by the deadline.", "",
+                  "![Stream rate](figures/eda_stream_rate.png)", ""]
+        lines += markdown_table(out["cloud_streams"]["rows"],
+                                {"stream": "Stream", "events": "Events", "raw_gb": "Raw GB", "gz_gb": "Compressed GB",
+                                 "hours": "Hours", "mean": "Mean per second", "peak": "Peak per second",
+                                 "per_day": "Raw GB per day", "first": "From", "last": "To"},
+                                {"raw_gb": "{:,.2f}", "gz_gb": "{:,.2f}", "hours": "{:,.1f}", "mean": "{:,.1f}",
+                                 "peak": "{:,.1f}", "per_day": "{:,.1f}"})
     lines += ["", "## Distributions", "", "### Yards per game", "",
               "![Yards per game](figures/eda_yards_distribution.png)", ""]
     lines += markdown_table(out["yards"], {"position": "Position", "stat": "Stat", "player_games": "Player-games",
@@ -400,7 +439,7 @@ def main(target: str = "duckdb") -> dict:
     try:
         gaps = missing(wh)
         missing_figure(gaps)
-        out = {"shape": shape(wh), "landing": landing_inventory(), "stream": stream_rate(),
+        out = {"shape": shape(wh), "landing": landing_inventory(), "stream": stream_rate(), "cloud_streams": cloud_streams(),
                "missing": gaps.to_dict("records"), "yards": yards(wh), "spreads": spreads(wh).to_dict("records"),
                "volume": volume(wh), "play_rate": play_rate(wh).to_dict("records"), "markets": markets(wh),
                "outliers": outliers(wh)}
