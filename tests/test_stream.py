@@ -1,5 +1,7 @@
 """The live capture service, run against stand-in Bluesky and Kalshi streams into a local folder."""
 import asyncio
+
+import pytest
 import gzip
 import json
 
@@ -150,3 +152,15 @@ def test_a_failed_upload_is_kept_and_retried(tmp_path):
 def test_kalshi_quote_keeps_prices_as_numbers():
     line = json.loads(kalshi.quote_line(fake_kalshi("/markets", {"series_ticker": "S"})["markets"][0], "S", "t"))
     assert line["yes_ask"] == 0.44 and line["open_interest"] == 80.0 and line["last_price"] is None
+
+
+def test_profile_reads_rates_from_manifests_alone(tmp_path):
+    from stream.profile import manifests, profile
+
+    writer = PartWriter("bluesky", LocalSink(tmp_path), part_seconds=3600, tmp_dir=str(tmp_path))
+    for i in range(120):
+        writer.write('{"x":%d}' % i, i)
+    writer.upload(writer.close_part())
+    result = profile(manifests(str(tmp_path)))["bluesky"]
+    assert result["events"] == 120 and result["parts"] == 1 and result["minutes_covered"] >= 1
+    assert result["peak_events_per_second"] == pytest.approx(120 / 60 / result["minutes_covered"], rel=1) 
