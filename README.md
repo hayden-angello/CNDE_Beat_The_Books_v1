@@ -2,6 +2,8 @@
 
 ADSP 31011 Cloud Native Data Engineering, final project. Team: Aidan Long, Alex Beste, Nisshanth Perumalsamy, Hayden Angello.
 
+New here? Start with [`docs/build_so_far.md`](docs/build_so_far.md), the plain-language tour of what is built and how it fits together.
+
 ## The problem
 
 Prediction markets now price individual NFL players: Kalshi lists a ladder of yes/no contracts on every

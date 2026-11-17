@@ -1,0 +1,305 @@
+# The build so far
+
+Market vs. Model, ADSP 31011 final project. Team: Aidan Long, Alex Beste, Nisshanth Perumalsamy, Hayden Angello.
+Written Tuesday, November 17, 2026. Final submission is due Friday, December 11, 11:59 PM CT.
+
+This is the plain-language tour: what we built, how the pieces connect, what each one does, and what is
+still open. The README has the full technical detail, and `docs/cloud.md` is the step-by-step cloud runbook.
+
+---
+
+## The short version
+
+We asked one question: **can a model built only from public NFL stats price player and game outcomes as
+well as the betting markets do?** The markets are Kalshi (a prediction market) and the sportsbooks
+(DraftKings, FanDuel and others).
+
+The answer so far is **no, the market is ahead**. So the product we are building is not a pick
+machine. It is an **edge board**: a short list of places where our model and the market disagree most,
+with a written caution on every row, tracked on paper against the closing price.
+
+Around that question we built a full cloud data pipeline:
+
+- **A live capture service** collects data around the clock. Its stream is big enough to count as big
+  data, which was the instructor's main feedback.
+- **A database for live data** (Cloud SQL) holds what changes day to day.
+- **A data warehouse** (Snowflake) is where all the analysis runs.
+- **A dashboard** shows the results.
+- **Claude over MCP** can answer questions about the data in plain English.
+
+All of it is running in the cloud today.
+
+---
+
+## The answer so far
+
+| Question | What we found |
+|---|---|
+| Does our model price Kalshi's markets better than Kalshi? | No. Kalshi is more accurate on receiving yards, rushing yards and game winners. Lower Brier score is better: Kalshi 0.1750 vs. model 0.1823 on receiving yards, 0.1713 vs. 0.1833 on rushing, 0.2119 vs. 0.2207 on game winners. |
+| Would betting where the model disagrees make money? | No. Simulated bets lose 1% to 7% after fees. Overs lose badly (5% to 21%); unders land near break-even (-3% to +3%). |
+| Does our game model beat the sportsbooks' closing lines? | No, in every season since 2018. |
+| How early is the market sharp? | Its accuracy barely changes in the last three days before kickoff. What does change is the cost to trade: it falls about sixfold over the week. |
+| First live paper test | The board for LAC at BAL (Nov 16) went 6-4, +1.24 units. That is one game, so it is a good sign and not proof. |
+
+A Brier score measures how far a predicted probability was from what happened (0 is perfect). Lower wins.
+
+---
+
+## How the data moves
+
+```mermaid
+flowchart LR
+    sources["4 data sources<br/>Kalshi, Bluesky, nflverse, sportsbooks"]
+    capture["Live capture<br/>(Cloud Run, always on)"]
+    mac["Collectors + models<br/>(Python, on a laptop)"]
+    gcs[("Cloud Storage<br/>the landing zone")]
+    pg[("Cloud SQL<br/>live store")]
+    sf[("Snowflake<br/>warehouse")]
+    app["Dashboard<br/>(Cloud Run)"]
+    mcp["Claude via MCP"]
+
+    sources --> capture --> gcs
+    sources --> mac --> gcs
+    mac --> pg
+    gcs --> sf
+    pg --> sf
+    sf --> app
+    app -. "track a pick" .-> pg
+    sf --> mcp
+```
+
+In words:
+
+1. **Collect.** Data comes in two ways. The live capture service runs in the cloud nonstop and writes
+   Bluesky posts and Kalshi prices to Cloud Storage every 5 minutes. The historical collectors (Kalshi
+   history, nflverse stats, sportsbook odds) run from a laptop, because the Kalshi and sportsbook APIs
+   don't answer from the cloud machines we tried.
+2. **Clean and model.** Python cleans the raw files, matches players across sources (Kalshi's
+   "player ticker" names, the sportsbooks' names and nflverse IDs are all different), builds features,
+   runs the models and builds the edge board.
+3. **Stage.** Python writes one tidy file per table (parquet) and uploads them to Cloud Storage.
+4. **Store the live side.** Cloud SQL holds the current prices, the boards and any tracked picks.
+5. **Warehouse.** Snowflake loads the staged files and the stream data, then builds the star schema
+   with SQL. Every analysis question is a SQL query here.
+6. **Serve.** The dashboard and Claude (over MCP) both read from Snowflake.
+7. **Prove it.** After every build, 42 automatic checks confirm that the counts and totals match from the
+   raw files all the way to the final tables.
+
+---
+
+## The pieces, one by one
+
+### 1. Data sources
+
+| Source | What it gives us | Size |
+|---|---|---|
+| **Kalshi** | Prediction-market prices on NFL games and on player yardage ("Will he get 50+ receiving yards?") | 41,361 markets, 2.47 million hourly prices since July 2025, about 1 GB |
+| **Bluesky** | The full public social stream; we pick out posts that mention NFL teams | ~475 events per second, ~24 GB per day |
+| **nflverse** | Free public NFL stats: box scores, rosters, injuries, schedules, 2015 to now | 86 files, 281 MB |
+| **The Odds API** | Sportsbook player props (DraftKings, FanDuel, etc.) | ~480 prices per game per pull; free plan, 500 credits a month |
+
+### 2. The live capture (our big data)
+
+- **Where:** a small program in `stream/`, running on **Cloud Run** as the service `mvm-capture`. It
+  is always on.
+- **What it does:** it listens to the entire Bluesky network (every post, like, follow and deletion) and
+  saves Kalshi prices for every open NFL market every 15 seconds.
+- **How it saves:** every 5 minutes it writes a compressed file to Cloud Storage, with a small receipt
+  file (a manifest) next to it recording how many events it holds.
+- **If it crashes or restarts:** it picks up where it left off, and retries any upload that failed.
+
+**Why this matters for the grade:** it measured about 475 events per second, or roughly 24 GB a day. By
+Dec 11 that is about **550 GB**, far more than a laptop can hold. Snowflake reads that full stream where it
+sits in Cloud Storage instead of copying it. Only the small NFL slice (team posts and Kalshi quotes) is
+copied into tables.
+
+### 3. Cloud Storage (the landing zone)
+
+One bucket, `gs://cnde-btb-127429465661`, with three folders:
+
+- `landing/`: raw files exactly as collected (the live stream lands here).
+- `stage/`: the cleaned, one-file-per-table versions the warehouse loads.
+- `keys/`: used once during setup to hand Snowflake its public key (a public key is safe to share).
+
+### 4. The Python pipeline and the models
+
+This is the analysis brain. It lives in `ingest/`, `pipeline/` and `evaluation/`.
+
+- **Yardage model** (`pipeline/yards.py`): for any player and any yardage line, it gives the probability
+  he goes over. It learns from usage (targets, carries, snaps), recent form, team context and role.
+- **Game model** (`pipeline/games.py`): gives win probability, margin and total from Elo ratings, team
+  efficiency, the starting QB and rest. No betting lines go in, so the comparison against the market is
+  fair.
+- **No peeking ahead:** every feature only uses games before the one being predicted. A test rebuilds the
+  data with the future cut off and fails if anything changes.
+- **Edge board** (`pipeline/board.py`): compares the model's probability with each book's break-even
+  price and lists the biggest gaps. Rows that history says are risky get a written caution: the bet is an
+  over, the player is on the injury report, he has few career games, he is coming off a long layoff, or
+  our data says he is out while a book still prices him.
+- **Player-out rule:** sportsbooks cancel a player prop when the player doesn't play, so the board's
+  probabilities assume he plays.
+
+### 5. Cloud SQL, the live store
+
+- **What:** a PostgreSQL database, `mvm-oltp`, on the smallest Google Cloud tier.
+- **Its job:** the day-to-day records, kept tidy and without duplicates: teams, players, games, books,
+  each price as it was pulled, each board, and the picks someone chooses to track. It keeps current state
+  only; history lives in the warehouse.
+- **Loaded today:** 35 teams, 3,072 players, 3,300 games, 948 prop prices, 781 board picks, 0 tracked
+  picks.
+- **Code:** `oltp/`. Loading is safe to run twice: it only adds what is new.
+
+This is the "OLTP" half of the class's OLTP-to-OLAP story. OLTP means the live database you write to;
+OLAP means the warehouse you analyze in.
+
+### 6. Snowflake, the warehouse
+
+- **Where:** Hayden's UChicago Snowflake account, in a database called `MARKET_VS_MODEL`.
+- **Three layers:**
+  - **RAW:** data exactly as loaded.
+  - **STG** (staging): cleaned-up views.
+  - **MART:** the star schema everything reads from.
+- **The star schema:** "fact" tables of events (prices, player games, picks) surrounded by "dimension"
+  tables that describe them (team, game, player, date, market, sportsbook). The biggest fact table holds
+  2.47 million hourly prices.
+- **History-keeping player table (SCD Type 2):** when a player changes team, position or number, he gets
+  a new row and his old games stay with his old team. That is what "slowly changing dimension, type 2"
+  means.
+- **Automatic loads:** Snowflake tasks pull the new NFL stream files in every 30 minutes and refresh its
+  view of the full Bluesky stream every hour.
+- **One SQL dialect:** the SQL in `sql/` is written for Snowflake. For offline work and tests, the same
+  files are translated automatically and run on a local DuckDB file, so anyone can reproduce a number
+  without a cloud account.
+- **Analysis queries** (`sql/analysis/`), one question per file: model vs. market, calibration, how
+  prices move toward kickoff, rolling form, team changes, injury play rates, sportsbook disagreement,
+  Kalshi vs. sportsbooks, the pick scorecard, stream throughput, and Bluesky buzz vs. price.
+- **Proof the numbers are right:** 42 of 42 checks pass on Snowflake, and the model-vs-market results
+  match the local build to four decimal places (`reports/snowflake/`).
+
+### 7. The dashboard
+
+- **Where:** Cloud Run service `mvm-app`, built with Streamlit. It is private: only people with access to
+  the Google Cloud project can open it.
+- **Tabs:**
+  - **Edge board:** the latest disagreements, with cautions, and a "Save to ledger" button that tracks a
+    pick in Cloud SQL.
+  - **Scorecard:** how tracked picks did.
+  - **Model vs. market:** the accuracy comparison charts.
+  - **Data and pipeline:** table sizes and the reconciliation checks.
+  - **Ask the warehouse:** the named questions.
+- **Permissions:** it reads Snowflake with a read-only role, so the dashboard cannot change the
+  warehouse.
+- **To open it:** in Cloud Shell run
+  `gcloud run services proxy mvm-app --region us-east1 --port 8080`, then click Web Preview and pick
+  port 8080.
+
+### 8. Claude over MCP
+
+- **What:** `mcp_server/` is a small server that lets Claude explore the warehouse in plain English.
+- **Tools it gives Claude:** list tables, describe a table, list the named questions, ask a named
+  question, show the edge board, and run read-only SQL. Anything other than a read is refused.
+- **Status:** tested against Snowflake, read-only, from Cloud Shell.
+
+### 9. Docker
+
+One Docker image runs every job (the pipeline, the dashboard, the MCP server, the capture).
+`docker compose up --build` brings up the whole stack on a laptop, with a local Postgres in place of
+Cloud SQL.
+
+---
+
+## What is running right now, and what it costs
+
+All of it is on free trial credit or university credits. No account has been upgraded to billing.
+
+| Piece | Where | Rough cost |
+|---|---|---|
+| Live capture `mvm-capture` | Cloud Run, us-east1, always on | ~$1.75/day of trial credit |
+| Landing bucket | Cloud Storage | grows ~7 GB/day compressed, pennies |
+| Live store `mvm-oltp` | Cloud SQL, Postgres 16, smallest tier | ~$9/month of trial credit |
+| Dashboard `mvm-app` | Cloud Run, private, shuts off when idle | near zero |
+| Warehouse | Snowflake, extra-small warehouse that suspends after 60 seconds idle | credits only while a query runs |
+| Stream loads | Snowflake tasks (every 30 min, and hourly) | small |
+
+**Two cautions:**
+
+- Queries over the full Bluesky stream move data between clouds (Google to Snowflake on AWS), which costs
+  about $0.12 per GB. Limit those queries to a few hours of data at a time.
+- `bash cloud/deploy.sh teardown` stops the paid services when we are done. The bucket stays until
+  someone deletes it.
+
+### How everything signs in (no passwords in the repo)
+
+- **Snowflake:** a service user, `MVM_SERVICE`, signs in with a key pair. The private key is kept in
+  Google Secret Manager.
+  - The dashboard and Claude use the read-only role `MVM_READER`.
+  - The build uses the loader role `MVM_LOADER`.
+- **Cloud SQL:** its password and connection string are generated automatically and kept in Secret
+  Manager. Nobody has to type or see them.
+- **Settings:** local settings go in a `.env` file that git ignores. `.env.example` lists the names with
+  no values.
+
+---
+
+## The rubric, piece by piece
+
+| Criterion (points) | Where we stand |
+|---|---|
+| Business problem (20) | Written up in the README; needs tightening for the slides |
+| Data sources and challenges (20) | Four sources documented with sizes, rates, rights and the traps we hit |
+| EDA (40) | `reports/eda.md`: shape, distributions, missing values, outliers, seven findings that changed the design. A Sunday stream chart is still to come. |
+| Queries and technical work (40) | Star schema, history-keeping player table, about a dozen analysis queries, 42 checks passing on Snowflake |
+| Architecture and pipeline (40) | Cloud Storage, Cloud SQL, Snowflake, Cloud Run, Docker, Streamlit and MCP, all deployed |
+| Findings and presentation (40) | Findings written and the dashboard is live. Slides and the recording are still to do. |
+
+---
+
+## What is not done yet
+
+1. **Refresh is still manual.** Updating the board and warehouse for a new slate means running the
+   collectors and pipeline on a laptop, uploading the stage files, then rebuilding Snowflake from Cloud
+   Shell. Next step: run it weekly (Thursday's game first), then make it a scheduled cloud job.
+2. **A Sunday capture.** Re-measure the stream during a full Sunday slate and add a game-window chart
+   to the EDA.
+3. **Sportsbook backtest.** Waiting on Alec's historical odds export.
+4. **Bluesky sentiment.** We count team mentions now; we don't yet score whether posts are positive or
+   negative.
+5. **Slides, demo script, the ~15-minute recording (everyone speaks), and the zip.** Make sure no keys,
+   passwords or connection strings appear in any of them.
+
+---
+
+## Where to look in the repo
+
+| Folder | What is in it |
+|---|---|
+| `ingest/` | Collectors for Kalshi, nflverse and the sportsbooks |
+| `stream/` | The always-on live capture service |
+| `pipeline/` | Cleaning, player matching, features, the models and the edge board |
+| `evaluation/` | Model tests and simulated betting |
+| `oltp/` | The Cloud SQL (Postgres) schema and loader |
+| `warehouse/` | Builds Snowflake (or local DuckDB) and runs the checks |
+| `sql/` | The warehouse itself: staging, the star schema, the analysis questions, Snowflake stream loads |
+| `app/` | The dashboard |
+| `mcp_server/` | Claude's read-only window into the warehouse |
+| `cloud/` | Setup and deploy scripts for Google Cloud and Snowflake |
+| `reports/` | Results, EDA, reconciliation (`reports/snowflake/` for the cloud run) |
+| `docs/cloud.md` | The cloud runbook |
+| `tests/` | 61 automated tests |
+
+---
+
+## Words used above
+
+| Term | Meaning |
+|---|---|
+| Edge | How far the model's probability is above the break-even of the price offered |
+| Break-even | The win rate a price needs just to not lose money (e.g. -110 needs 52.4%) |
+| Brier score | Average squared gap between a predicted probability and what happened; lower is better |
+| Closing line | The last price before kickoff; the toughest benchmark |
+| OLTP / OLAP | The live database you write to / the warehouse you analyze in |
+| Star schema | Fact tables (events) in the middle, dimension tables (who, what, when) around them |
+| SCD Type 2 | A table that adds a new row when something changes, instead of overwriting history |
+| Cloud Run | Google's service for running a container without managing a server |
+| MCP | Model Context Protocol: a standard way to give Claude tools, here read-only access to the warehouse |
+| Reconciliation | Checking that counts and totals match from the source to the final tables |
