@@ -48,7 +48,8 @@ def statements(sql: str) -> list[str]:
 class Warehouse:
     """`run` executes statements, `query` returns a DataFrame, `load_raw` loads one stage file."""
 
-    def __init__(self, target: str = "duckdb", path: Path | str | None = None):
+    def __init__(self, target: str | None = None, path: Path | str | None = None, read_only: bool = False):
+        target = target or setting("WAREHOUSE_TARGET", "duckdb")  # the app and the MCP server follow this setting
         if target not in TARGETS:
             raise ValueError(f"target must be one of {TARGETS}, got {target!r}")
         self.target = target
@@ -57,7 +58,8 @@ class Warehouse:
 
             self.path = Path(path) if path else DUCKDB_PATH
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.conn = duckdb.connect(str(self.path))
+            # read-only connections can be open in several processes at once (app, MCP server) and cannot write
+            self.conn = duckdb.connect(str(self.path), read_only=read_only)
         else:
             self.conn = connect_snowflake()
             self.stage = setting("SNOWFLAKE_STAGE")  # an external stage on Cloud Storage, if one is set up

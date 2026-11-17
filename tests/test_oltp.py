@@ -99,6 +99,10 @@ def test_the_warehouse_reads_prices_from_the_quote_and_tracking_from_the_ledger(
     assert conn.execute("SELECT stake_units FROM tracked_pick").fetchall() == [(pytest.approx(1.5),)]
     store.untrack(conn, pick_id)
     assert not store.extract_picks(conn).iloc[0]["is_tracked"]
+    named = ("board_20261017T1200Z", "draftkings", "00-1", "rec_yds", False)           # how the app names a pick
+    assert store.track_contract(conn, *named, 60.5, note="from the board") == 1
+    assert store.track_contract(conn, *named, 99.5) == 0                                # no such contract: nothing saved
+    assert bool(store.extract_picks(conn).iloc[0]["is_tracked"])
 
 
 def test_the_schema_refuses_rows_that_make_no_sense(conn):

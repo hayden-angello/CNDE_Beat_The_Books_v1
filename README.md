@@ -1,42 +1,135 @@
-# CNDE-Final-Project: Market vs. Model
+# Market vs. Model
 
-Does a model built only from public NFL stats price player and game outcomes as well as the betting market, and does fan sentiment explain where the two disagree?
+ADSP 31011 Cloud Native Data Engineering, final project. Team: Aidan Long, Alex Beste, Nisshanth Perumalsamy, Hayden Angello.
 
-We will serve each Sunday's model-vs-market gaps in an app. Bettors and fantasy players want to know where public data disagrees with the price; sports media need an evidence-based read on market accuracy; and exchange integrity teams care when prices move ahead of public information.
+## The problem
 
-## Pipeline
+Prediction markets now price individual NFL players: Kalshi lists a ladder of yes/no contracts on every
+starter's rushing and receiving yards, next to the sportsbooks' player props. **Does a model built only from
+public NFL stats price those outcomes as well as the market does, and where do the two disagree?**
 
+Who has this problem and what a good answer changes:
+
+- **Bettors and fantasy players** want to know which disagreements between public data and the price are worth a
+  second look, and which are the market knowing something the data does not. A good answer is a short list with
+  the reason for caution on each row, not thirty picks to copy.
+- **Sports media and researchers** want an evidence-based read on how accurate these new markets are, and how early.
+- **Market operators** care when a price moves ahead of public information.
+
+## What we found so far
+
+| Question | Answer | Where |
+|---|---|---|
+| Does the model price Kalshi's markets better than Kalshi? | No. Kalshi's Brier score is lower on receiving yards (0.1750 vs. 0.1823), rushing yards (0.1713 vs. 0.1833) and game winners (0.2119 vs. 0.2207). | `reports/market_eval.md` |
+| Would betting the disagreements pay? | No. Simulated yardage bets lose 1% to 7% after fees at every edge threshold. Overs lose 5% to 21%; unders land between -3% and +3%. | `reports/market_eval.md` |
+| Does the game model beat the sportsbooks' closing lines? | No, in every season from 2018. | `reports/games_eval.md` |
+| Which model inputs help on seasons the model has not seen? | Usage, availability, team context and current role. Closing lines and expected yards do not, and are left out. | `reports/yards_eval.md` |
+| How early is the market sharp? | Its accuracy barely changes over the last three days, but the cost of trading a player market falls sixfold in the week before kickoff. | `sql/analysis/price_path.sql`, `reports/eda.md` |
+| What did the data force us to change? | Seven findings, from in-game rungs to what a questionable tag means. | `reports/eda.md` |
+
+The honest summary: the market is ahead, and the useful product is a board of disagreements with cautions
+attached, tracked on paper against closing prices.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    kalshi["Kalshi API<br/>markets, hourly prices, live polls"]
+    bsky["Bluesky Jetstream<br/>live stream of posts"]
+    nfl["nflverse releases<br/>stats, rosters, injuries, schedule"]
+    odds["The Odds API<br/>sportsbook player props"]
+
+    subgraph collect["Collect: Python in Docker"]
+        ingest["ingest/ collectors"]
+        capture["capture.py live stream"]
+    end
+    subgraph gcs["Cloud Storage"]
+        landing[("landing/: raw files")]
+        stage[("stage/: one parquet file per raw table")]
+    end
+    subgraph lake["Python pipeline"]
+        silver["silver: parse, match players to markets"]
+        model["features and models"]
+        board["edge board"]
+    end
+    subgraph oltp["Cloud SQL for PostgreSQL"]
+        pg[("3NF: quotes, boards, tracked picks")]
+    end
+    subgraph wh["Snowflake"]
+        raw["RAW"] --> stg["STG views"] --> mart["MART star schema"]
+    end
+    subgraph serve["Serve"]
+        app["Streamlit app on Cloud Run"]
+        mcp["MCP server for Claude"]
+        reports["reports/"]
+    end
+
+    kalshi --> ingest
+    nfl --> ingest
+    odds --> ingest
+    kalshi --> capture
+    bsky --> capture
+    ingest --> landing
+    capture --> landing
+    landing --> silver --> model --> board
+    silver --> pg
+    board --> pg
+    app -. "track a pick" .-> pg
+    silver --> stage
+    model --> stage
+    pg --> stage
+    stage --> raw
+    mart --> app
+    mart --> mcp
+    mart --> reports
 ```
-ingest/  (laptop; Databricks Free Edition blocks outbound internet)
-  nflverse.py          -> landing/nflverse/   pbp, weekly stats, rosters, snaps, injuries, games.csv (2015-2026)
-  kalshi_backfill.py   -> landing/kalshi/     settled markets (historical + live tiers) and hourly candles
-capture.py             -> capture/            live Kalshi polls + Bluesky Jetstream on game days
-pipeline/
-  silver.py            -> data/silver/        dim_team, dim_game, dim_player (SCD2), dim_market,
-                                              fact_player_game, fact_market_price
-  gold.py              -> data/gold/          gold_market_vs_model: one row per market at its pre-kickoff snapshot
-  results.py           -> reports/            EDA figures, results.json, player-match hand check
-scripts/upload_to_databricks.sh               push landing/ and data/ to a Unity Catalog Volume
-```
 
-## Run
+Each tool has one job:
 
-```bash
-pip install -r requirements.txt
-python -m ingest.nflverse
-python -m ingest.kalshi_backfill markets
-python -m ingest.kalshi_backfill candles --tier live
-python -m ingest.kalshi_backfill candles --tier historical
-python -m pipeline.silver
-python -m pipeline.gold
-python -m pipeline.results
-```
+| Tool | Job | Where in the repo |
+|---|---|---|
+| **Cloud Storage** | The landing zone: raw files as collected, and the stage files the warehouse loads | `cloud/deploy.sh bucket`, `upload` |
+| **Cloud SQL (PostgreSQL)** | The operational store, in third normal form: prices as they arrive, the model's boards, the picks someone tracks. Current state only. | `oltp/` |
+| **Snowflake** | The warehouse: RAW, staging views and a star schema with a type 2 player dimension. All analysis is SQL here. | `sql/`, `warehouse/` |
+| **Docker** | One image runs every job: pipeline, app, MCP server, capture | `Dockerfile`, `docker-compose.yml` |
+| **Cloud Run** | Serves the dashboard from the image | `cloud/deploy.sh app` |
+| **Streamlit** | The dashboard on the warehouse: edge board, scorecard, model vs. market, pipeline health | `app/` |
+| **Claude over MCP** | Read-only exploration of the warehouse in plain language | `mcp_server/` |
 
-Every backfill step is resumable. `landing/`, `data/`, `capture/` and `logs/` are gitignored; no raw data or credentials are committed.
+The SQL is written once, in Snowflake's dialect. Locally the same files run on a DuckDB file (translated by
+sqlglot) and Postgres runs in Docker, so every number can be reproduced without a cloud account.
 
-## Data sources and terms
+**Status:** everything runs and is tested locally. The cloud scripts in `cloud/` are written but have not been
+run against the team's Google Cloud and Snowflake accounts yet; `docs/cloud.md` is the runbook.
 
-Kalshi public market data (coursework only, not redistributed); nflverse data releases (MIT code, data owned by the NFL and others, used with attribution); Bluesky public posts (deletions honored in Silver).
+### The dimensional model
+
+| Table | One row is | Notes |
+|---|---|---|
+| `fact_market_price` | a Kalshi market in one hour | 2.47M rows; bid, ask, mid, spread, volume, minutes to kickoff |
+| `fact_market_snapshot` | a settled market at its last price before kickoff | market probability, model probability, outcome, Brier scores |
+| `fact_player_game` | a player in a game | yards, targets, carries; joined to the player version valid that week |
+| `fact_prop_quote` | a sportsbook price at one moment | exact prices per side, break-evens, closing flags |
+| `fact_pick` | a contract on a saved edge board | graded by the books' rules, with closing line value |
+| `fact_team_mention` | a team in a 15-minute window | Bluesky posts naming the team (the streaming source) |
+| `dim_player` | a player during one spell of unchanged team, position and number | slowly changing, type 2: a traded player's old games stay with his old team |
+| `dim_game`, `dim_team`, `dim_date`, `dim_market`, `dim_book` | a game, team, day, Kalshi market, sportsbook | |
+
+`reports/reconciliation.md` follows every count and total from the landed files to the marts (64 checks),
+and compares the SQL build with the pandas pipeline row for row.
+
+## Data sources
+
+| Source | How we get it | Size and rate | Our rights | What makes it hard |
+|---|---|---|---|---|
+| **Kalshi** NFL markets | Public REST API, no login: `ingest/kalshi_backfill.py`; live polling in `capture.py` | 41,361 markets and 2,474,065 hourly prices in 38,205 JSON files (1.0 GB), July 2025 to now; live polls every 15 seconds on game days | Kalshi's Developer Agreement and Data Terms; coursework only, not redistributed | Player names come in Kalshi's own ticker format; rungs are added during games; 80% of hourly candles have no trade |
+| **Bluesky** posts | Jetstream WebSocket, public: `capture.py` | A continuous stream of every public post; rate is logged per minute to `capture/stats.csv` (first full-game capture still to run) | Public posts; deletions are honored in Silver as Bluesky's developer guidelines require | Free text; team nicknames are ambiguous; it never stops |
+| **nflverse** | Public release files: `ingest/nflverse.py` | 86 files, 281 MB: 522,805 roster rows, 209,998 box-score lines, 63,956 injury rows, 3,300 games, 2015 to now; refreshed nightly in season | MIT-licensed code; data owned by the NFL and others, used with attribution | Column types change between seasons; players listed on two teams in one week; depth charts before 2025 carry no publication time |
+| **The Odds API** | REST API with a free key: `ingest/odds_api.py` | About 480 prices per game per pull across four books; 500 credits a month, 2 to 4 per game per pull | Free plan terms; coursework only | Prices change by the minute; alternate lines quote one side only; a credit budget |
+
+**The big-data rule** is met on velocity: two live sources (Kalshi's order flow and the Bluesky stream) that
+must be captured, parsed and joined as they arrive. The stored history is about 1.3 GB and fits on a laptop;
+the streams do not stop. The per-minute rate evidence comes from `capture.py` running through real games.
 
 ## Run it locally
 
@@ -73,7 +166,28 @@ python -m ingest.odds_api status   # credits left; costs nothing
 python -m ingest.odds_api props    # sportsbook player props for games in the next 60 hours (~2 credits a game)
 python -m pipeline.odds            # props as contracts, matched to games and players
 python -m pipeline.board           # model vs. each book's price -> data/board/board.md
+
+# 6. The warehouse: star schema, reconciliation, EDA (local DuckDB file; add --target snowflake for the cloud)
+python -m warehouse.build          # stage files -> RAW -> marts, then 60+ checks -> reports/reconciliation.md
+python -m eda.profile              # shape, distributions, missing values, outliers -> reports/eda.md
+
+# 7. Serve it
+streamlit run app/streamlit_app.py # the dashboard, on http://localhost:8501
+python -m mcp_server.server        # Claude over the warehouse (Python 3.10+, pip install mcp); see mcp_server/server.py
 ```
+
+### In Docker
+
+`docker compose up --build` starts Postgres, loads the operational store, builds the warehouse, runs the
+checks and then serves the dashboard on http://localhost:8501. It mounts `landing/` and `data/`, so run steps
+1, 2 and 5 first. `docker compose run --rm capture` runs the live capture; `docker compose run --rm -T mcp`
+runs the MCP server.
+
+### In the cloud
+
+`docs/cloud.md` is the runbook: a Cloud Storage bucket, a Cloud SQL instance, Snowflake set up by
+`cloud/snowflake_setup.sql`, `python -m warehouse.build --target snowflake`, and the dashboard on Cloud Run.
+Settings go in a git-ignored `.env`; `.env.example` lists them. No key, password or token is committed.
 
 The Kalshi and sportsbook collectors must run on your own machine: neither API answers from a
 cloud notebook or CI runner we have tried. Everything after collection runs anywhere.
@@ -84,6 +198,8 @@ cloud notebook or CI runner we have tried. Everything after collection runs anyw
 |---|---|---|
 | `reports/yards_eval.md` | Which changes to the yards model lower error on seasons it has not seen? | Usage, availability, context and current role do. Closing sportsbook lines and expected yards (ffopportunity) add almost nothing and are left out. |
 | `reports/market_eval.md` | Does the model price Kalshi's markets better than Kalshi, and would betting its disagreements pay? | No. Kalshi is ahead on all three markets and simulated bets lose after fees. Overs lose 5% to 21%; unders land between -3% and +3%, which is not distinguishable from zero. |
+| `reports/eda.md` | What does each source look like, and what did that change? | Seven findings that shaped the design, with the table behind every figure. |
+| `reports/reconciliation.md` | Do the numbers tie out from the landed files to the marts? | Yes: 64 checks pass, including the SQL build against the pandas pipeline row for row. |
 | `reports/games_eval.md` | Does the game model beat the sportsbooks' closing lines? | No. It trails the line on win probability, margin and total in every season from 2018. |
 
 ## Reading the edge board
@@ -116,8 +232,15 @@ week's features change, which is how we know no feature looks ahead.
 | `ingest/` | Collectors that write raw source files to `landing/`: nflverse, Kalshi and sportsbook odds |
 | `pipeline/` | Silver and Gold builds, player features (`features.py`), the yardage model (`yards.py`), the game model (`games.py`), the Bluesky feed (`bluesky.py`), sportsbook props (`odds.py`) and the edge board (`board.py`) |
 | `evaluation/` | Metrics, the walk-forward model comparisons, and bet simulation against Kalshi and sportsbook prices |
+| `oltp/` | The operational store: a third-normal-form Postgres schema and its loader |
+| `warehouse/` | Stage export, the engine that runs one SQL dialect on Snowflake or DuckDB, the build and the reconciliation |
+| `sql/` | The warehouse itself: `staging/` views, the `mart/` star schema, `analysis/` queries that each answer one question |
+| `eda/` | The data profile and the chart style |
+| `app/` | The Streamlit dashboard |
+| `mcp_server/` | The read-only MCP server for Claude |
+| `cloud/`, `docs/` | Snowflake setup SQL, Google Cloud deploy steps and the cloud runbook |
 | `notebooks/` | `lakehouse_pipeline.py`, the Databricks version of Bronze, Silver and Gold including Bluesky |
-| `tests/` | Leakage, model, Bluesky and bet-arithmetic tests |
+| `tests/` | Leakage, model, Bluesky, bet-arithmetic, warehouse, operational-store, MCP and app tests |
 | `reports/` | Committed results and figures |
 
 ## Data traps we have hit

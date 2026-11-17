@@ -1,0 +1,61 @@
+# The whole project on one machine: docker compose up --build
+#   postgres  the operational store (Cloud SQL in the cloud)
+#   pipeline  loads the operational store, builds the warehouse and runs the reconciliation, then exits
+#   app       the dashboard, on http://localhost:8501 once the pipeline has finished
+# Optional, started by name:
+#   docker compose run --rm capture      live Kalshi and Bluesky capture into ./capture (Ctrl+C to stop)
+#   docker compose run --rm -T mcp       the MCP server on stdio, for Claude
+# The data folders are mounted, not copied: collect with the ingest commands in the README first.
+x-pipeline-env: &pipeline-env
+  OLTP_URL: postgresql://mvm:${POSTGRES_PASSWORD:-local_only}@postgres:5432/mvm
+  WAREHOUSE_TARGET: ${WAREHOUSE_TARGET:-duckdb}
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mvm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_only}
+      POSTGRES_DB: mvm
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mvm -d mvm"]
+      interval: 3s
+      retries: 20
+
+  pipeline:
+    build: .
+    command: python -m warehouse.build
+    environment: *pipeline-env
+    env_file: [{path: .env, required: false}]
+    volumes: [./data:/app/data, ./landing:/app/landing, ./reports:/app/reports]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  app:
+    build: .
+    environment: *pipeline-env
+    env_file: [{path: .env, required: false}]
+    ports: ["8501:8080"]
+    volumes: [./data:/app/data, ./reports:/app/reports]
+    depends_on:
+      pipeline: {condition: service_completed_successfully}
+
+  capture:
+    build: .
+    profiles: [stream]
+    command: python capture.py --series KXNFLGAME KXNFLRSHYDS KXNFLRECYDS
+    volumes: [./capture:/app/capture]
+
+  mcp:
+    build: .
+    profiles: [mcp]
+    command: python -m mcp_server.server
+    environment: *pipeline-env
+    env_file: [{path: .env, required: false}]
+    volumes: [./data:/app/data]
+    stdin_open: true
+
+volumes:
+  pgdata:

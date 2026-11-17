@@ -159,6 +159,20 @@ def track(conn, pick_id: int, stake_units: float = 1.0, note: str | None = None)
     conn.commit()
 
 
+def track_contract(conn, board_id: str, book: str, player_id: str, family: str, is_alt: bool, line: float,
+                   stake_units: float = 1.0, note: str | None = None) -> int:
+    """Track a pick named the way the board shows it (book, player, market, line). Returns 1 if it was found."""
+    found = conn.execute(
+        """SELECT k.pick_id FROM board_pick k
+           JOIN prop_quote q USING (quote_id) JOIN sportsbook b USING (book_id) JOIN market_type m USING (market_type_id)
+           WHERE k.board_id = %s AND b.book_key = %s AND q.player_id = %s AND m.family = %s AND m.is_alt = %s
+             AND q.line = %s""", (board_id, book, player_id, family, is_alt, line)).fetchone()
+    if not found:
+        return 0
+    track(conn, found[0], stake_units, note)
+    return 1
+
+
 def untrack(conn, pick_id: int) -> None:
     conn.execute("DELETE FROM tracked_pick WHERE pick_id = %s", (pick_id,))
     conn.commit()

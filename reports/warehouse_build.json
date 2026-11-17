@@ -41,7 +41,7 @@
       "object": "mart.dim_team",
       "kind": "table",
       "rows": 35,
-      "seconds": 0.01
+      "seconds": 0.0
     },
     {
       "file": "mart/02_dim_date.sql",
@@ -62,14 +62,14 @@
       "object": "mart.dim_player",
       "kind": "table",
       "rows": 30122,
-      "seconds": 0.45
+      "seconds": 0.4
     },
     {
       "file": "mart/05_dim_market.sql",
       "object": "mart.dim_market",
       "kind": "table",
       "rows": 41361,
-      "seconds": 0.19
+      "seconds": 0.2
     },
     {
       "file": "mart/06_dim_book.sql",
@@ -83,21 +83,21 @@
       "object": "mart.fact_player_game",
       "kind": "table",
       "rows": 209998,
-      "seconds": 0.17
+      "seconds": 0.15
     },
     {
       "file": "mart/11_fact_market_price.sql",
       "object": "mart.fact_market_price",
       "kind": "table",
       "rows": 2474065,
-      "seconds": 0.57
+      "seconds": 0.5
     },
     {
       "file": "mart/12_fact_market_snapshot.sql",
       "object": "mart.fact_market_snapshot",
       "kind": "table",
       "rows": 35259,
-      "seconds": 0.37
+      "seconds": 0.4
     },
     {
       "file": "mart/13_fact_prop_quote.sql",
@@ -111,7 +111,7 @@
       "object": "mart.fact_pick",
       "kind": "table",
       "rows": 781,
-      "seconds": 0.02
+      "seconds": 0.03
     },
     {
       "file": "mart/15_fact_team_mention.sql",

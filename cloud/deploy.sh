@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Google Cloud steps, one at a time: cloud/deploy.sh <step>
+# Needs the gcloud CLI signed in (gcloud auth login) and these in the environment or .env:
+#   GCP_PROJECT, GCP_REGION (default us-central1), GCS_BUCKET
+# Everything stays inside the free trial: no step enables a paid tier. Run `teardown` when the course ends.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ -f .env ] && set -a && . ./.env && set +a
+: "${GCP_PROJECT:?set GCP_PROJECT}" "${GCS_BUCKET:?set GCS_BUCKET}"
+REGION="${GCP_REGION:-us-central1}"
+APP="mvm-app"
+
+case "${1:-help}" in
+  bucket)   # the landing zone: raw files and the warehouse stage files
+    gcloud storage buckets create "gs://${GCS_BUCKET}" --project "$GCP_PROJECT" --location "$REGION" \
+      --uniform-bucket-level-access ;;
+  upload)   # land the raw files and the stage files; rsync only sends what changed
+    gcloud storage rsync -r landing "gs://${GCS_BUCKET}/landing"
+    [ -d capture ] && gcloud storage rsync -r capture "gs://${GCS_BUCKET}/capture"
+    gcloud storage rsync -r data/warehouse_stage "gs://${GCS_BUCKET}/stage" ;;
+  grant-snowflake)  # let Snowflake's service account read the bucket (the account comes from snowflake_setup.sql)
+    gcloud storage buckets add-iam-policy-binding "gs://${GCS_BUCKET}" \
+      --member "serviceAccount:${2:?pass the STORAGE_GCP_SERVICE_ACCOUNT value}" --role roles/storage.objectViewer ;;
+  secret)   # store the Snowflake token for Cloud Run; the value is read from .env and never printed
+    printf '%s' "${SNOWFLAKE_TOKEN:?set SNOWFLAKE_TOKEN in .env}" | \
+      gcloud secrets create snowflake-token --project "$GCP_PROJECT" --data-file=- 2>/dev/null || \
+    printf '%s' "$SNOWFLAKE_TOKEN" | gcloud secrets versions add snowflake-token --project "$GCP_PROJECT" --data-file=- ;;
+  app)      # build the image from the Dockerfile and serve the dashboard on Cloud Run, reading Snowflake
+    gcloud run deploy "$APP" --project "$GCP_PROJECT" --region "$REGION" --source . --allow-unauthenticated \
+      --memory 1Gi --max-instances 1 \
+      --set-env-vars "WAREHOUSE_TARGET=snowflake,SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT},SNOWFLAKE_USER=${SNOWFLAKE_USER},SNOWFLAKE_ROLE=MVM_READER,SNOWFLAKE_WAREHOUSE=${SNOWFLAKE_WAREHOUSE:-MVM_WH},SNOWFLAKE_DATABASE=${SNOWFLAKE_DATABASE:-MARKET_VS_MODEL}" \
+      --set-secrets "SNOWFLAKE_TOKEN=snowflake-token:latest" ;;
+  status)
+    gcloud storage du -s "gs://${GCS_BUCKET}" || true
+    gcloud run services describe "$APP" --project "$GCP_PROJECT" --region "$REGION" --format 'value(status.url)' || true ;;
+  teardown) # remove what costs credits; the bucket is kept unless you delete it yourself
+    gcloud run services delete "$APP" --project "$GCP_PROJECT" --region "$REGION" --quiet || true
+    echo "Delete the Cloud SQL instance in the console, and the bucket with: gcloud storage rm -r gs://${GCS_BUCKET}" ;;
+  *) grep -E '^  [a-z-]+\)' "$0" | sed 's/)  *#/  /' ;;
+esac
