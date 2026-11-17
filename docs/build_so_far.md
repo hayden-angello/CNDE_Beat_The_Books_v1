@@ -281,12 +281,15 @@ All of it is on free trial credit or university credits. No account has been upg
 
 1. **Put the sportsbook key in Secret Manager** (one command, in `docs/cloud.md`) so the scheduled board
    runs can pull odds. Then watch Thursday's runs go end to end.
-2. **A Sunday capture.** Re-measure the stream during a full Sunday slate and add a game-window chart
+2. **Kalshi history top-ups run from a laptop.** Kalshi blocks Google Cloud from its history download, so
+   newly settled markets are added by running the Kalshi collector on a laptop and syncing it to the lake
+   (see `docs/handoff.md`). Live Kalshi prices keep flowing through the capture service either way.
+3. **A Sunday capture.** Re-measure the stream during a full Sunday slate and add a game-window chart
    to the EDA.
-3. **Sportsbook backtest.** Waiting on Alec's historical odds export.
-4. **Use the tone data.** Scores started Nov 17. After a Sunday, compare tone vs. Kalshi price moves
+4. **Sportsbook backtest.** Waiting on Alec's historical odds export.
+5. **Use the tone data.** Scores started Nov 17. After a Sunday, compare tone vs. Kalshi price moves
    (`sql/analysis/buzz_vs_price.sql`).
-5. **Slides, demo script, the ~15-minute recording (everyone speaks), and the zip.** Make sure no keys,
+6. **Slides, demo script, the ~15-minute recording (everyone speaks), and the zip.** Make sure no keys,
    passwords or connection strings appear in any of them.
 
 ---

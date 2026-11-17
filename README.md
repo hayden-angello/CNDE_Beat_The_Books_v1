@@ -2,7 +2,7 @@
 
 ADSP 31011 Cloud Native Data Engineering, final project. Team: Aidan Long, Alex Beste, Nisshanth Perumalsamy, Hayden Angello.
 
-New here? Start with [`docs/build_so_far.md`](docs/build_so_far.md), the plain-language tour of what is built and how it fits together.
+New here? Start with [`docs/build_so_far.md`](docs/build_so_far.md), the plain-language tour of what is built and how it fits together. Taking a turn on the project? [`docs/handoff.md`](docs/handoff.md) has the access, rules, open tasks and turn log.
 
 ## The problem
 

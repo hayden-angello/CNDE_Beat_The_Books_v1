@@ -126,6 +126,10 @@ read -rs KEY && printf '%s' "$KEY" | gcloud secrets create odds-api-key --data-f
 bash cloud/deploy.sh refresh
 ```
 
+Kalshi answers Google Cloud addresses with HTTP 429 on its history endpoints, so the job keeps the Kalshi
+history it finds in the lake and cannot download older markets itself. Run `ingest.kalshi_backfill` on a
+laptop and `gcloud storage rsync -r landing/kalshi gs://BUCKET/lake/landing/kalshi` to top it up.
+
 Without that secret the job still runs and simply skips the sportsbook steps. A failed odds pull never
 replaces the last good board. Each odds run refuses to spend more than 80 credits (40 for a closing pull).
 

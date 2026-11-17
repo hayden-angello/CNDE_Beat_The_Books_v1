@@ -1,0 +1,144 @@
+# Pass-off: picking up the build
+
+For a teammate, or a teammate's Claude, taking a turn on the project. Read this first, then
+[`build_so_far.md`](build_so_far.md) (what exists and how it fits together), then `README.md` and
+[`cloud.md`](cloud.md) (the details and the runbook). Last updated Tuesday, November 17, 2026, by Hayden's Claude.
+
+**Deadline:** Friday, December 11, 11:59 PM CT.
+**What gets handed in:** the GitHub link, a zip of all materials, and a ~15-minute recording in which every
+member speaks.
+
+---
+
+## 1. Ground rules (please keep these)
+
+1. **No secrets anywhere in the repo, the zip, the slides or the recording.** That means no keys, passwords,
+   tokens or connection strings.
+   - Secrets live in Google Secret Manager (`snowflake-key`, `cloudsql-mvm-password`, `cloudsql-oltp-url`,
+     `odds-api-key`) or in a git-ignored `.env`.
+   - `.env.example` lists the setting names with no values.
+2. **Free tiers only. Never upgrade the Google Cloud trial to a billing account,** even if the console
+   suggests it. A budget alert emails the project owner at 50/90/100% of $100 a month.
+3. **Ask Hayden before:**
+   - signing up for, or putting money into, any paid API or data service;
+   - deleting data, model files or cloud resources.
+
+   Installing packages, refactoring, creating files and running backtests are fine without asking.
+4. **One person pushes to `main` at a time.** Pull before you start. Push small commits with clear
+   messages. Update the log at the bottom of this file when you finish a turn.
+5. **Keep the numbers honest.**
+   - Never give a bet a price it didn't have (no assumed -110).
+   - Grade every result against its break-even.
+   - Every feature must use only games before the one predicted (`tests/test_features_leakage.py`
+     checks this).
+6. **Every number in a report or on the dashboard must come from a query or a file in the repo.**
+
+---
+
+## 2. Access you need (Hayden grants these)
+
+| What | Why | How Hayden grants it |
+|---|---|---|
+| GitHub `hayden-angello/CNDE_Beat_The_Books_v1` | read and push code | Repo → Settings → Collaborators → add GitHub username (Write) |
+| Google Cloud project `project-6ce17250-dd85-46ca-858` | Cloud Shell, logs, deploys | IAM → Grant access → their Google email. **Viewer** to look around; **Editor** to deploy. Don't grant Owner or billing roles. |
+| Snowflake account `FYQPVSG-MX47817` | query and build the warehouse | Admin → Users → create a user for them, then `GRANT ROLE MVM_READER TO USER <name>;` (add `MVM_LOADER` for anyone rebuilding the warehouse) |
+
+**Signing in:**
+- **Google Cloud:** do cloud work in **Cloud Shell** (shell.cloud.google.com, with the project selected).
+  It can already reach the bucket, Cloud Run, Cloud SQL and Snowflake. The repo is cloned at `~/btb` in
+  Hayden's Cloud Shell. In yours, run
+  `git clone https://github.com/hayden-angello/CNDE_Beat_The_Books_v1 btb`.
+- **Snowflake as the service user:** jobs sign in as `MVM_SERVICE` with a key pair stored in Secret
+  Manager. To run a Snowflake build from your Cloud Shell, fetch the key and point the build at it:
+  - `gcloud secrets versions access latest --secret snowflake-key > ~/.mvm_sf_key.p8 && chmod 600 ~/.mvm_sf_key.p8`
+  - Then in `.env`: `WAREHOUSE_TARGET=snowflake`, `SNOWFLAKE_PRIVATE_KEY_FILE=$HOME/.mvm_sf_key.p8`,
+    `SNOWFLAKE_ROLE=MVM_LOADER`, and leave `SNOWFLAKE_STAGE` empty.
+- **Snowflake by hand:** your own Snowflake user is for Snowsight.
+
+**Note for Claude sessions:** a Claude cloud workspace usually cannot reach Google Cloud Storage, Snowflake
+or Kalshi directly; its network goes through an allowlist. Do cloud steps through Cloud Shell. Keep each
+command typed into Cloud Shell under ~400 characters (longer input has frozen the browser tab), and put
+anything longer into a script in the repo, then run that.
+
+---
+
+## 3. What is running (no one needs to touch it)
+
+| Piece | What it does | Check it |
+|---|---|---|
+| `mvm-capture` (Cloud Run service, always on) | Full Bluesky stream + Kalshi quotes every 15 s → `gs://cnde-btb-127429465661/landing/`; scores the tone of NFL posts | `bash cloud/deploy.sh capture-status`; `python3 -m stream.profile gs://cnde-btb-127429465661/landing` |
+| Snowflake tasks | Load the NFL stream tables every 30 min; refresh the full-stream external table hourly | Snowsight → `MARKET_VS_MODEL.RAW` → Tasks |
+| `mvm-refresh` (Cloud Run job) + 4 Cloud Scheduler timers | Board Thu/Sun 9:00; closing prices before kickoffs; Kalshi + Silver/Gold + grading Tue/Fri 6:00 (Chicago time). Rebuilds Snowflake and its checks every run. | Cloud Run → Jobs → mvm-refresh → Executions; or `gcloud logging read 'resource.labels.job_name=mvm-refresh' --freshness 2h --limit 20 --format='value(textPayload)'` |
+| `mvm-oltp` (Cloud SQL Postgres) | The operational store (boards, quotes, tracked picks) | `bash cloud/cloudsql_up.sh` is safe to rerun |
+| `mvm-app` (Cloud Run, private) | Dashboard on Snowflake | `gcloud run services proxy mvm-app --region us-east1 --port 8080`, then Web Preview → 8080 |
+
+**Where the data lake lives:** `gs://cnde-btb-127429465661/lake/` (`landing/` and `data/`). The refresh job
+reads and writes it. For local work you can download it with
+`gcloud storage rsync -r gs://cnde-btb-127429465661/lake/landing landing` (and the same for `data`).
+
+**Local work without the cloud:** `python -m warehouse.build` builds the same warehouse on a DuckDB file.
+`pytest -q` runs 66 tests.
+
+---
+
+## 4. Known issues and gotchas
+
+- **Kalshi rate-limits Google Cloud addresses** on its history endpoints (HTTP 429), so the job can't
+  download Kalshi history itself.
+  - The history in the lake was seeded from a laptop download; the live capture still records current
+    Kalshi prices fine.
+  - To add newly settled markets: run `python -m ingest.kalshi_backfill markets`, then
+    `... candles --tier historical` and `... candles --tier live`, **on a laptop**.
+  - Then copy the result up with
+    `gcloud storage rsync -r landing/kalshi gs://cnde-btb-127429465661/lake/landing/kalshi`.
+  - The next Tuesday/Friday refresh rebuilds from it.
+- **The sportsbook key is not in Secret Manager yet.** Until Hayden runs the one-liner in `docs/cloud.md`
+  ("The scheduled refresh"), the job skips the odds steps, so no new boards are built.
+- **Tone scores** exist only for posts captured after the evening of Nov 17. VADER is a general word
+  list: fine for comparing teams and hours, not for judging one post.
+- **The dashboard's "Data and pipeline" tab** shows the reconciliation report baked in at deploy time
+  (`reports/snowflake/`). The job writes fresh reports to `gs://.../reports/snowflake/`. Copy them into the
+  repo and redeploy (`bash cloud/deploy.sh app`) when you want the tab current.
+- **The Snowflake reconciliation run from Cloud Shell skips 5 checks** that compare against the pandas
+  files; the refresh job has those files, so its run includes them.
+- **Full-stream queries in Snowflake cost cloud egress** (~$0.12/GB). Always filter `BLUESKY_FIREHOSE` by
+  `DT` and `HR`.
+
+---
+
+## 5. What's left, in priority order
+
+1. **Odds key into Secret Manager** (Hayden). Then confirm Thursday's 9:00 board run and the 18:15 closing
+   run finish green.
+2. **Grade the board weekly.** The scorecard tab and `sql/analysis/pick_scorecard.sql` do it from
+   `fact_pick`. Watch the record and closing line value build up through Dec 11.
+3. **Sunday stream re-measure.** After a full Sunday:
+   - in Cloud Shell, run
+     `python3 -m stream.profile gs://cnde-btb-127429465661/landing --json reports/stream_profile.json`;
+   - then run `python -m eda.profile` locally;
+   - commit the updated `reports/eda.md` and the game-day chart.
+4. **Tone vs. price analysis.** Extend `sql/analysis/buzz_vs_price.sql` with `avg_sentiment` from
+   `mart.fact_team_buzz`. Question: does a swing in fan tone lead or lag the Kalshi price?
+5. **Sportsbook backtest** when Alec's historical odds export arrives. Load it into `landing/odds_api/`
+   in the same shape, then rerun `evaluation.market_eval`.
+6. **Slides + demo script + recording + zip.**
+   - Map the slides to the rubric: problem 20, data 20, EDA 40, queries 40, architecture 40, findings 40.
+   - Use `docs/build_so_far.md` as the outline.
+   - Everyone speaks.
+   - Make the zip from a clean clone (no `.env`, no `data/`, no `landing/`).
+7. **When the course ends:** `bash cloud/deploy.sh teardown` stops everything that costs credits (Hayden
+   decides when).
+
+---
+
+## 6. Turn log
+
+Add a few lines when you finish a turn: date, who, what changed, and anything the next person must know.
+
+- **Nov 17 (Hayden's Claude):**
+  - Brought up all the cloud pieces: capture, Snowflake, Cloud SQL, dashboard, MCP, refresh job and
+    timers, budget alert.
+  - Wrote `build_so_far.md` and this file.
+  - Added VADER tone scoring and the stream EDA section.
+  - Seeded the lake with the Kalshi history (38,205 files) after finding the cloud is rate-limited.
+  - Open: odds key secret; confirm the first full refresh run end to end.
