@@ -98,6 +98,15 @@ mvm-close-sunday|0 11,14,18 * * 0|close
 mvm-full|0 6 * * 2,5|full
 JOBS
     ;;
+  budget)   # an email to the billing owner at 50%, 90% and 100% of $100 a month of spend, before credits
+    BA=$(gcloud billing projects describe "$GCP_PROJECT" --format='value(billingAccountName)')
+    gcloud services enable billingbudgets.googleapis.com --project "$GCP_PROJECT"
+    gcloud billing budgets list --billing-account "${BA#billingAccounts/}" --format='value(displayName)' \
+      | grep -qx 'Market vs Model monthly' && { echo "budget already exists"; exit 0; }
+    gcloud billing budgets create --billing-account "${BA#billingAccounts/}" --display-name 'Market vs Model monthly' \
+      --budget-amount 100USD --threshold-rule percent=0.5 --threshold-rule percent=0.9 \
+      --threshold-rule percent=1.0 --credit-types-treatment exclude-all-credits \
+      --filter-projects "projects/${GCP_PROJECT}" --format='value(name)' ;;
   run)      # run the refresh now: cloud/deploy.sh run board|close|full|grade
     gcloud run jobs execute mvm-refresh --project "$GCP_PROJECT" --region "$REGION" \
       --args "cloud/refresh.py,--mode,${2:-board}" ;;
