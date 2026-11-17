@@ -18,82 +18,34 @@
       "note": ""
     },
     {
-      "kind": "load",
-      "check": "raw.board_picks: rows",
+      "kind": "oltp",
+      "check": "prop_quote rows in Postgres = raw.odds_quotes rows",
+      "expected": 948,
+      "actual": 948,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "oltp",
+      "check": "total of quoted lines in Postgres = in raw.odds_quotes",
+      "expected": 40862.0,
+      "actual": 40862.0,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "oltp",
+      "check": "board_pick rows in Postgres = raw.board_picks rows",
       "expected": 781,
       "actual": 781,
       "passed": true,
       "note": ""
     },
     {
-      "kind": "load",
-      "check": "raw.board_picks: total edge",
-      "expected": -25.8017,
-      "actual": -25.8017,
-      "passed": true,
-      "note": ""
-    },
-    {
-      "kind": "load",
-      "check": "raw.calendar_dates: rows",
-      "expected": 4748,
-      "actual": 4748,
-      "passed": true,
-      "note": ""
-    },
-    {
-      "kind": "load",
-      "check": "raw.kalshi_candles: rows",
-      "expected": 2474065,
-      "actual": 2474065,
-      "passed": true,
-      "note": ""
-    },
-    {
-      "kind": "load",
-      "check": "raw.kalshi_candles: total volume",
-      "expected": 6955983100.51,
-      "actual": 6955983100.5102,
-      "passed": true,
-      "note": ""
-    },
-    {
-      "kind": "load",
-      "check": "raw.kalshi_markets: rows",
-      "expected": 41361,
-      "actual": 41361,
-      "passed": true,
-      "note": ""
-    },
-    {
-      "kind": "load",
-      "check": "raw.kalshi_markets: total threshold",
-      "expected": 1963587.5,
-      "actual": 1963587.5,
-      "passed": true,
-      "note": ""
-    },
-    {
-      "kind": "load",
-      "check": "raw.model_game_predictions: rows",
-      "expected": 557,
-      "actual": 557,
-      "passed": true,
-      "note": ""
-    },
-    {
-      "kind": "load",
-      "check": "raw.model_market_predictions: rows",
-      "expected": 35259,
-      "actual": 35259,
-      "passed": true,
-      "note": ""
-    },
-    {
-      "kind": "load",
-      "check": "raw.model_player_features: rows",
-      "expected": 117219,
-      "actual": 117219,
+      "kind": "oltp",
+      "check": "tracked picks in Postgres = tracked picks in fact_pick",
+      "expected": 0,
+      "actual": 0,
       "passed": true,
       "note": ""
     },
@@ -115,9 +67,9 @@
     },
     {
       "kind": "load",
-      "check": "raw.nfl_injuries: rows",
-      "expected": 63956,
-      "actual": 63956,
+      "check": "raw.nfl_rosters_weekly: rows",
+      "expected": 522805,
+      "actual": 522805,
       "passed": true,
       "note": ""
     },
@@ -139,25 +91,105 @@
     },
     {
       "kind": "load",
-      "check": "raw.nfl_rosters_weekly: rows",
-      "expected": 522805,
-      "actual": 522805,
+      "check": "raw.nfl_injuries: rows",
+      "expected": 63956,
+      "actual": 63956,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.kalshi_markets: rows",
+      "expected": 41361,
+      "actual": 41361,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.kalshi_markets: total threshold",
+      "expected": 1963587.5,
+      "actual": 1963587.5,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.kalshi_candles: rows",
+      "expected": 2474065,
+      "actual": 2474065,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.kalshi_candles: total volume",
+      "expected": 6955983100.51,
+      "actual": 6955983100.5103,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.calendar_dates: rows",
+      "expected": 4748,
+      "actual": 4748,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.model_player_features: rows",
+      "expected": 117219,
+      "actual": 117219,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.model_market_predictions: rows",
+      "expected": 35259,
+      "actual": 35259,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.model_game_predictions: rows",
+      "expected": 557,
+      "actual": 557,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.odds_quotes: rows",
-      "expected": 852,
-      "actual": 852,
+      "expected": 948,
+      "actual": 948,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.odds_quotes: total line",
-      "expected": 38825.0,
-      "actual": 38825.0,
+      "expected": 40862.0,
+      "actual": 40862.0,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.board_picks: rows",
+      "expected": 781,
+      "actual": 781,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.board_picks: total edge",
+      "expected": -25.8018,
+      "actual": -25.8018,
       "passed": true,
       "note": ""
     },
@@ -237,7 +269,7 @@
       "kind": "model",
       "check": "mart.fact_market_price keeps every row of raw.kalshi_candles: total volume",
       "expected": 6955983100.5105,
-      "actual": 6955983100.5103,
+      "actual": 6955983100.5105,
       "passed": true,
       "note": ""
     },
@@ -484,5 +516,5 @@
   ],
   "failed": 0,
   "skipped": 0,
-  "passed": 60
+  "passed": 64
 }

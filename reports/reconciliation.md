@@ -1,6 +1,6 @@
 # Reconciliation
 
-Target: duckdb. 60 checks passed, 0 failed, 0 skipped. Each row follows one count or total from where it was collected to where it is served.
+Target: duckdb. 64 checks passed, 0 failed, 0 skipped. Each row follows one count or total from where it was collected to where it is served.
 
 ## Landed files to stage files
 
@@ -9,28 +9,37 @@ Target: duckdb. 60 checks passed, 0 failed, 0 skipped. Each row follows one coun
 | Kalshi hourly candles in 38,199 landed JSON files = rows staged | 2,474,065 | 2,474,065 | ok |
 | nflverse games.csv rows from 2015 = rows staged | 3,300 | 3,300 | ok |
 
+## Operational store to the warehouse
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| prop_quote rows in Postgres = raw.odds_quotes rows | 948 | 948 | ok |
+| total of quoted lines in Postgres = in raw.odds_quotes | 40862.0 | 40862.0 | ok |
+| board_pick rows in Postgres = raw.board_picks rows | 781 | 781 | ok |
+| tracked picks in Postgres = tracked picks in fact_pick | 0 | 0 | ok |
+
 ## Stage files to RAW
 
 | Check | Expected | Actual | Result |
 |---|---|---|---|
-| raw.board_picks: rows | 781 | 781 | ok |
-| raw.board_picks: total edge | -25.8017 | -25.8017 | ok |
-| raw.calendar_dates: rows | 4,748 | 4,748 | ok |
-| raw.kalshi_candles: rows | 2,474,065 | 2,474,065 | ok |
-| raw.kalshi_candles: total volume | 6955983100.51 | 6955983100.5102 | ok |
-| raw.kalshi_markets: rows | 41,361 | 41,361 | ok |
-| raw.kalshi_markets: total threshold | 1963587.5 | 1963587.5 | ok |
-| raw.model_game_predictions: rows | 557 | 557 | ok |
-| raw.model_market_predictions: rows | 35,259 | 35,259 | ok |
-| raw.model_player_features: rows | 117,219 | 117,219 | ok |
 | raw.nfl_games: rows | 3,300 | 3,300 | ok |
 | raw.nfl_games: total total | 145155.0 | 145155.0 | ok |
-| raw.nfl_injuries: rows | 63,956 | 63,956 | ok |
+| raw.nfl_rosters_weekly: rows | 522,805 | 522,805 | ok |
 | raw.nfl_player_stats: rows | 209,998 | 209,998 | ok |
 | raw.nfl_player_stats: total receiving_yards | 1551557.0 | 1551557.0 | ok |
-| raw.nfl_rosters_weekly: rows | 522,805 | 522,805 | ok |
-| raw.odds_quotes: rows | 852 | 852 | ok |
-| raw.odds_quotes: total line | 38825.0 | 38825.0 | ok |
+| raw.nfl_injuries: rows | 63,956 | 63,956 | ok |
+| raw.kalshi_markets: rows | 41,361 | 41,361 | ok |
+| raw.kalshi_markets: total threshold | 1963587.5 | 1963587.5 | ok |
+| raw.kalshi_candles: rows | 2,474,065 | 2,474,065 | ok |
+| raw.kalshi_candles: total volume | 6955983100.51 | 6955983100.5103 | ok |
+| raw.calendar_dates: rows | 4,748 | 4,748 | ok |
+| raw.model_player_features: rows | 117,219 | 117,219 | ok |
+| raw.model_market_predictions: rows | 35,259 | 35,259 | ok |
+| raw.model_game_predictions: rows | 557 | 557 | ok |
+| raw.odds_quotes: rows | 948 | 948 | ok |
+| raw.odds_quotes: total line | 40862.0 | 40862.0 | ok |
+| raw.board_picks: rows | 781 | 781 | ok |
+| raw.board_picks: total edge | -25.8018 | -25.8018 | ok |
 
 ## RAW to the star schema
 
@@ -45,7 +54,7 @@ Target: duckdb. 60 checks passed, 0 failed, 0 skipped. Each row follows one coun
 | mart.fact_market_price: one row per market_key x period_end_utc | 0 | 0 | ok |
 | mart.fact_market_snapshot: one row per market_key | 0 | 0 | ok |
 | mart.fact_market_price keeps every row of raw.kalshi_candles: rows | 2474065.0 | 2474065.0 | ok |
-| mart.fact_market_price keeps every row of raw.kalshi_candles: total volume | 6955983100.5105 | 6955983100.5103 | ok |
+| mart.fact_market_price keeps every row of raw.kalshi_candles: total volume | 6955983100.5105 | 6955983100.5105 | ok |
 | mart.fact_player_game keeps every row of raw.nfl_player_stats: rows | 209998.0 | 209998.0 | ok |
 | mart.fact_player_game keeps every row of raw.nfl_player_stats: total receiving_yards | 1551557.0 | 1551557.0 | ok |
 | mart.fact_player_game keeps every row of raw.nfl_player_stats: rows | 209998.0 | 209998.0 | ok |

@@ -26,7 +26,7 @@ One row per source table as loaded into the warehouse's RAW schema.
 | Player box scores | nflverse release files | 209,998 | 18 | 2015 | 2026 |
 | Injury reports | nflverse release files | 63,956 | 11 | 2015 | 2026 |
 | Schedule, scores, closing lines | nflverse games.csv | 3,300 | 22 | 2015-09-11 | 2027-01-10 |
-| Sportsbook player props | The Odds API, one JSON file per game per pull | 852 | 12 | 2026-11-16 | 2026-11-16 |
+| Sportsbook player props | The Odds API, one JSON file per game per pull | 948 | 10 | 2026-11-16 | 2026-11-17 |
 | Bluesky posts naming a team | Bluesky Jetstream WebSocket |  |  |  |  |
 
 Raw files as landed, before parsing:
@@ -35,7 +35,7 @@ Raw files as landed, before parsing:
 |---|---|---|
 | kalshi | 38,205 | 1,017.3 |
 | nflverse | 86 | 280.9 |
-| odds_api | 2 | 0.1 |
+| odds_api | 4 | 0.1 |
 
 ### The streaming sources
 
@@ -117,9 +117,9 @@ Every column with at least one empty row, emptiest first (top 25).
 | Table | Column | Rows | Missing |
 |---|---|---|---|
 | kalshi_markets | side_team | 41,361 | 97.4% |
-| odds_quotes | under_price | 852 | 89.1% |
 | nfl_player_stats | rushing_epa | 209,998 | 87.6% |
 | kalshi_candles | price_close | 2,474,065 | 80.2% |
+| odds_quotes | under_price | 948 | 80.1% |
 | nfl_player_stats | receiving_epa | 209,998 | 75.7% |
 | nfl_injuries | report_status | 63,956 | 48.0% |
 | nfl_injuries | report_primary_injury | 63,956 | 48.0% |

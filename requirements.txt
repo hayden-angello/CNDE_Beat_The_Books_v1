@@ -8,3 +8,4 @@ matplotlib>=3.8
 pytest>=8
 duckdb>=1.1
 sqlglot>=25
+psycopg[binary]>=3.1

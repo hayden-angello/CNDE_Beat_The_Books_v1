@@ -11,6 +11,7 @@ WITH picks AS (
 )
 SELECT IFF(is_unflagged, 'Unflagged under', 'Flagged: ' || side) AS pick_type,
        COUNT(*) AS picks,
+       COUNT_IF(is_tracked) AS tracked,
        COUNT_IF(result = 'open') AS still_open,
        COUNT_IF(result = 'won') AS won,
        COUNT_IF(result = 'lost') AS lost,
@@ -20,7 +21,10 @@ SELECT IFF(is_unflagged, 'Unflagged under', 'Flagged: ' || side) AS pick_type,
        SUM(profit_units) AS profit_units,
        DIV0(SUM(profit_units), COUNT_IF(result IN ('won', 'lost'))) AS roi,
        AVG(clv) AS avg_clv,
-       COUNT(clv) AS picks_with_closing_price
+       COUNT(clv) AS picks_with_closing_price,
+       AVG(line_move_toward_pick) AS avg_line_move_toward_pick,
+       COUNT_IF(line_move_toward_pick > 0) AS lines_moved_toward,
+       COUNT_IF(line_move_toward_pick < 0) AS lines_moved_against
 FROM picks
 GROUP BY IFF(is_unflagged, 'Unflagged under', 'Flagged: ' || side)
 ORDER BY pick_type;

@@ -41,6 +41,10 @@ FEATURE_COLS = ["gsis_id", "game_id", "season", "week", "team", "position", "gam
                 "p_active_friday", "p_active_pregame", "games_prior", "days_since_last", "targets_last4",
                 "targets_last8", "receiving_yards_last4", "receiving_yards_last8", "carries_last4", "carries_last8",
                 "rushing_yards_last4", "rushing_yards_last8", "target_share_last8"]
+QUOTE_COLS = ["fetched_at", "game_id", "book", "family", "is_alt", "gsis_id", "player_name", "line", "over_price",
+              "under_price"]
+PICK_COLS = ["board_id", "fetched_at", "game_id", "gsis_id", "book", "family", "is_alt", "line", "side", "price",
+             "model_p_side", "model_p_over", "edge", "flags", "model_yards", "information", "is_tracked"]
 GAME_PREDICTION_COLS = ["game_id", "model_home_prob", "baseline_home_prob", "model_margin", "model_total",
                         "elo_home", "elo_away"]
 
@@ -115,23 +119,29 @@ def calendar_dates() -> pd.DataFrame:
 
 
 def odds_quotes() -> pd.DataFrame | None:
+    """Sportsbook quotes: from the operational store when one is configured, else from the Silver file."""
+    from oltp import store
+
+    if store.configured():
+        return store.extract_quotes()[QUOTE_COLS]
     path = SILVER / "sportsbook_props.parquet"
-    if not path.exists():
-        return None
-    keep = ["fetched_at", "event_id", "game_id", "book", "market", "family", "is_alt", "gsis_id", "player_name",
-            "line", "over_price", "under_price"]
-    return pd.read_parquet(path, columns=keep)
+    return pd.read_parquet(path, columns=QUOTE_COLS) if path.exists() else None
 
 
 def board_picks() -> pd.DataFrame | None:
-    """Every saved edge board, one row per contract, stamped with the board it came from."""
+    """Every saved edge board, one row per contract: from the operational store, else from the saved files."""
+    from oltp import store
+
+    if store.configured():
+        return store.extract_picks()[PICK_COLS]
     files = sorted(BOARD_HISTORY.glob("board_*.csv")) if BOARD_HISTORY.exists() else []
     if not files:
         return None
-    frames = [pd.read_csv(f, parse_dates=["kickoff_utc", "fetched_at"]).assign(board_id=f.stem) for f in files]
+    frames = [pd.read_csv(f, parse_dates=["fetched_at"]).assign(board_id=f.stem) for f in files]
     picks = pd.concat(frames, ignore_index=True)
     picks["flags"] = picks["flags"].fillna("")
-    return picks
+    picks["is_tracked"] = False  # tracking a pick is an action in the app, recorded in the operational store
+    return picks[PICK_COLS]
 
 
 def bluesky_team_mentions() -> pd.DataFrame | None:

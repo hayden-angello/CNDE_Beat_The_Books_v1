@@ -54,7 +54,7 @@ def pick(game, gsis, line, side, price):
             "market_p_over": 0.5, "model_p_over": 0.5, "over_price": -110.0, "under_price": -110.0, "p_active": 0.99,
             "information": "friday", "report_code": 0, "depth_rank": 1.0, "games_prior": 30.0,
             "days_since_last": 7.0, "fetched_at": pd.Timestamp("2026-09-12 18:00"), "gsis_id": gsis,
-            "board_id": "board_20260912T1800Z"}
+            "board_id": "board_20260912T1800Z", "is_tracked": gsis == "00-2"}
 
 
 def status(gsis, game, played, game_played=True):
@@ -170,12 +170,16 @@ def test_quotes_keep_exact_prices_and_mark_each_books_closing_price(league):
 
 def test_picks_are_graded_by_the_books_rules_at_the_price_taken(league):
     wh, _ = league
-    picks = wh.query("SELECT gsis_id, game_id, line, side, result, profit_units, actual_yards, clv, is_unflagged "
+    picks = wh.query("SELECT gsis_id, game_id, line, side, result, profit_units, actual_yards, clv, is_unflagged, "
+                     "closing_main_line, line_move_toward_pick "
                      "FROM mart.fact_pick ORDER BY game_id, gsis_id, line")
     by_bet = {(r.game_id, r.gsis_id, r.line): r for r in picks.itertuples()}
     won = by_bet[(PLAYED, "00-1", 60.5)]
     assert won.result == "won" and won.profit_units == pytest.approx(1.2) and won.actual_yards == 80
     assert won.clv == pytest.approx(110 / 210 - 100 / 220)             # +120 taken, the book closed at -110
+    assert won.closing_main_line == 60.5 and won.line_move_toward_pick == 0     # the main line did not move
+    moved = by_bet[(PLAYED, "00-1", 80.0)]                              # an under at 80; the book closed at 60.5
+    assert moved.closing_main_line == 60.5 and moved.line_move_toward_pick == pytest.approx(19.5)
     assert by_bet[(PLAYED, "00-1", 80.0)].result == "push" and by_bet[(PLAYED, "00-1", 80.0)].profit_units == 0
     assert by_bet[(PLAYED, "00-2", 45.5)].result == "lost" and by_bet[(PLAYED, "00-2", 45.5)].profit_units == -1
     assert by_bet[(PLAYED, "00-4", 20.5)].result == "void" and by_bet[(PLAYED, "00-4", 20.5)].profit_units == 0
@@ -184,6 +188,7 @@ def test_picks_are_graded_by_the_books_rules_at_the_price_taken(league):
     card = queries.run(wh, "pick_scorecard").set_index("pick_type")
     assert card.loc["Flagged: over", "won"] == 1 and card.loc["Flagged: over", "lost"] == 1
     assert card.loc["Flagged: over", "profit_units"] == pytest.approx(0.2)
+    assert card.loc["Flagged: over", "tracked"] == 1                   # the one pick someone chose to follow
 
 
 def test_a_query_whose_source_is_not_collected_says_so(league):

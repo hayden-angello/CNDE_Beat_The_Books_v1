@@ -58,10 +58,10 @@
       "table": "odds_quotes",
       "what": "Sportsbook player props",
       "origin": "The Odds API, one JSON file per game per pull",
-      "rows": 852,
-      "columns": 12,
+      "rows": 948,
+      "columns": 10,
       "first": "2026-11-16",
-      "last": "2026-11-16"
+      "last": "2026-11-17"
     },
     {
       "table": "bluesky_team_mentions",
@@ -83,7 +83,7 @@
     },
     {
       "source": "odds_api",
-      "files": 2,
+      "files": 4,
       "megabytes": 0.1
     }
   ],
@@ -96,12 +96,6 @@
       "missing_share": 0.9743719929402094
     },
     {
-      "table": "odds_quotes",
-      "column": "under_price",
-      "rows": 852,
-      "missing_share": 0.8908450704225352
-    },
-    {
       "table": "nfl_player_stats",
       "column": "rushing_epa",
       "rows": 209998,
@@ -112,6 +106,12 @@
       "column": "price_close",
       "rows": 2474065,
       "missing_share": 0.8015141073496452
+    },
+    {
+      "table": "odds_quotes",
+      "column": "under_price",
+      "rows": 948,
+      "missing_share": 0.8006329113924051
     },
     {
       "table": "nfl_player_stats",

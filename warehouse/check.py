@@ -3,8 +3,9 @@
 Run: python -m warehouse.check [--target snowflake]      (after warehouse.build)
 Writes reports/reconciliation.json and reports/reconciliation.md.
 
-Four kinds of check, in the order the data moves:
+Five kinds of check, in the order the data moves:
   source   landed files against the stage files (what was collected is what is staged)
+  oltp     the operational store against RAW (every quote and pick made it across)
   load     stage files against RAW (what is staged is what the warehouse holds)
   model    RAW against the star schema (no row lost or doubled by a join, keys are keys)
   python   the SQL build against the pandas pipeline (two implementations, one answer)
@@ -190,6 +191,29 @@ def python_checks(wh: Warehouse, checks: Checks) -> None:
         checks.skip("python", "player versions vs pandas Silver", "data/silver is not on this machine")
 
 
+def oltp_checks(wh: Warehouse, checks: Checks) -> None:
+    """The operational store against the warehouse: every quote and pick made it across."""
+    from oltp import store
+
+    if not store.configured():
+        checks.skip("oltp", "operational store: quotes and picks = rows in RAW", "OLTP_URL is not set on this machine")
+        return
+    conn = store.connect()
+    try:
+        in_store = store.counts(conn)
+        line_total = float(conn.execute("SELECT COALESCE(SUM(line), 0) FROM prop_quote").fetchone()[0])
+    finally:
+        conn.close()
+    checks.add("oltp", "prop_quote rows in Postgres = raw.odds_quotes rows", in_store["prop_quote"],
+               int(wh.scalar("SELECT COUNT(*) FROM raw.odds_quotes")))
+    checks.add("oltp", "total of quoted lines in Postgres = in raw.odds_quotes", round(line_total, 1),
+               round(float(wh.scalar("SELECT SUM(line) FROM raw.odds_quotes")), 1))
+    checks.add("oltp", "board_pick rows in Postgres = raw.board_picks rows", in_store["board_pick"],
+               int(wh.scalar("SELECT COUNT(*) FROM raw.board_picks")))
+    checks.add("oltp", "tracked picks in Postgres = tracked picks in fact_pick", in_store["tracked_pick"],
+               int(wh.scalar("SELECT COUNT_IF(is_tracked) FROM mart.fact_pick")))
+
+
 def write(checks: Checks, target: str) -> dict:
     rows = checks.rows
     failed = [r for r in rows if not r["passed"]]
@@ -197,7 +221,8 @@ def write(checks: Checks, target: str) -> dict:
     out = {"target": target, "checks": rows, "failed": len(failed), "skipped": len(skipped),
            "passed": len(rows) - len(failed) - len(skipped)}
     (REPORTS / "reconciliation.json").write_text(json.dumps(out, indent=2, default=str), encoding="utf-8")
-    titles = {"source": "Landed files to stage files", "load": "Stage files to RAW", "model": "RAW to the star schema",
+    titles = {"source": "Landed files to stage files", "oltp": "Operational store to the warehouse",
+              "load": "Stage files to RAW", "model": "RAW to the star schema",
               "python": "SQL against the pandas pipeline"}
     lines = ["# Reconciliation", "",
              f"Target: {target}. {out['passed']} checks passed, {out['failed']} failed, {out['skipped']} skipped. "
@@ -223,6 +248,7 @@ def run(wh: Warehouse, staged: dict[str, int] | None = None) -> dict:
         staged = {p.stem: len(pd.read_parquet(p, columns=[pd.read_parquet(p).columns[0]]))
                   for p in sorted(STAGE_DIR.glob("*.parquet"))}
     source_checks(checks)
+    oltp_checks(wh, checks)
     load_checks(wh, checks, staged)
     model_checks(wh, checks)
     python_checks(wh, checks)

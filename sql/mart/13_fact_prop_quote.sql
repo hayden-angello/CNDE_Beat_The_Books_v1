@@ -20,7 +20,10 @@ SELECT b.book_key, g.game_key,
        DATEDIFF('second', p.fetched_at, g.kickoff_utc) / 60.0 AS minutes_to_kickoff,
        -- the last price each book showed for this exact contract before kickoff is its closing price
        ROW_NUMBER() OVER (PARTITION BY p.book, p.game_id, p.gsis_id, p.family, p.line
-                          ORDER BY p.fetched_at DESC) = 1 AS is_latest
+                          ORDER BY p.fetched_at DESC) = 1 AS is_latest,
+       -- and the last main line each book showed for the player, wherever it had moved to
+       (NOT p.is_alt AND ROW_NUMBER() OVER (PARTITION BY p.book, p.game_id, p.gsis_id, p.family, p.is_alt
+                                            ORDER BY p.fetched_at DESC) = 1) AS is_closing_main
 FROM priced p
 JOIN mart.dim_book b ON b.book = p.book
 JOIN mart.dim_game g ON g.game_id = p.game_id

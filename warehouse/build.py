@@ -16,6 +16,7 @@ import logging
 import re
 import time
 
+from oltp import store
 from warehouse import REPORTS, SQL_DIR, STAGE_DIR, check, export
 from warehouse.engine import TARGETS, Warehouse
 
@@ -74,6 +75,12 @@ def write_report(target: str, staged: dict[str, int], loaded: dict[str, int], st
 
 
 def build(target: str = "duckdb", skip_export: bool = False, path=None) -> dict:
+    if not skip_export and store.configured():  # the operational store is the source for quotes and picks
+        connection = store.connect()
+        try:
+            store.load_all(connection)
+        finally:
+            connection.close()
     staged = {} if skip_export else export.export_all()
     wh = Warehouse(target, path)
     try:

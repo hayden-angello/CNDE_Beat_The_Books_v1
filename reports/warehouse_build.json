@@ -12,7 +12,7 @@
     "nfl_injuries": 63956,
     "nfl_player_stats": 209998,
     "nfl_rosters_weekly": 522805,
-    "odds_quotes": 852
+    "odds_quotes": 948
   },
   "steps": [
     {
@@ -62,14 +62,14 @@
       "object": "mart.dim_player",
       "kind": "table",
       "rows": 30122,
-      "seconds": 0.4
+      "seconds": 0.45
     },
     {
       "file": "mart/05_dim_market.sql",
       "object": "mart.dim_market",
       "kind": "table",
       "rows": 41361,
-      "seconds": 0.22
+      "seconds": 0.19
     },
     {
       "file": "mart/06_dim_book.sql",
@@ -83,27 +83,27 @@
       "object": "mart.fact_player_game",
       "kind": "table",
       "rows": 209998,
-      "seconds": 0.14
+      "seconds": 0.17
     },
     {
       "file": "mart/11_fact_market_price.sql",
       "object": "mart.fact_market_price",
       "kind": "table",
       "rows": 2474065,
-      "seconds": 0.5
+      "seconds": 0.57
     },
     {
       "file": "mart/12_fact_market_snapshot.sql",
       "object": "mart.fact_market_snapshot",
       "kind": "table",
       "rows": 35259,
-      "seconds": 0.42
+      "seconds": 0.37
     },
     {
       "file": "mart/13_fact_prop_quote.sql",
       "object": "mart.fact_prop_quote",
       "kind": "table",
-      "rows": 852,
+      "rows": 948,
       "seconds": 0.02
     },
     {
