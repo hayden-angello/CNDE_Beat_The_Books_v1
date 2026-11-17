@@ -4,6 +4,20 @@ The pipeline is built to run on Google Cloud and Snowflake free tiers. Nothing h
 **These steps are written but have not been run against the team's accounts yet.** Run them in order; each is
 safe to repeat. Settings go in `.env` (see `.env.example`); nothing secret is ever committed or printed.
 
+## 0. The live capture (running since 17 Nov 2026)
+
+In Cloud Shell, with this repo's `stream/` and `cloud/` folders present:
+
+```bash
+bash cloud/capture_up.sh PROJECT_ID       # APIs, bucket gs://cnde-btb-<project number>, Cloud Run service
+python3 -m stream.profile gs://cnde-btb-<project number>/landing    # what has landed, and how fast
+gcloud run services logs read mvm-capture --limit 20                # one line a minute per stream
+```
+
+The service is `mvm-capture` in us-east1: one always-on instance (1 vCPU, 1 GiB), roughly $1.75 a day
+of trial credit. It closes a part every five minutes and resumes the Bluesky stream from its saved
+position after a restart. Stop it with `gcloud run services delete mvm-capture --region us-east1`.
+
 ## 1. Google Cloud: bucket and files
 
 Install the gcloud CLI, run `gcloud auth login`, and put `GCP_PROJECT`, `GCP_REGION` and `GCS_BUCKET` in `.env`.
@@ -48,6 +62,10 @@ This copies every stage file from the bucket into RAW, runs the same SQL as the 
 `reports/reconciliation.md` for Snowflake. The checks that compare SQL with the pandas pipeline also confirm
 that Snowflake and the local engine agree.
 
+Then load the live streams: run `sql/snowflake/stream_ingest.sql` in a worksheet (replace `<BUCKET>`). It
+creates a task that copies new NFL posts and Kalshi quotes every 30 minutes, and an external table over
+the full Bluesky stream that is read in place.
+
 ## 4. Cloud Run: the dashboard
 
 ```bash
@@ -73,8 +91,7 @@ edge board without the flagged rows."
 
 ## Still to build
 
-- The live capture as a Cloud Run job that writes each finished hour to the bucket, started by Cloud Scheduler
-  before each game window. Today `capture.py` runs on a laptop and `cloud/deploy.sh upload` lands its files.
+- Snowpipe auto-ingest (a Pub/Sub notification on the bucket) in place of the 30-minute COPY task.
 - A scheduled refresh (ingest, pipeline, warehouse build) as a Cloud Run job.
 
 ## When the course ends

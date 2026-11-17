@@ -41,7 +41,7 @@ flowchart LR
 
     subgraph collect["Collect: Python in Docker"]
         ingest["ingest/ collectors"]
-        capture["capture.py live stream"]
+        capture["stream/ capture service<br/>Cloud Run, always on"]
     end
     subgraph gcs["Cloud Storage"]
         landing[("landing/: raw files")]
@@ -69,6 +69,7 @@ flowchart LR
     odds --> ingest
     kalshi --> capture
     bsky --> capture
+    capture -. "every 5 min" .-> landing
     ingest --> landing
     capture --> landing
     landing --> silver --> model --> board
@@ -92,15 +93,16 @@ Each tool has one job:
 | **Cloud SQL (PostgreSQL)** | The operational store, in third normal form: prices as they arrive, the model's boards, the picks someone tracks. Current state only. | `oltp/` |
 | **Snowflake** | The warehouse: RAW, staging views and a star schema with a type 2 player dimension. All analysis is SQL here. | `sql/`, `warehouse/` |
 | **Docker** | One image runs every job: pipeline, app, MCP server, capture | `Dockerfile`, `docker-compose.yml` |
-| **Cloud Run** | Serves the dashboard from the image | `cloud/deploy.sh app` |
+| **Cloud Run** | Runs the live capture around the clock, and serves the dashboard | `stream/`, `cloud/capture_up.sh`, `cloud/deploy.sh app` |
 | **Streamlit** | The dashboard on the warehouse: edge board, scorecard, model vs. market, pipeline health | `app/` |
 | **Claude over MCP** | Read-only exploration of the warehouse in plain language | `mcp_server/` |
 
 The SQL is written once, in Snowflake's dialect. Locally the same files run on a DuckDB file (translated by
 sqlglot) and Postgres runs in Docker, so every number can be reproduced without a cloud account.
 
-**Status:** everything runs and is tested locally. The cloud scripts in `cloud/` are written but have not been
-run against the team's Google Cloud and Snowflake accounts yet; `docs/cloud.md` is the runbook.
+**Status (17 Nov):** the capture service runs on Cloud Run and lands in the project's bucket. Everything
+else runs and is tested locally; the Snowflake load and the dashboard on Cloud Run are next. `docs/cloud.md`
+is the runbook.
 
 ### The dimensional model
 
@@ -123,13 +125,11 @@ and compares the SQL build with the pandas pipeline row for row.
 | Source | How we get it | Size and rate | Our rights | What makes it hard |
 |---|---|---|---|---|
 | **Kalshi** NFL markets | Public REST API, no login: `ingest/kalshi_backfill.py`; live polling in `capture.py` | 41,361 markets and 2,474,065 hourly prices in 38,205 JSON files (1.0 GB), July 2025 to now; live polls every 15 seconds on game days | Kalshi's Developer Agreement and Data Terms; coursework only, not redistributed | Player names come in Kalshi's own ticker format; rungs are added during games; 80% of hourly candles have no trade |
-| **Bluesky** posts | Jetstream WebSocket, public: `capture.py` | A continuous stream of every public post; rate is logged per minute to `capture/stats.csv` (first full-game capture still to run) | Public posts; deletions are honored in Silver as Bluesky's developer guidelines require | Free text; team nicknames are ambiguous; it never stops |
+| **Bluesky** posts | Jetstream WebSocket, public: `stream/` on Cloud Run, always on | The whole public network: 475 events/s on average, 504 at peak (first live hour, Tuesday 17 Nov), about 24 GB/day raw and 7 GB/day compressed. Posts naming a team: about 2/s on a weekday afternoon | Public posts; deletions are honored in staging as Bluesky's developer guidelines require | Free text; team nicknames are ambiguous; it never stops; a restart must not leave a hole |
 | **nflverse** | Public release files: `ingest/nflverse.py` | 86 files, 281 MB: 522,805 roster rows, 209,998 box-score lines, 63,956 injury rows, 3,300 games, 2015 to now; refreshed nightly in season | MIT-licensed code; data owned by the NFL and others, used with attribution | Column types change between seasons; players listed on two teams in one week; depth charts before 2025 carry no publication time |
 | **The Odds API** | REST API with a free key: `ingest/odds_api.py` | About 480 prices per game per pull across four books; 500 credits a month, 2 to 4 per game per pull | Free plan terms; coursework only | Prices change by the minute; alternate lines quote one side only; a credit budget |
 
-**The big-data rule** is met on velocity: two live sources (Kalshi's order flow and the Bluesky stream) that
-must be captured, parsed and joined as they arrive. The stored history is about 1.3 GB and fits on a laptop;
-the streams do not stop. The per-minute rate evidence comes from `capture.py` running through real games.
+**The big-data rule** is met on both velocity and volume. Since 17 November 2026 a capture service on Cloud Run has written the full Bluesky stream (every public event on the network, about 475 a second) and a quote for every open Kalshi NFL market every 15 seconds to Cloud Storage, in five-minute parts. At the measured rate that is about 24 GB of raw JSON a day, roughly 550 GB by the December 11 deadline: far past a laptop's memory and most laptops' disks. Snowflake reads the full stream in place as an external table; only the slim NFL streams are copied into tables. `python -m stream.profile gs://BUCKET/landing` recomputes the rates from what actually landed.
 
 ## Run it locally
 
