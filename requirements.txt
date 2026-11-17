@@ -10,3 +10,4 @@ duckdb>=1.1
 sqlglot>=25
 psycopg[binary]>=3.1
 streamlit>=1.40
+vaderSentiment>=3.3  # sentiment of Bluesky posts (stream/bluesky.py)

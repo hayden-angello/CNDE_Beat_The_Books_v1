@@ -201,3 +201,13 @@ def test_landed_parts_load_once_and_build_the_stream_facts(tmp_path):
     assert set(rate["stream"]) == {"bluesky_nfl", "kalshi_quotes"} and (rate["peak_per_second"] > 0).all()
     assert queries.run(wh, "buzz_vs_price").empty                     # no game-winner market in this stand-in
     wh.close()
+
+
+def test_kept_posts_carry_a_sentiment_score():
+    from stream.bluesky import nfl_record
+
+    line = json.dumps({"did": "d", "time_us": 1, "kind": "commit", "commit": {
+        "operation": "create", "collection": "app.bsky.feed.post", "rkey": "r",
+        "record": {"text": "The Bears are great, what a win", "createdAt": "2026-11-17T00:00:00Z"}}})
+    record = json.loads(nfl_record(line))
+    assert record["teams"] == ["CHI"] and record["sentiment"] > 0.5

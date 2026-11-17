@@ -32,7 +32,7 @@ TABLES = {
         CAST(text AS VARCHAR) AS text,
         array_to_string(CAST(teams AS VARCHAR[]), ',') AS teams,
         array_to_string(CAST(langs AS VARCHAR[]), ',') AS langs,
-        CAST(is_reply AS BOOLEAN) AS is_reply"""),
+        CAST(is_reply AS BOOLEAN) AS is_reply, CAST(sentiment AS DOUBLE) AS sentiment"""),
     "stream_kalshi_quotes": ("kalshi_quotes", """
         CAST(CAST(received_at AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS TIMESTAMP) AS received_utc,
         CAST(series AS VARCHAR) AS series, CAST(ticker AS VARCHAR) AS ticker, CAST(status AS VARCHAR) AS status,
@@ -46,7 +46,7 @@ TABLES = {
 COLUMNS = {
     "bluesky_nfl": "{'time_us': 'BIGINT', 'did': 'VARCHAR', 'rkey': 'VARCHAR', 'operation': 'VARCHAR', "
                    "'created_at': 'VARCHAR', 'text': 'VARCHAR', 'teams': 'VARCHAR[]', 'langs': 'VARCHAR[]', "
-                   "'is_reply': 'BOOLEAN'}",
+                   "'is_reply': 'BOOLEAN', 'sentiment': 'DOUBLE'}",
     "kalshi_quotes": "{'received_at': 'VARCHAR', 'series': 'VARCHAR', 'ticker': 'VARCHAR', 'status': 'VARCHAR', "
                      "'updated_time': 'VARCHAR', 'yes_bid': 'DOUBLE', 'yes_ask': 'DOUBLE', 'no_bid': 'DOUBLE', "
                      "'no_ask': 'DOUBLE', 'last_price': 'DOUBLE', 'yes_bid_size': 'DOUBLE', 'yes_ask_size': 'DOUBLE', "

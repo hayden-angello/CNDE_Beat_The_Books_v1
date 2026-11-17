@@ -1,3 +1,4 @@
 websockets>=12
 requests>=2.31
 google-cloud-storage>=2.14
+vaderSentiment>=3.3

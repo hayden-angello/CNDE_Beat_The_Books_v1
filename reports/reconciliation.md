@@ -23,7 +23,7 @@ Target: duckdb. 60 checks passed, 0 failed, 1 skipped. Each row follows one coun
 | raw.board_picks: total edge | -25.8018 | -25.8018 | ok |
 | raw.calendar_dates: rows | 4,748 | 4,748 | ok |
 | raw.kalshi_candles: rows | 2,474,065 | 2,474,065 | ok |
-| raw.kalshi_candles: total volume | 6955983100.51 | 6955983100.5104 | ok |
+| raw.kalshi_candles: total volume | 6955983100.51 | 6955983100.5105 | ok |
 | raw.kalshi_markets: rows | 41,361 | 41,361 | ok |
 | raw.kalshi_markets: total threshold | 1963587.5 | 1963587.5 | ok |
 | raw.model_game_predictions: rows | 557 | 557 | ok |

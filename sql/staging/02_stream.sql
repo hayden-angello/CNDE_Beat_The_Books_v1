@@ -16,7 +16,7 @@ deleted AS (
 )
 SELECT e.did, e.rkey, e.time_us,
        TO_TIMESTAMP(e.time_us / 1000000) AS event_utc,
-       e.text, e.teams, e.langs, e.is_reply
+       e.text, e.teams, e.langs, e.is_reply, e.sentiment
 FROM events e
 LEFT JOIN deleted d ON d.did = e.did AND d.rkey = e.rkey
 WHERE e.operation = 'create' AND d.did IS NULL;

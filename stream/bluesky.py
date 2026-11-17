@@ -19,6 +19,21 @@ import re
 
 from stream.nfl_terms import ANY_TEAM, teams_in
 
+_ANALYZER = None
+
+
+def sentiment(text: str) -> float | None:
+    """VADER's compound score, -1 (negative) to +1 (positive). A general-purpose lexicon: it reads
+    "killed it" as negative, so it is a rough tone signal for comparing teams and windows, not a label."""
+    global _ANALYZER
+    try:
+        if _ANALYZER is None:
+            from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+            _ANALYZER = SentimentIntensityAnalyzer()
+        return round(_ANALYZER.polarity_scores(text)["compound"], 4)
+    except ImportError:  # scoring is optional; capture never stops for it
+        return None
+
 log = logging.getLogger("stream.bluesky")
 
 HOSTS = ["jetstream2.us-east.bsky.network", "jetstream1.us-east.bsky.network",
@@ -66,7 +81,7 @@ def nfl_record(message: str) -> str | None:
     if not teams:
         return None
     base.update({"created_at": record.get("createdAt"), "langs": record.get("langs"), "text": text, "teams": teams,
-                 "is_reply": "reply" in record})
+                 "is_reply": "reply" in record, "sentiment": sentiment(text)})
     return json.dumps(base, separators=(",", ":"), ensure_ascii=False)
 
 

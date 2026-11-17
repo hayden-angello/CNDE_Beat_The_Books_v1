@@ -62,7 +62,7 @@
       "kind": "load",
       "check": "raw.kalshi_candles: total volume",
       "expected": 6955983100.51,
-      "actual": 6955983100.5104,
+      "actual": 6955983100.5105,
       "passed": true,
       "note": ""
     },
