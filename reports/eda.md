@@ -41,6 +41,17 @@ Raw files as landed, before parsing:
 
 No live capture has been run yet, so the message rate of the Bluesky and Kalshi streams is not measured here. `python capture.py` during a game produces it.
 
+The always-on capture on Cloud Run (`stream/`), measured from what landed in Cloud Storage (`python -m stream.profile gs://BUCKET/landing`). This is the project's big-data source: the full stream is far larger than one laptop can hold by the deadline.
+
+![Stream rate](figures/eda_stream_rate.png)
+
+| Stream | Events | Raw GB | Compressed GB | Hours | Mean per second | Peak per second | Raw GB per day | From | To |
+|---|---|---|---|---|---|---|---|---|---|
+| Full Bluesky stream | 4,617,279 | 2.76 | 0.79 | 2.7 | 481.0 | 1,132.9 | 24.9 | 2026-11-17T17:24:59.954934+00:00 | 2026-11-17T20:05:31.233645+00:00 |
+| Bluesky posts naming a team | 22,297 | 0.00 | 0.00 | 2.6 | 2.4 | 23.2 | 0.0 | 2026-11-17T17:24:59.955400+00:00 | 2026-11-17T20:00:40.901604+00:00 |
+| kalshi_market_details | 799 | 0.00 | 0.00 | 0.1 | 2.7 | 3.3 | 0.6 | 2026-11-17T17:24:59.956038+00:00 | 2026-11-17T19:25:19.211556+00:00 |
+| Kalshi quotes, every 15 s | 166,533 | 0.06 | 0.00 | 2.6 | 17.8 | 20.0 | 0.5 | 2026-11-17T17:24:59.955754+00:00 | 2026-11-17T20:00:40.902923+00:00 |
+
 ## Distributions
 
 ### Yards per game

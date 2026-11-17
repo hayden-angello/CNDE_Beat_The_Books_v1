@@ -12,6 +12,7 @@ import argparse
 import json
 import logging
 
+import matplotlib.dates as mdates
 import numpy as np
 import pandas as pd
 
@@ -108,11 +109,15 @@ def cloud_streams() -> dict | None:
         x = pd.to_datetime([h["hour_utc"] for h in hours])
         ax.plot(x, [h["events_per_second"] for h in hours], color=color, linewidth=2)
         ax.set_ylim(bottom=0)
-        ax.set_title(STREAM_NAMES[name], loc="left", fontsize=9.5, color=style.INK_SECONDARY)
-        ax.tick_params(axis="x", labelrotation=30)
-    style.title(axes[0], "The capture never stops: events per second, hour by hour",
-                "Mean events per second in each UTC hour, from the part manifests; each panel has its own scale")
-    style.save(fig, FIGURES / "eda_stream_rate.png")
+        ax.set_title(STREAM_NAMES[name], loc="left", fontsize=9.5, color=style.INK_SECONDARY, pad=8)
+        ax.xaxis.set_major_locator(mdates.HourLocator(interval=max(1, len(hours) // 4)))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b\n%H:00"))
+    fig.text(0.06, 0.95, "The capture never stops: events per second, hour by hour", fontsize=11.5,
+             fontweight="bold", color=style.INK, va="top")
+    fig.text(0.06, 0.88, "Mean events per second in each UTC hour, from the part manifests. "
+             "Each panel has its own scale.", fontsize=9, color=style.INK_SECONDARY, va="top")
+    fig.subplots_adjust(top=0.72, bottom=0.17, left=0.06, right=0.98, wspace=0.28)
+    style.save(fig, FIGURES / "eda_stream_rate.png", layout=False)
     return {"rows": rows}
 
 
