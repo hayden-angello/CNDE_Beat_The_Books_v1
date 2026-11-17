@@ -100,7 +100,7 @@ Each tool has one job:
 The SQL is written once, in Snowflake's dialect. Locally the same files run on a DuckDB file (translated by
 sqlglot) and Postgres runs in Docker, so every number can be reproduced without a cloud account.
 
-**Status (17 Nov):** running in the cloud. The capture service on Cloud Run lands both streams in Cloud Storage around the clock; Snowflake (account FYQPVSG-MX47817) loads the NFL streams every 30 minutes, reads the full Bluesky stream in place, and holds the star schema, built by `python -m warehouse.build --target snowflake` as the key-pair service user `MVM_SERVICE`. On Snowflake 42 reconciliation checks pass and the model-vs-market numbers match the local build to four decimals (`reports/snowflake/`). Cloud SQL is next. `docs/cloud.md` is the runbook.
+**Status (17 Nov):** running in the cloud. The capture service on Cloud Run lands both streams in Cloud Storage around the clock; Snowflake (account FYQPVSG-MX47817) loads the NFL streams every 30 minutes, reads the full Bluesky stream in place, and holds the star schema, built by `python -m warehouse.build --target snowflake` as the key-pair service user `MVM_SERVICE`. On Snowflake 42 reconciliation checks pass and the model-vs-market numbers match the local build to four decimals (`reports/snowflake/`). Cloud SQL for PostgreSQL (`mvm-oltp`, db-f1-micro) holds the operational store, loaded from the same stage files (35 teams, 3,072 players, 3,300 games, 948 prop quotes, 781 board picks), and the dashboard runs privately on Cloud Run, reading Snowflake as the read-only role and writing tracked picks to Cloud SQL. The MCP server answers from Snowflake with the same named queries. `docs/cloud.md` is the runbook.
 
 ### The dimensional model
 

@@ -1,5 +1,4 @@
 """Bet simulation arithmetic on hand-built markets."""
-import numpy as np
 import pandas as pd
 import pytest
 

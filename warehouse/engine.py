@@ -141,6 +141,8 @@ def connect_snowflake():
     """Connect with the settings in .env. Nothing here is ever logged or committed."""
     import snowflake.connector  # installed only where the cloud target is used
 
+    # the connector logs every HTTP call at INFO; keep the app, the build and the MCP server's stderr readable
+    logging.getLogger("snowflake.connector").setLevel(logging.WARNING)
     required = {name: setting(name) for name in ("SNOWFLAKE_ACCOUNT", "SNOWFLAKE_USER")}
     missing = [name for name, value in required.items() if not value]
     if missing:

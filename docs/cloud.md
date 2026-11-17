@@ -106,8 +106,9 @@ edge board without the flagged rows."
 | Landing bucket | `gs://cnde-btb-127429465661` (`landing/`, `stage/`) | IAM |
 | Snowflake warehouse | `MARKET_VS_MODEL` on account `FYQPVSG-MX47817`, warehouse `MVM_WH` | user `MVM_SERVICE`, key pair (private key in Secret Manager `snowflake-key`) |
 | Stream loads | Snowflake tasks `LOAD_STREAMS_EVERY_30_MIN`, `REFRESH_FIREHOSE_HOURLY` | role `MVM_LOADER` |
-| Dashboard `mvm-app` | Cloud Run, us-east1, private | service account `mvm-app`, Snowflake role `MVM_READER` |
-| Operational store `mvm-oltp` | Cloud SQL for PostgreSQL 16, db-f1-micro | user `mvm`, password in Secret Manager `cloudsql-mvm-password`, via the Auth Proxy |
+| Dashboard `mvm-app` | Cloud Run, us-east1, private | service account `mvm-app`: Snowflake role `MVM_READER`; Cloud SQL client through the mounted socket, URL in Secret Manager `cloudsql-oltp-url` |
+| Operational store `mvm-oltp` | Cloud SQL for PostgreSQL 16, db-f1-micro, us-east1-c | user `mvm`, password in Secret Manager `cloudsql-mvm-password`, via the Auth Proxy (Cloud Shell) or the Cloud Run socket (dashboard) |
+| MCP server | `python -m mcp_server.server` with `WAREHOUSE_TARGET=snowflake`, `SNOWFLAKE_ROLE=MVM_READER` | same key pair, read-only role |
 
 To open the dashboard: in Cloud Shell, `gcloud run services proxy mvm-app --region us-east1 --port 8080`, then
 Web Preview on port 8080. To rebuild the warehouse: in Cloud Shell, `cd ~/btb && python3 -m warehouse.build

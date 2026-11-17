@@ -18,7 +18,7 @@ import logging
 
 import pandas as pd
 
-from ingest import LANDING, REPO_ROOT
+from ingest import REPO_ROOT
 from pipeline import silver
 from warehouse import STAGE_DIR
 

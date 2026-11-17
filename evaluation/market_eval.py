@@ -12,7 +12,6 @@ from __future__ import annotations  # keeps `X | None` hints working on Python 3
 import json
 import logging
 
-import numpy as np
 import pandas as pd
 
 from evaluation import market, metrics

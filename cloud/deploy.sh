@@ -42,9 +42,20 @@ case "${1:-help}" in
       gcloud iam service-accounts create mvm-app --project "$GCP_PROJECT" --display-name "Market vs. Model dashboard"
     gcloud secrets add-iam-policy-binding snowflake-key --project "$GCP_PROJECT" --member "serviceAccount:${SA}" \
       --role roles/secretmanager.secretAccessor >/dev/null
+    # the operational store (cloud/cloudsql_up.sh), when it exists: the pick tracker writes there
+    OLTP_FLAGS=() SECRETS="/secrets/snowflake.p8=snowflake-key:latest"
+    if gcloud secrets describe cloudsql-oltp-url --project "$GCP_PROJECT" >/dev/null 2>&1; then
+      gcloud secrets add-iam-policy-binding cloudsql-oltp-url --project "$GCP_PROJECT" \
+        --member "serviceAccount:${SA}" --role roles/secretmanager.secretAccessor >/dev/null
+      gcloud projects add-iam-policy-binding "$GCP_PROJECT" --member "serviceAccount:${SA}" \
+        --role roles/cloudsql.client --condition None >/dev/null
+      OLTP_FLAGS=(--add-cloudsql-instances "$(gcloud sql instances describe mvm-oltp --project "$GCP_PROJECT" \
+        --format 'value(connectionName)')")
+      SECRETS="${SECRETS},OLTP_URL=cloudsql-oltp-url:latest"
+    fi
     gcloud run deploy "$APP" --project "$GCP_PROJECT" --region "$REGION" --source . --service-account "$SA" \
-      --no-allow-unauthenticated --memory 2Gi --cpu 1 --max-instances 1 --timeout 300 \
-      --set-secrets "/secrets/snowflake.p8=snowflake-key:latest" \
+      --no-allow-unauthenticated --memory 2Gi --cpu 1 --max-instances 1 --timeout 300 "${OLTP_FLAGS[@]}" \
+      --set-secrets "$SECRETS" \
       --set-env-vars "WAREHOUSE_TARGET=snowflake,SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT:-FYQPVSG-MX47817},SNOWFLAKE_USER=MVM_SERVICE,SNOWFLAKE_ROLE=MVM_READER,SNOWFLAKE_WAREHOUSE=MVM_WH,SNOWFLAKE_DATABASE=MARKET_VS_MODEL,SNOWFLAKE_PRIVATE_KEY_FILE=/secrets/snowflake.p8" ;;
   status)
     gcloud storage du -s "gs://${GCS_BUCKET}" || true

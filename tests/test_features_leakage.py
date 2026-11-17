@@ -5,7 +5,6 @@ stats, snaps or plays from that week onward) and require that week's features to
 to the full build. Needs landing/nflverse (python -m ingest.nflverse); skipped without it.
 """
 import numpy as np
-import pandas as pd
 import pytest
 
 from pipeline import features as ft

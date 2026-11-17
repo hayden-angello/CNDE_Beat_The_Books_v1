@@ -22,6 +22,11 @@ if ! gcloud secrets describe cloudsql-mvm-password >/dev/null 2>&1; then
 fi
 PASSWORD=$(gcloud secrets versions access latest --secret cloudsql-mvm-password)
 CONNECTION=$(gcloud sql instances describe "$INSTANCE" --format 'value(connectionName)')
+# the URL the dashboard on Cloud Run uses: Cloud Run mounts the instance as a Unix socket under /cloudsql
+if ! gcloud secrets describe cloudsql-oltp-url >/dev/null 2>&1; then
+  printf 'postgresql://mvm:%s@/mvm?host=/cloudsql/%s' "$PASSWORD" "$CONNECTION" | \
+    gcloud secrets create cloudsql-oltp-url --data-file=-
+fi
 if [ ! -x "$HOME/cloud-sql-proxy" ]; then
   curl -sSfo "$HOME/cloud-sql-proxy" \
     https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.14.1/cloud-sql-proxy.linux.amd64

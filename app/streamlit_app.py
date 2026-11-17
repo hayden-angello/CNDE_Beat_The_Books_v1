@@ -60,7 +60,9 @@ def run_named(name: str) -> pd.DataFrame | None:
 
 
 def report(name: str) -> dict | None:
-    path = REPORTS / name
+    """A build report for the warehouse the app is reading: reports/snowflake/ on Snowflake, reports/ locally."""
+    folder = REPORTS / "snowflake" if setting("WAREHOUSE_TARGET", "duckdb") == "snowflake" else REPORTS
+    path = folder / name
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
