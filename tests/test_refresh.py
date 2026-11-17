@@ -50,8 +50,11 @@ def test_without_a_kalshi_history_silver_is_never_rebuilt(monkeypatch, tmp_path)
     assert "pipeline.features" in calls and calls[-1] == "warehouse.build"
 
 
-def test_a_rate_limited_kalshi_update_still_rebuilds_from_the_history_it_has(monkeypatch):
+def test_a_rate_limited_kalshi_update_still_rebuilds_from_the_history_it_has(monkeypatch, tmp_path):
     calls = []
+    (tmp_path / "KXNFLGAME").mkdir()
+    (tmp_path / "KXNFLGAME" / "KXNFLGAME-26NOV16LACBAL-BAL.json").write_text("{}")
+    monkeypatch.setattr(refresh, "KALSHI_HISTORY", tmp_path)
     monkeypatch.setattr(refresh, "run", fake_run(calls, failing={"ingest.kalshi_backfill"}))
     assert refresh.main("full", sync=False) == 1
     assert "pipeline.silver" in calls and "pipeline.gold" in calls
