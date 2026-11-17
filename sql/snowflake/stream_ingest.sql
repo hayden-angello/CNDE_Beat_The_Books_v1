@@ -1,0 +1,76 @@
+-- Snowflake only: the live streams from Cloud Storage into the warehouse. Run once after
+-- cloud/snowflake_setup.sql (which creates the storage integration MVM_GCS). Replace <BUCKET>.
+--
+-- Two paths, chosen by size:
+--   * bluesky_nfl and kalshi_quotes are small. COPY INTO loads each new part once (Snowflake keeps
+--     the load history), and a task runs it every 30 minutes while the capture service writes.
+--   * bluesky, the whole public stream, is about 15 GB a day. It is not copied: an external table
+--     reads it in place from the bucket, partitioned by day and hour, so a query that names a day
+--     reads only that day's files.
+USE DATABASE MARKET_VS_MODEL;
+USE SCHEMA RAW;
+
+CREATE FILE FORMAT IF NOT EXISTS JSONL_GZ TYPE = JSON COMPRESSION = GZIP STRIP_OUTER_ARRAY = FALSE;
+CREATE STAGE IF NOT EXISTS STREAM_STAGE
+    URL = 'gcs://<BUCKET>/landing/' STORAGE_INTEGRATION = MVM_GCS FILE_FORMAT = JSONL_GZ;
+
+CREATE TABLE IF NOT EXISTS STREAM_BLUESKY_NFL (
+    TIME_US NUMBER, DID VARCHAR, RKEY VARCHAR, OPERATION VARCHAR, CREATED_AT VARCHAR, TEXT VARCHAR,
+    TEAMS VARCHAR, LANGS VARCHAR, IS_REPLY BOOLEAN, _PART VARCHAR);
+CREATE TABLE IF NOT EXISTS STREAM_KALSHI_QUOTES (
+    RECEIVED_UTC TIMESTAMP_NTZ, SERIES VARCHAR, TICKER VARCHAR, STATUS VARCHAR, YES_BID FLOAT, YES_ASK FLOAT,
+    NO_BID FLOAT, NO_ASK FLOAT, LAST_PRICE FLOAT, YES_BID_SIZE FLOAT, YES_ASK_SIZE FLOAT, VOLUME FLOAT,
+    VOLUME_24H FLOAT, OPEN_INTEREST FLOAT, _PART VARCHAR);
+
+-- The two loads, as one procedure so the task and a person run the same thing.
+CREATE OR REPLACE PROCEDURE LOAD_STREAMS()
+RETURNS VARCHAR LANGUAGE SQL AS
+$$
+BEGIN
+    COPY INTO STREAM_BLUESKY_NFL FROM (
+        SELECT $1:time_us::NUMBER, $1:did::VARCHAR, $1:rkey::VARCHAR, $1:operation::VARCHAR,
+               $1:created_at::VARCHAR, $1:text::VARCHAR, ARRAY_TO_STRING($1:teams, ','), ARRAY_TO_STRING($1:langs, ','),
+               $1:is_reply::BOOLEAN, METADATA$FILENAME
+        FROM @STREAM_STAGE/bluesky_nfl/)
+    PATTERN = '.*[.]jsonl[.]gz' ON_ERROR = CONTINUE;
+    COPY INTO STREAM_KALSHI_QUOTES FROM (
+        SELECT CONVERT_TIMEZONE('UTC', $1:received_at::TIMESTAMP_TZ)::TIMESTAMP_NTZ, $1:series::VARCHAR,
+               $1:ticker::VARCHAR, $1:status::VARCHAR, $1:yes_bid::FLOAT, $1:yes_ask::FLOAT, $1:no_bid::FLOAT,
+               $1:no_ask::FLOAT, $1:last_price::FLOAT, $1:yes_bid_size::FLOAT, $1:yes_ask_size::FLOAT,
+               $1:volume::FLOAT, $1:volume_24h::FLOAT, $1:open_interest::FLOAT, METADATA$FILENAME
+        FROM @STREAM_STAGE/kalshi_quotes/)
+    PATTERN = '.*[.]jsonl[.]gz' ON_ERROR = CONTINUE;
+    RETURN 'loaded';
+END;
+$$;
+
+CREATE TASK IF NOT EXISTS LOAD_STREAMS_EVERY_30_MIN
+    WAREHOUSE = MVM_WH SCHEDULE = '30 MINUTE'
+    AS CALL LOAD_STREAMS();
+ALTER TASK LOAD_STREAMS_EVERY_30_MIN RESUME;
+
+-- The full stream, in place. dt and hr come from the file path (bluesky/dt=YYYY-MM-DD/hr=HH/...).
+CREATE OR REPLACE EXTERNAL TABLE BLUESKY_FIREHOSE (
+    DT DATE AS TO_DATE(SPLIT_PART(SPLIT_PART(METADATA$FILENAME, 'dt=', 2), '/', 1)),
+    HR NUMBER AS TO_NUMBER(SPLIT_PART(SPLIT_PART(METADATA$FILENAME, 'hr=', 2), '/', 1)),
+    TIME_US NUMBER AS (VALUE:time_us::NUMBER),
+    KIND VARCHAR AS (VALUE:kind::VARCHAR),
+    COLLECTION VARCHAR AS (VALUE:commit:collection::VARCHAR),
+    OPERATION VARCHAR AS (VALUE:commit:operation::VARCHAR))
+    PARTITION BY (DT, HR)
+    LOCATION = @STREAM_STAGE/bluesky/
+    AUTO_REFRESH = FALSE
+    FILE_FORMAT = JSONL_GZ;
+-- AUTO_REFRESH needs a Pub/Sub notification integration; until one is set up, refresh on a schedule.
+CREATE TASK IF NOT EXISTS REFRESH_FIREHOSE_HOURLY
+    WAREHOUSE = MVM_WH SCHEDULE = '60 MINUTE'
+    AS ALTER EXTERNAL TABLE BLUESKY_FIREHOSE REFRESH;
+ALTER TASK REFRESH_FIREHOSE_HOURLY RESUME;
+
+CALL LOAD_STREAMS();
+ALTER EXTERNAL TABLE BLUESKY_FIREHOSE REFRESH;
+
+-- What the whole network did, by hour and kind of record: the query a laptop cannot run.
+-- SELECT dt, hr, collection, operation, COUNT(*) AS events
+-- FROM BLUESKY_FIREHOSE WHERE dt >= CURRENT_DATE - 1
+-- GROUP BY dt, hr, collection, operation ORDER BY dt, hr, events DESC;

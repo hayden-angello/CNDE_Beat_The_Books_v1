@@ -101,6 +101,8 @@ def source_checks(checks: Checks) -> None:
 def load_checks(wh: Warehouse, checks: Checks, staged: dict[str, int]) -> None:
     """Stage files against RAW: the same rows and the same totals."""
     for table, rows in staged.items():
+        if table.startswith("stream_"):
+            continue  # loaded part by part from the bucket; checked against raw.stream_files below
         checks.add("load", f"raw.{table}: rows", rows, int(wh.scalar(f"SELECT COUNT(*) FROM raw.{table}")))
         path, column = STAGE_DIR / f"{table}.parquet", TOTALS.get(table)
         if column and path.exists():

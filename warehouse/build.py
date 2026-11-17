@@ -17,8 +17,8 @@ import re
 import time
 
 from oltp import store
-from warehouse import REPORTS, SQL_DIR, STAGE_DIR, check, export
-from warehouse.engine import TARGETS, Warehouse
+from warehouse import REPORTS, SQL_DIR, STAGE_DIR, check, export, stream_load
+from warehouse.engine import TARGETS, Warehouse, setting
 
 log = logging.getLogger("warehouse.build")
 
@@ -85,6 +85,14 @@ def build(target: str = "duckdb", skip_export: bool = False, path=None) -> dict:
     wh = Warehouse(target, path)
     try:
         loaded = load_raw(wh)
+        stream_source = setting("STREAM_SOURCE")  # gs://BUCKET/landing, or a local capture folder
+        if stream_source and target == "duckdb":
+            stream_load.load(wh, stream_source)
+        for table in ("stream_bluesky_nfl", "stream_kalshi_quotes"):  # on Snowflake, COPY INTO keeps these
+            if table not in loaded and int(wh.scalar(
+                    f"SELECT COUNT(*) FROM information_schema.tables WHERE LOWER(table_schema) = 'raw' "
+                    f"AND LOWER(table_name) = '{table}'")):
+                loaded[table] = int(wh.scalar(f"SELECT COUNT(*) FROM raw.{table}"))
         steps = run_layers(wh, set(loaded))
         write_report(target, staged, loaded, steps)
         return check.run(wh, staged or loaded)

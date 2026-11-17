@@ -203,6 +203,8 @@ def test_every_analysis_query_runs_and_states_its_question(league):
     wh, _ = league
     for name in queries.names():
         assert len(queries.question(name)) > 40, name
+        if name in ("stream_throughput", "buzz_vs_price"):
+            continue                                                     # run in tests/test_stream.py on a captured stream
         queries.run(wh, name)                                            # correct SQL on both engines' dialect path
 
 

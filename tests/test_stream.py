@@ -164,3 +164,40 @@ def test_profile_reads_rates_from_manifests_alone(tmp_path):
     result = profile(manifests(str(tmp_path)))["bluesky"]
     assert result["events"] == 120 and result["parts"] == 1 and result["minutes_covered"] >= 1
     assert result["peak_events_per_second"] == pytest.approx(120 / 60 / result["minutes_covered"], rel=1) 
+
+
+def test_landed_parts_load_once_and_build_the_stream_facts(tmp_path):
+    from warehouse import stream_load
+    from warehouse.engine import Warehouse
+
+    async def run():
+        capture = Capture(str(tmp_path / "landing"), ["KXNFLGAME"], [], part_seconds=3600, interval=0.05,
+                          connect=lambda url, **kw: FakeSocket(EVENTS, capture.stop), fetch=fake_kalshi, hosts=["h"])
+        await capture.run()
+
+    asyncio.run(run())
+    wh = Warehouse("duckdb", tmp_path / "w.duckdb")
+    first = stream_load.load(wh, str(tmp_path / "landing"))
+    assert first["stream_bluesky_nfl"] == 3 and first["stream_kalshi_quotes"] >= 2
+    assert stream_load.load(wh, str(tmp_path / "landing")) == {"stream_bluesky_nfl": 0, "stream_kalshi_quotes": 0}
+    for statement in ("CREATE SCHEMA IF NOT EXISTS stg", "CREATE SCHEMA IF NOT EXISTS mart",
+                      "CREATE TABLE mart.dim_team AS SELECT * FROM (VALUES (1, 'BAL', 'BAL'), (2, 'LAC', 'LAC')) "
+                      "t(team_key, team_abbr, franchise_abbr)",
+                      "CREATE TABLE mart.dim_market (market_key INT, ticker VARCHAR, game_key INT, family VARCHAR, "
+                      "side_team VARCHAR)",
+                      "CREATE TABLE mart.dim_game (game_key INT, game_id VARCHAR, kickoff_utc TIMESTAMP)"):
+        wh.conn.execute(statement)
+    from warehouse import SQL_DIR
+    for name in ("staging/02_stream.sql", "mart/16_fact_team_buzz.sql", "mart/17_fact_live_quote.sql"):
+        wh.run((SQL_DIR / name).read_text(encoding="utf-8"))
+    posts = wh.query("SELECT rkey, teams FROM stg.bluesky_nfl_posts")
+    assert posts["rkey"].tolist() == ["d"]                     # post "a" was deleted after it was made
+    buzz = wh.query("SELECT team_abbr, posts FROM mart.fact_team_buzz ORDER BY team_abbr")
+    assert buzz.to_dict("list") == {"team_abbr": ["BAL", "LAC"], "posts": [1, 1]}
+    quotes = wh.query("SELECT market_key, mid, spread FROM mart.fact_live_quote")
+    assert (quotes["market_key"] == -1).all() and quotes["mid"].iloc[0] == pytest.approx(0.425)
+    from warehouse import queries
+    rate = queries.run(wh, "stream_throughput")
+    assert set(rate["stream"]) == {"bluesky_nfl", "kalshi_quotes"} and (rate["peak_per_second"] > 0).all()
+    assert queries.run(wh, "buzz_vs_price").empty                     # no game-winner market in this stand-in
+    wh.close()
