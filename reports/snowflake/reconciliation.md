@@ -1,0 +1,76 @@
+# Reconciliation
+
+Target: snowflake. 42 checks passed, 0 failed, 5 skipped. Each row follows one count or total from where it was collected to where it is served.
+
+## Landed files to stage files
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| Kalshi candles: landed JSON = rows staged |  |  | skipped: landing/kalshi is not on this machine |
+| nflverse games: landed csv = rows staged |  |  | skipped: landing/nflverse is not on this machine |
+
+## Operational store to the warehouse
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| operational store: quotes and picks = rows in RAW |  |  | skipped: OLTP_URL is not set on this machine |
+
+## Stage files to RAW
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| raw.board_picks: rows | 781 | 781 | ok |
+| raw.board_picks: total edge | -25.8018 | -25.8018 | ok |
+| raw.calendar_dates: rows | 4,748 | 4,748 | ok |
+| raw.kalshi_candles: rows | 2,474,065 | 2,474,065 | ok |
+| raw.kalshi_candles: total volume | 6955983100.51 | 6955983100.51 | ok |
+| raw.kalshi_markets: rows | 41,361 | 41,361 | ok |
+| raw.kalshi_markets: total threshold | 1963587.5 | 1963587.5 | ok |
+| raw.model_game_predictions: rows | 557 | 557 | ok |
+| raw.model_market_predictions: rows | 35,259 | 35,259 | ok |
+| raw.model_player_features: rows | 117,219 | 117,219 | ok |
+| raw.nfl_games: rows | 3,300 | 3,300 | ok |
+| raw.nfl_games: total total | 145155.0 | 145155.0 | ok |
+| raw.nfl_injuries: rows | 63,956 | 63,956 | ok |
+| raw.nfl_player_stats: rows | 209,998 | 209,998 | ok |
+| raw.nfl_player_stats: total receiving_yards | 1551557.0 | 1551557.0 | ok |
+| raw.nfl_rosters_weekly: rows | 522,805 | 522,805 | ok |
+| raw.odds_quotes: rows | 948 | 948 | ok |
+| raw.odds_quotes: total line | 40862.0 | 40862.0 | ok |
+
+## RAW to the star schema
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| mart.dim_team: one row per team_key | 0 | 0 | ok |
+| mart.dim_date: one row per date_key | 0 | 0 | ok |
+| mart.dim_game: one row per game_key | 0 | 0 | ok |
+| mart.dim_player: one row per player_key | 0 | 0 | ok |
+| mart.dim_market: one row per market_key | 0 | 0 | ok |
+| mart.fact_player_game: one row per gsis_id x game_id | 0 | 0 | ok |
+| mart.fact_market_price: one row per market_key x period_end_utc | 0 | 0 | ok |
+| mart.fact_market_snapshot: one row per market_key | 0 | 0 | ok |
+| mart.fact_market_price keeps every row of raw.kalshi_candles: rows | 2474065.0 | 2474065.0 | ok |
+| mart.fact_market_price keeps every row of raw.kalshi_candles: total volume | 6955983100.51 | 6955983100.51 | ok |
+| mart.fact_player_game keeps every row of raw.nfl_player_stats: rows | 209998.0 | 209998.0 | ok |
+| mart.fact_player_game keeps every row of raw.nfl_player_stats: total receiving_yards | 1551557.0 | 1551557.0 | ok |
+| mart.fact_player_game keeps every row of raw.nfl_player_stats: rows | 209998.0 | 209998.0 | ok |
+| mart.fact_player_game keeps every row of raw.nfl_player_stats: total rushing_yards | 726983.0 | 726983.0 | ok |
+| mart.dim_market keeps every row of raw.kalshi_markets: rows | 41361.0 | 41361.0 | ok |
+| mart.dim_market keeps every row of raw.kalshi_markets: total threshold | 1963587.5 | 1963587.5 | ok |
+| mart.dim_game keeps every row of raw.nfl_games: rows | 3300.0 | 3300.0 | ok |
+| mart.dim_game keeps every row of raw.nfl_games: total total_points | 145155.0 | 145155.0 | ok |
+| dim_player: one current version per player | 10,266 | 10,266 | ok |
+| dim_player: every roster week falls inside exactly one version | 520,885 | 520,885 | ok |
+| dim_player: a version's team matches the roster for every week it covers | 0 | 0 | ok |
+| fact_player_game: share of stat lines with no roster version (limit 0.5%) | <= 0.005 | 0.0 | ok |
+| fact_player_game: every row has a team and an opponent in dim_team | 0 | 0 | ok |
+| fact_market_snapshot: no price taken after kickoff | 0 | 0 | ok |
+
+## SQL against the pandas pipeline
+
+| Check | Expected | Actual | Result |
+|---|---|---|---|
+| pre-kickoff snapshot vs pandas Gold |  |  | skipped: data/gold is not on this machine |
+| player versions vs pandas Silver |  |  | skipped: data/silver is not on this machine |
+
