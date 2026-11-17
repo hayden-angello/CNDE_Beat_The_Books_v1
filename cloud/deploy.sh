@@ -35,15 +35,17 @@ case "${1:-help}" in
   grant-snowflake)  # let Snowflake's service account read the bucket (the account comes from snowflake_setup.sql)
     gcloud storage buckets add-iam-policy-binding "gs://${GCS_BUCKET}" \
       --member "serviceAccount:${2:?pass the STORAGE_GCP_SERVICE_ACCOUNT value}" --role roles/storage.objectViewer ;;
-  secret)   # store the Snowflake token for Cloud Run; the value is read from .env and never printed
-    printf '%s' "${SNOWFLAKE_TOKEN:?set SNOWFLAKE_TOKEN in .env}" | \
-      gcloud secrets create snowflake-token --project "$GCP_PROJECT" --data-file=- 2>/dev/null || \
-    printf '%s' "$SNOWFLAKE_TOKEN" | gcloud secrets versions add snowflake-token --project "$GCP_PROJECT" --data-file=- ;;
-  app)      # build the image from the Dockerfile and serve the dashboard on Cloud Run, reading Snowflake
-    gcloud run deploy "$APP" --project "$GCP_PROJECT" --region "$REGION" --source . --allow-unauthenticated \
-      --memory 1Gi --max-instances 1 \
-      --set-env-vars "WAREHOUSE_TARGET=snowflake,SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT},SNOWFLAKE_USER=${SNOWFLAKE_USER},SNOWFLAKE_ROLE=MVM_READER,SNOWFLAKE_WAREHOUSE=${SNOWFLAKE_WAREHOUSE:-MVM_WH},SNOWFLAKE_DATABASE=${SNOWFLAKE_DATABASE:-MARKET_VS_MODEL}" \
-      --set-secrets "SNOWFLAKE_TOKEN=snowflake-token:latest" ;;
+  app)      # the dashboard on Cloud Run, reading Snowflake as the read-only role. Private by default:
+            # open it with `gcloud run services proxy mvm-app --region $REGION --port 8080` and Web Preview.
+    SA="mvm-app@${GCP_PROJECT}.iam.gserviceaccount.com"
+    gcloud iam service-accounts describe "$SA" --project "$GCP_PROJECT" >/dev/null 2>&1 || \
+      gcloud iam service-accounts create mvm-app --project "$GCP_PROJECT" --display-name "Market vs. Model dashboard"
+    gcloud secrets add-iam-policy-binding snowflake-key --project "$GCP_PROJECT" --member "serviceAccount:${SA}" \
+      --role roles/secretmanager.secretAccessor >/dev/null
+    gcloud run deploy "$APP" --project "$GCP_PROJECT" --region "$REGION" --source . --service-account "$SA" \
+      --no-allow-unauthenticated --memory 2Gi --cpu 1 --max-instances 1 --timeout 300 \
+      --set-secrets "/secrets/snowflake.p8=snowflake-key:latest" \
+      --set-env-vars "WAREHOUSE_TARGET=snowflake,SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT:-FYQPVSG-MX47817},SNOWFLAKE_USER=MVM_SERVICE,SNOWFLAKE_ROLE=MVM_READER,SNOWFLAKE_WAREHOUSE=MVM_WH,SNOWFLAKE_DATABASE=MARKET_VS_MODEL,SNOWFLAKE_PRIVATE_KEY_FILE=/secrets/snowflake.p8" ;;
   status)
     gcloud storage du -s "gs://${GCS_BUCKET}" || true
     gcloud run services describe "$APP" --project "$GCP_PROJECT" --region "$REGION" --format 'value(status.url)' || true ;;
