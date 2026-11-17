@@ -1,7 +1,7 @@
 # The build so far
 
 Market vs. Model, ADSP 31011 final project. Team: Aidan Long, Alex Beste, Nisshanth Perumalsamy, Hayden Angello.
-Written Tuesday, November 17, 2026. Final submission is due Friday, December 11, 11:59 PM CT.
+Written Tuesday, November 17, 2026 (updated that afternoon). Final submission is due Friday, December 11, 11:59 PM CT.
 
 This is the plain-language tour: what we built, how the pieces connect, what each one does, and what is
 still open. The README has the full technical detail, and `docs/cloud.md` is the step-by-step cloud runbook.
@@ -107,8 +107,12 @@ In words:
 - **How it saves:** every 5 minutes it writes a compressed file to Cloud Storage, with a small receipt
   file (a manifest) next to it recording how many events it holds.
 - **If it crashes or restarts:** it picks up where it left off, and retries any upload that failed.
+- **Tone:** since the evening of Nov 17, every NFL post gets a positive/negative score (VADER, a free word
+  list). It's rough, since it reads "killed it" as negative, so it is for comparing teams and hours, not
+  for judging single posts. Snowflake averages it per team per 15 minutes (`fact_team_buzz`).
 
-**Why this matters for the grade:** it measured about 475 events per second, or roughly 24 GB a day. By
+**Why this matters for the grade:** in its first hours it measured about 481 events per second (peaks
+over 1,100), or roughly 24 GB a day. By
 Dec 11 that is about **550 GB**, far more than a laptop can hold. Snowflake reads that full stream where it
 sits in Cloud Storage instead of copying it. Only the small NFL slice (team posts and Kalshi quotes) is
 copied into tables.
@@ -200,7 +204,25 @@ OLAP means the warehouse you analyze in.
   question, show the edge board, and run read-only SQL. Anything other than a read is refused.
 - **Status:** tested against Snowflake, read-only, from Cloud Shell.
 
-### 9. Docker
+### 9. The scheduled refresh
+
+- **Where:** a Cloud Run *job* called `mvm-refresh` (a container that runs and stops, instead of a service
+  that stays on), started by four Cloud Scheduler timers. Code: `cloud/refresh.py`.
+- **What it does:** it downloads the data lake from Cloud Storage (`lake/`), runs the collectors and
+  models, saves what changed back to the lake after every step, then rebuilds Snowflake and re-runs the
+  checks.
+- **When (Chicago time):**
+  - **New board:** Thursday and Sunday at 9:00.
+  - **Closing prices:** an hour or so before kickoff (Mon and Thu 18:15; Sun 11:00, 14:00, 18:00).
+  - **Kalshi history, Silver, Gold and grading:** Tuesday and Friday at 6:00.
+- **Safety rules:**
+  - A failed odds pull never replaces the last good board.
+  - An incomplete Kalshi download never rebuilds the tables.
+  - Each odds run refuses to spend more than 80 credits.
+- **Needs:** the sportsbook key in Secret Manager (`odds-api-key`). Without it the job skips the
+  sportsbook steps.
+
+### 10. Docker
 
 One Docker image runs every job (the pipeline, the dashboard, the MCP server, the capture).
 `docker compose up --build` brings up the whole stack on a laptop, with a local Postgres in place of
@@ -218,6 +240,7 @@ All of it is on free trial credit or university credits. No account has been upg
 | Landing bucket | Cloud Storage | grows ~7 GB/day compressed, pennies |
 | Live store `mvm-oltp` | Cloud SQL, Postgres 16, smallest tier | ~$9/month of trial credit |
 | Dashboard `mvm-app` | Cloud Run, private, shuts off when idle | near zero |
+| Refresh job `mvm-refresh` + 4 timers | Cloud Run job + Cloud Scheduler | a few cents per run; timers ~$0.10/month |
 | Warehouse | Snowflake, extra-small warehouse that suspends after 60 seconds idle | credits only while a query runs |
 | Stream loads | Snowflake tasks (every 30 min, and hourly) | small |
 
@@ -256,14 +279,13 @@ All of it is on free trial credit or university credits. No account has been upg
 
 ## What is not done yet
 
-1. **Refresh is still manual.** Updating the board and warehouse for a new slate means running the
-   collectors and pipeline on a laptop, uploading the stage files, then rebuilding Snowflake from Cloud
-   Shell. Next step: run it weekly (Thursday's game first), then make it a scheduled cloud job.
+1. **Put the sportsbook key in Secret Manager** (one command, in `docs/cloud.md`) so the scheduled board
+   runs can pull odds. Then watch Thursday's runs go end to end.
 2. **A Sunday capture.** Re-measure the stream during a full Sunday slate and add a game-window chart
    to the EDA.
 3. **Sportsbook backtest.** Waiting on Alec's historical odds export.
-4. **Bluesky sentiment.** We count team mentions now; we don't yet score whether posts are positive or
-   negative.
+4. **Use the tone data.** Scores started Nov 17. After a Sunday, compare tone vs. Kalshi price moves
+   (`sql/analysis/buzz_vs_price.sql`).
 5. **Slides, demo script, the ~15-minute recording (everyone speaks), and the zip.** Make sure no keys,
    passwords or connection strings appear in any of them.
 
@@ -285,7 +307,7 @@ All of it is on free trial credit or university credits. No account has been upg
 | `cloud/` | Setup and deploy scripts for Google Cloud and Snowflake |
 | `reports/` | Results, EDA, reconciliation (`reports/snowflake/` for the cloud run) |
 | `docs/cloud.md` | The cloud runbook |
-| `tests/` | 61 automated tests |
+| `tests/` | 66 automated tests |
 
 ---
 

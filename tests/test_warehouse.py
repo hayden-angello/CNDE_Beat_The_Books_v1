@@ -258,5 +258,5 @@ def test_eda_report_is_written_from_the_warehouse(tmp_path, monkeypatch):
     for heading in ("## What the data told us to do", "## Shape", "## Distributions", "## Missing values",
                     "## Outliers and oddities"):
         assert heading in text
-    assert len(list((tmp_path / "figures").glob("eda_*.png"))) == 5
+    assert len(list((tmp_path / "figures").glob("eda_*.png"))) == 5  # no stream profile in tmp_path
     assert out["volume"]["candles"] == next(r["rows"] for r in out["shape"] if r["table"] == "kalshi_candles")

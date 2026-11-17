@@ -25,7 +25,7 @@ log = logging.getLogger("eda")
 
 FIGURES = REPORTS / "figures"
 CAPTURE_STATS = REPO_ROOT / "capture" / "stats.csv"
-CLOUD_STREAMS = REPORTS / "stream_profile.json"  # python -m stream.profile gs://BUCKET/landing --json ...
+STREAM_PROFILE = "stream_profile.json"  # python -m stream.profile gs://BUCKET/landing --json reports/...
 STREAM_NAMES = {"bluesky": "Full Bluesky stream", "bluesky_nfl": "Bluesky posts naming a team",
                 "kalshi_quotes": "Kalshi quotes, every 15 s"}
 FAMILY = {"rec_yds": "Receiving yards", "rush_yds": "Rushing yards", "game_winner": "Game winner"}
@@ -94,9 +94,10 @@ def stream_rate() -> dict | None:
 
 def cloud_streams() -> dict | None:
     """The always-on capture's measured volume and rate, from the part manifests in Cloud Storage."""
-    if not CLOUD_STREAMS.exists():
+    path = REPORTS / STREAM_PROFILE
+    if not path.exists():
         return None
-    profile = json.loads(CLOUD_STREAMS.read_text(encoding="utf-8"))
+    profile = json.loads(path.read_text(encoding="utf-8"))
     rows = [{"stream": STREAM_NAMES.get(name, name), "events": p["events"], "raw_gb": p["raw_gb"],
              "gz_gb": p["gz_gb"], "hours": p["minutes_covered"] / 60, "mean": p["mean_events_per_second"],
              "peak": p["peak_events_per_second"], "per_day": p["raw_gb_per_day_at_mean"],
