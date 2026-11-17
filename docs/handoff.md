@@ -141,4 +141,9 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - Wrote `build_so_far.md` and this file.
   - Added VADER tone scoring and the stream EDA section.
   - Seeded the lake with the Kalshi history (38,205 files) after finding the cloud is rate-limited.
-  - Open: odds key secret; confirm the first full refresh run end to end.
+  - First full refresh run started 20:25 UTC (execution `mvm-refresh-cgk8c`): lake download, nflverse
+    and Kalshi markets passed. Kalshi candles hit 429s as expected; Silver, Gold, features, results and
+    the Snowflake build follow.
+  - Open:
+    - Check that execution finished; a non-zero exit only from `ingest.kalshi_backfill` is expected.
+    - Odds key secret.
