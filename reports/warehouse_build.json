@@ -1,0 +1,121 @@
+{
+  "target": "duckdb",
+  "raw": {
+    "board_picks": 781,
+    "calendar_dates": 4748,
+    "kalshi_candles": 2474065,
+    "kalshi_markets": 41361,
+    "model_game_predictions": 557,
+    "model_market_predictions": 35259,
+    "model_player_features": 117219,
+    "nfl_games": 3300,
+    "nfl_injuries": 63956,
+    "nfl_player_stats": 209998,
+    "nfl_rosters_weekly": 522805,
+    "odds_quotes": 852
+  },
+  "steps": [
+    {
+      "file": "staging/01_staging.sql",
+      "object": "stg.roster_week",
+      "kind": "view",
+      "rows": null,
+      "seconds": 0.01
+    },
+    {
+      "file": "staging/01_staging.sql",
+      "object": "stg.kalshi_candles",
+      "kind": "view",
+      "rows": null,
+      "seconds": 0.01
+    },
+    {
+      "file": "staging/01_staging.sql",
+      "object": "stg.player_game_status",
+      "kind": "view",
+      "rows": null,
+      "seconds": 0.01
+    },
+    {
+      "file": "mart/01_dim_team.sql",
+      "object": "mart.dim_team",
+      "kind": "table",
+      "rows": 35,
+      "seconds": 0.01
+    },
+    {
+      "file": "mart/02_dim_date.sql",
+      "object": "mart.dim_date",
+      "kind": "table",
+      "rows": 4748,
+      "seconds": 0.01
+    },
+    {
+      "file": "mart/03_dim_game.sql",
+      "object": "mart.dim_game",
+      "kind": "table",
+      "rows": 3300,
+      "seconds": 0.01
+    },
+    {
+      "file": "mart/04_dim_player.sql",
+      "object": "mart.dim_player",
+      "kind": "table",
+      "rows": 30122,
+      "seconds": 0.4
+    },
+    {
+      "file": "mart/05_dim_market.sql",
+      "object": "mart.dim_market",
+      "kind": "table",
+      "rows": 41361,
+      "seconds": 0.22
+    },
+    {
+      "file": "mart/06_dim_book.sql",
+      "object": "mart.dim_book",
+      "kind": "table",
+      "rows": 4,
+      "seconds": 0.0
+    },
+    {
+      "file": "mart/10_fact_player_game.sql",
+      "object": "mart.fact_player_game",
+      "kind": "table",
+      "rows": 209998,
+      "seconds": 0.14
+    },
+    {
+      "file": "mart/11_fact_market_price.sql",
+      "object": "mart.fact_market_price",
+      "kind": "table",
+      "rows": 2474065,
+      "seconds": 0.5
+    },
+    {
+      "file": "mart/12_fact_market_snapshot.sql",
+      "object": "mart.fact_market_snapshot",
+      "kind": "table",
+      "rows": 35259,
+      "seconds": 0.42
+    },
+    {
+      "file": "mart/13_fact_prop_quote.sql",
+      "object": "mart.fact_prop_quote",
+      "kind": "table",
+      "rows": 852,
+      "seconds": 0.02
+    },
+    {
+      "file": "mart/14_fact_pick.sql",
+      "object": "mart.fact_pick",
+      "kind": "table",
+      "rows": 781,
+      "seconds": 0.02
+    },
+    {
+      "file": "mart/15_fact_team_mention.sql",
+      "skipped": "raw.bluesky_team_mentions not collected yet"
+    }
+  ]
+}

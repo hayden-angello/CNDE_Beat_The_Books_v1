@@ -6,12 +6,12 @@
 
 | Market | Season | Markets | Games | Kalshi | Current model | Checkpoint model | Model minus Kalshi | Model minus checkpoint |
 |---|---|---|---|---|---|---|---|---|
-| Receiving yards | all | 20,814 | 345 | 0.1750 | 0.1823 | 0.1849 | +0.0073 (+0.0048 to +0.0097) | -0.0025 (-0.0044 to -0.0007) |
-| Receiving yards | 2025 | 6,015 | 197 | 0.2156 | 0.2268 | 0.2286 | +0.0112 (+0.0065 to +0.0159) | -0.0018 (-0.0054 to +0.0019) |
-| Receiving yards | 2026 | 14,799 | 148 | 0.1585 | 0.1643 | 0.1671 | +0.0058 (+0.0030 to +0.0088) | -0.0028 (-0.0049 to -0.0008) |
-| Rushing yards | all | 10,705 | 339 | 0.1713 | 0.1833 | 0.1855 | +0.0120 (+0.0082 to +0.0160) | -0.0023 (-0.0053 to +0.0008) |
-| Rushing yards | 2025 | 3,207 | 191 | 0.2108 | 0.2212 | 0.2256 | +0.0105 (+0.0031 to +0.0178) | -0.0043 (-0.0100 to +0.0014) |
-| Rushing yards | 2026 | 7,498 | 148 | 0.1544 | 0.1670 | 0.1684 | +0.0126 (+0.0078 to +0.0172) | -0.0014 (-0.0048 to +0.0022) |
+| Receiving yards | all | 20,814 | 345 | 0.1750 | 0.1823 | 0.1849 | +0.0073 (+0.0048 to +0.0097) | -0.0026 (-0.0043 to -0.0008) |
+| Receiving yards | 2025 | 6,015 | 197 | 0.2156 | 0.2268 | 0.2291 | +0.0112 (+0.0065 to +0.0159) | -0.0024 (-0.0062 to +0.0015) |
+| Receiving yards | 2026 | 14,799 | 148 | 0.1585 | 0.1643 | 0.1669 | +0.0058 (+0.0030 to +0.0088) | -0.0027 (-0.0048 to -0.0006) |
+| Rushing yards | all | 10,705 | 339 | 0.1713 | 0.1833 | 0.1856 | +0.0120 (+0.0082 to +0.0160) | -0.0024 (-0.0054 to +0.0007) |
+| Rushing yards | 2025 | 3,207 | 191 | 0.2108 | 0.2212 | 0.2251 | +0.0105 (+0.0031 to +0.0178) | -0.0038 (-0.0095 to +0.0017) |
+| Rushing yards | 2026 | 7,498 | 148 | 0.1544 | 0.1670 | 0.1688 | +0.0126 (+0.0078 to +0.0172) | -0.0017 (-0.0053 to +0.0018) |
 | Game winner | all | 792 | 396 | 0.2119 | 0.2207 | 0.2203 | +0.0088 (+0.0015 to +0.0162) | +0.0004 (-0.0050 to +0.0063) |
 | Game winner | 2025 | 498 | 249 | 0.2131 | 0.2237 | 0.2234 | +0.0106 (+0.0014 to +0.0195) | +0.0002 (-0.0071 to +0.0076) |
 | Game winner | 2026 | 294 | 147 | 0.2099 | 0.2157 | 0.2150 | +0.0058 (-0.0058 to +0.0175) | +0.0008 (-0.0078 to +0.0093) |
@@ -26,18 +26,18 @@ A bet is placed when the model's edge after the spread and Kalshi's taker fee is
 | Receiving yards | Current model | 0.05 | 2,002 | -3.2% | -8.1% to +1.7% | 44.5% |
 | Receiving yards | Current model | 0.10 | 1,121 | -2.6% | -8.7% to +3.7% | 43.9% |
 | Receiving yards | Current model | 0.15 | 587 | -2.0% | -11.3% to +7.3% | 41.6% |
-| Receiving yards | Checkpoint model | 0.03 | 2,400 | -2.8% | -7.7% to +1.9% | 40.5% |
-| Receiving yards | Checkpoint model | 0.05 | 1,963 | -2.8% | -8.2% to +2.5% | 40.2% |
-| Receiving yards | Checkpoint model | 0.10 | 1,118 | -4.4% | -11.3% to +2.3% | 39.1% |
-| Receiving yards | Checkpoint model | 0.15 | 601 | -16.0% | -24.8% to -6.5% | 33.6% |
+| Receiving yards | Checkpoint model | 0.03 | 2,389 | -3.1% | -7.4% to +1.8% | 40.5% |
+| Receiving yards | Checkpoint model | 0.05 | 1,997 | -2.4% | -7.8% to +3.1% | 40.7% |
+| Receiving yards | Checkpoint model | 0.10 | 1,157 | -4.7% | -11.8% to +2.5% | 39.0% |
+| Receiving yards | Checkpoint model | 0.15 | 606 | -17.4% | -27.4% to -8.5% | 33.2% |
 | Rushing yards | Current model | 0.03 | 1,326 | -3.4% | -9.9% to +2.9% | 39.5% |
 | Rushing yards | Current model | 0.05 | 1,130 | -1.4% | -8.1% to +5.7% | 39.8% |
 | Rushing yards | Current model | 0.10 | 673 | -3.9% | -13.0% to +4.9% | 37.4% |
 | Rushing yards | Current model | 0.15 | 397 | -6.9% | -18.3% to +4.8% | 34.8% |
-| Rushing yards | Checkpoint model | 0.03 | 1,354 | +0.7% | -5.9% to +7.4% | 38.1% |
-| Rushing yards | Checkpoint model | 0.05 | 1,171 | +1.6% | -5.5% to +8.7% | 38.6% |
-| Rushing yards | Checkpoint model | 0.10 | 785 | +2.9% | -5.2% to +11.9% | 39.0% |
-| Rushing yards | Checkpoint model | 0.15 | 485 | +3.9% | -8.3% to +15.6% | 37.9% |
+| Rushing yards | Checkpoint model | 0.03 | 1,352 | +3.8% | -3.0% to +10.3% | 39.4% |
+| Rushing yards | Checkpoint model | 0.05 | 1,164 | +2.7% | -4.6% to +10.3% | 39.3% |
+| Rushing yards | Checkpoint model | 0.10 | 792 | +1.4% | -6.9% to +10.3% | 38.6% |
+| Rushing yards | Checkpoint model | 0.15 | 486 | +5.2% | -6.4% to +17.8% | 38.3% |
 | Game winner | Current model | 0.03 | 386 | -5.6% | -22.9% to +10.7% | 37.3% |
 | Game winner | Current model | 0.05 | 262 | -5.8% | -25.2% to +15.8% | 35.9% |
 | Game winner | Current model | 0.10 | 84 | -31.0% | -62.5% to +4.3% | 25.0% |

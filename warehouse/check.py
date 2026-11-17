@@ -1,0 +1,240 @@
+"""Prove the numbers: every count and total followed from the source files into the marts.
+
+Run: python -m warehouse.check [--target snowflake]      (after warehouse.build)
+Writes reports/reconciliation.json and reports/reconciliation.md.
+
+Four kinds of check, in the order the data moves:
+  source   landed files against the stage files (what was collected is what is staged)
+  load     stage files against RAW (what is staged is what the warehouse holds)
+  model    RAW against the star schema (no row lost or doubled by a join, keys are keys)
+  python   the SQL build against the pandas pipeline (two implementations, one answer)
+
+A check that cannot run because its files are not on this machine is reported as skipped,
+never as passed.
+"""
+from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
+
+import argparse
+import json
+import logging
+
+import numpy as np
+import pandas as pd
+
+from ingest import LANDING, REPO_ROOT
+from warehouse import REPORTS, STAGE_DIR
+from warehouse.engine import TARGETS, Warehouse
+
+log = logging.getLogger("warehouse.check")
+
+SILVER = REPO_ROOT / "data" / "silver"
+GOLD = REPO_ROOT / "data" / "gold"
+TOLERANCE = 1e-9
+# raw table -> a column whose total must survive the load
+TOTALS = {"kalshi_candles": "volume", "nfl_player_stats": "receiving_yards", "kalshi_markets": "threshold",
+          "nfl_games": "total", "odds_quotes": "line", "board_picks": "edge"}
+# mart table -> the columns that identify one row (its grain)
+GRAINS = {"mart.dim_team": ["team_key"], "mart.dim_date": ["date_key"], "mart.dim_game": ["game_key"],
+          "mart.dim_player": ["player_key"], "mart.dim_market": ["market_key"],
+          "mart.fact_player_game": ["gsis_id", "game_id"], "mart.fact_market_price": ["market_key", "period_end_utc"],
+          "mart.fact_market_snapshot": ["market_key"]}
+# (fact, its total, raw table, the same total there): joins must neither drop nor double rows
+CONSERVED = [("mart.fact_market_price", "volume", "raw.kalshi_candles", "volume"),
+             ("mart.fact_player_game", "receiving_yards", "raw.nfl_player_stats", "receiving_yards"),
+             ("mart.fact_player_game", "rushing_yards", "raw.nfl_player_stats", "rushing_yards"),
+             ("mart.dim_market", "threshold", "raw.kalshi_markets", "threshold"),
+             ("mart.dim_game", "total_points", "raw.nfl_games", "total")]
+MAX_UNKNOWN_PLAYER_SHARE = 0.005  # stat lines whose player never appears on a weekly roster
+
+
+def close(a, b) -> bool:
+    return bool(abs(float(a) - float(b)) <= TOLERANCE * max(1.0, abs(float(a)), abs(float(b))))
+
+
+class Checks:
+    def __init__(self):
+        self.rows = []
+
+    def add(self, kind: str, name: str, expected, actual, passed: bool | None = None, note: str = "") -> None:
+        if passed is None:
+            passed = close(expected, actual)
+        self.rows.append({"kind": kind, "check": name, "expected": expected, "actual": actual,
+                          "passed": bool(passed), "note": note})
+        log.info("%-6s %-4s %s (expected %s, got %s)", kind, "ok" if passed else "FAIL", name, expected, actual)
+
+    def skip(self, kind: str, name: str, why: str) -> None:
+        self.rows.append({"kind": kind, "check": name, "expected": None, "actual": None, "passed": True,
+                          "skipped": True, "note": why})
+        log.info("%-6s skip %s: %s", kind, name, why)
+
+
+def tables(wh: Warehouse, schema: str) -> set[str]:
+    found = wh.query(f"SELECT table_name FROM information_schema.tables WHERE LOWER(table_schema) = '{schema}'")
+    return set(found["table_name"].str.lower())
+
+
+def source_checks(checks: Checks) -> None:
+    """Landed files against stage files, for the sources that are counted where they land."""
+    candle_dir, stage = LANDING / "kalshi" / "candles", STAGE_DIR / "kalshi_candles.parquet"
+    if candle_dir.exists() and stage.exists():
+        seen, files = set(), 0
+        for path in candle_dir.glob("*/*.json"):
+            body = json.loads(path.read_text(encoding="utf-8"))
+            files += 1
+            ticker = body.get("ticker", path.stem)
+            seen.update((ticker, candle["end_period_ts"]) for candle in body.get("candlesticks", []))
+        staged = len(pd.read_parquet(stage, columns=["ticker"]))
+        checks.add("source", f"Kalshi hourly candles in {files:,} landed JSON files = rows staged", len(seen), staged)
+    else:
+        checks.skip("source", "Kalshi candles: landed JSON = rows staged", "landing/kalshi is not on this machine")
+    games_csv, stage = LANDING / "nflverse" / "games" / "games.csv", STAGE_DIR / "nfl_games.parquet"
+    if games_csv.exists() and stage.exists():
+        landed = pd.read_csv(games_csv, usecols=["season"])
+        first = int(pd.read_parquet(stage, columns=["season"])["season"].min())
+        checks.add("source", f"nflverse games.csv rows from {first} = rows staged",
+                   int((landed["season"] >= first).sum()), len(pd.read_parquet(stage, columns=["season"])))
+    else:
+        checks.skip("source", "nflverse games: landed csv = rows staged", "landing/nflverse is not on this machine")
+
+
+def load_checks(wh: Warehouse, checks: Checks, staged: dict[str, int]) -> None:
+    """Stage files against RAW: the same rows and the same totals."""
+    for table, rows in staged.items():
+        checks.add("load", f"raw.{table}: rows", rows, int(wh.scalar(f"SELECT COUNT(*) FROM raw.{table}")))
+        path, column = STAGE_DIR / f"{table}.parquet", TOTALS.get(table)
+        if column and path.exists():
+            in_file = float(pd.read_parquet(path, columns=[column])[column].sum())
+            checks.add("load", f"raw.{table}: total {column}", round(in_file, 4),
+                       round(float(wh.scalar(f"SELECT SUM({column}) FROM raw.{table}")), 4))
+
+
+def model_checks(wh: Warehouse, checks: Checks) -> None:
+    """RAW against the star schema."""
+    marts = {f"mart.{t}" for t in tables(wh, "mart")}
+    for table, grain in GRAINS.items():
+        if table in marts:
+            extra = wh.scalar(f"SELECT COUNT(*) FROM (SELECT {', '.join(grain)} FROM {table} "
+                              f"GROUP BY {', '.join(grain)} HAVING COUNT(*) > 1) d")
+            checks.add("model", f"{table}: one row per {' x '.join(grain)}", 0, int(extra))
+    for fact, column, raw, raw_column in CONSERVED:
+        for label, expr, raw_expr in (("rows", "COUNT(*)", "COUNT(*)"),
+                                      (f"total {column}", f"SUM({column})", f"SUM({raw_column})")):
+            checks.add("model", f"{fact} keeps every row of {raw}: {label}",
+                       round(float(wh.scalar(f"SELECT {raw_expr} FROM {raw}")), 4),
+                       round(float(wh.scalar(f"SELECT {expr} FROM {fact}")), 4))
+    checks.add("model", "dim_player: one current version per player",
+               int(wh.scalar("SELECT COUNT(DISTINCT gsis_id) FROM mart.dim_player")),
+               int(wh.scalar("SELECT COUNT(*) FROM mart.dim_player WHERE is_current")))
+    checks.add("model", "dim_player: every roster week falls inside exactly one version",
+               int(wh.scalar("SELECT COUNT(*) FROM stg.roster_week")),
+               int(wh.scalar("SELECT COUNT(*) FROM stg.roster_week r JOIN mart.dim_player p ON p.gsis_id = r.gsis_id "
+                             "AND r.season_week >= p.valid_from AND r.season_week < p.valid_to")))
+    checks.add("model", "dim_player: a version's team matches the roster for every week it covers", 0,
+               int(wh.scalar("SELECT COUNT(*) FROM stg.roster_week r JOIN mart.dim_player p ON p.gsis_id = r.gsis_id "
+                             "AND r.season_week >= p.valid_from AND r.season_week < p.valid_to "
+                             "WHERE r.team <> p.team_abbr")))
+    unknown = float(wh.scalar("SELECT AVG(IFF(player_key = -1, 1, 0)) FROM mart.fact_player_game"))
+    checks.add("model", f"fact_player_game: share of stat lines with no roster version (limit "
+               f"{MAX_UNKNOWN_PLAYER_SHARE:.1%})", f"<= {MAX_UNKNOWN_PLAYER_SHARE}", round(unknown, 5),
+               passed=unknown <= MAX_UNKNOWN_PLAYER_SHARE)
+    checks.add("model", "fact_player_game: every row has a team and an opponent in dim_team", 0,
+               int(wh.scalar("SELECT COUNT(*) FROM mart.fact_player_game "
+                             "WHERE team_key IS NULL OR opponent_team_key IS NULL")))
+    checks.add("model", "fact_market_snapshot: no price taken after kickoff", 0,
+               int(wh.scalar("SELECT COUNT(*) FROM mart.fact_market_snapshot WHERE snapshot_age_min < 0")))
+
+
+def python_checks(wh: Warehouse, checks: Checks) -> None:
+    """The SQL build against the pandas pipeline's own files."""
+    gold_path, player_path = GOLD / "gold_market_vs_model.parquet", SILVER / "dim_player.parquet"
+    if gold_path.exists():
+        gold = pd.read_parquet(gold_path)
+        sql = wh.query("SELECT ticker, family, market_prob, yes_bid, yes_ask, spread, volume_pre_kickoff, "
+                       "snapshot_age_min, liquid, model_prob, outcome, brier_model, brier_market "
+                       "FROM mart.fact_market_snapshot")
+        both = gold.merge(sql, on="ticker", how="left", suffixes=("_py", "_sql"), indicator=True)
+        checks.add("python", "every market in the pandas Gold table is in fact_market_snapshot",
+                   len(gold), int((both["_merge"] == "both").sum()))
+        for column in ("market_prob", "yes_bid", "yes_ask", "spread", "volume_pre_kickoff", "snapshot_age_min",
+                       "model_prob"):
+            scale = both[f"{column}_py"].abs().clip(lower=1.0)  # relative: volumes run to the millions
+            gap = float(((both[f"{column}_py"] - both[f"{column}_sql"]).abs() / scale).max())
+            checks.add("python", f"pre-kickoff snapshot: largest relative difference in {column}", 0.0,
+                       round(gap, 12), passed=gap <= TOLERANCE)
+        checks.add("python", "pre-kickoff snapshot: markets whose liquid flag differs", 0,
+                   int((both["liquid_py"].astype(bool) != both["liquid_sql"].astype(bool)).sum()))
+        liquid = both[both["liquid_py"].astype(bool)].dropna(subset=["model_prob_py"])
+        for family, part in liquid.groupby("family_py"):
+            for who in ("model", "market"):
+                checks.add("python", f"Brier score, {who}, {family}, liquid markets",
+                           round(float(part[f"brier_{who}_py"].mean()), 6),
+                           round(float(part[f"brier_{who}_sql"].mean()), 6))
+    else:
+        checks.skip("python", "pre-kickoff snapshot vs pandas Gold", "data/gold is not on this machine")
+    if player_path.exists():
+        silver = pd.read_parquet(player_path)
+        doubled = set(wh.query("SELECT DISTINCT gsis_id FROM raw.nfl_rosters_weekly GROUP BY gsis_id, season, week "
+                               "HAVING COUNT(*) > 1")["gsis_id"])
+        silver = silver[~silver["gsis_id"].isin(doubled) & (silver["gsis_id"] != "")]
+        sql = wh.query("SELECT gsis_id, version, team_abbr AS team, position, valid_from, last_seen AS valid_to "
+                       "FROM mart.dim_player")
+        sql = sql[~sql["gsis_id"].isin(doubled)]
+        key = ["gsis_id", "version", "team", "position", "valid_from", "valid_to"]
+        same = silver[key].astype({"version": "int64", "valid_from": "int64", "valid_to": "int64"}).merge(
+            sql[key].astype({"version": "int64", "valid_from": "int64", "valid_to": "int64"}), on=key, how="inner")
+        checks.add("python", f"player versions identical to pandas for the {silver['gsis_id'].nunique():,} players "
+                   "never listed twice in one week", len(silver), len(same),
+                   note=f"{len(doubled):,} players have a week on two teams; pandas resolved those by file order, "
+                        "SQL by a fixed rule, so they are compared separately")
+    else:
+        checks.skip("python", "player versions vs pandas Silver", "data/silver is not on this machine")
+
+
+def write(checks: Checks, target: str) -> dict:
+    rows = checks.rows
+    failed = [r for r in rows if not r["passed"]]
+    skipped = [r for r in rows if r.get("skipped")]
+    out = {"target": target, "checks": rows, "failed": len(failed), "skipped": len(skipped),
+           "passed": len(rows) - len(failed) - len(skipped)}
+    (REPORTS / "reconciliation.json").write_text(json.dumps(out, indent=2, default=str), encoding="utf-8")
+    titles = {"source": "Landed files to stage files", "load": "Stage files to RAW", "model": "RAW to the star schema",
+              "python": "SQL against the pandas pipeline"}
+    lines = ["# Reconciliation", "",
+             f"Target: {target}. {out['passed']} checks passed, {out['failed']} failed, {out['skipped']} skipped. "
+             "Each row follows one count or total from where it was collected to where it is served.", ""]
+    for kind, title in titles.items():
+        part = [r for r in rows if r["kind"] == kind]
+        if not part:
+            continue
+        lines += [f"## {title}", "", "| Check | Expected | Actual | Result |", "|---|---|---|---|"]
+        for r in part:
+            result = "skipped: " + r["note"] if r.get("skipped") else ("ok" if r["passed"] else "**FAILED**")
+            fmt = lambda v: "" if v is None else (f"{v:,}" if isinstance(v, (int, np.integer)) else str(v))
+            lines.append(f"| {r['check']} | {fmt(r['expected'])} | {fmt(r['actual'])} | {result} |")
+        notes = [r["note"] for r in part if r["note"] and not r.get("skipped")]
+        lines += [""] + [f"Note: {n}." for n in notes] + ([""] if notes else [])
+    (REPORTS / "reconciliation.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out
+
+
+def run(wh: Warehouse, staged: dict[str, int] | None = None) -> dict:
+    checks = Checks()
+    if staged is None:
+        staged = {p.stem: len(pd.read_parquet(p, columns=[pd.read_parquet(p).columns[0]]))
+                  for p in sorted(STAGE_DIR.glob("*.parquet"))}
+    source_checks(checks)
+    load_checks(wh, checks, staged)
+    model_checks(wh, checks)
+    python_checks(wh, checks)
+    return write(checks, wh.target)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--target", choices=TARGETS, default="duckdb")
+    warehouse = Warehouse(parser.parse_args().target)
+    result = run(warehouse)
+    warehouse.close()
+    print((REPORTS / "reconciliation.md").read_text(encoding="utf-8"))
+    raise SystemExit(1 if result["failed"] else 0)

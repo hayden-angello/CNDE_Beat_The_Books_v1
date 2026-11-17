@@ -186,7 +186,13 @@ def disagreement_buckets(gold: pd.DataFrame) -> list[dict]:
 
 
 def player_match_sample(dim_market: pd.DataFrame) -> None:
-    """50 random matched player markets for a hand check against nflverse names."""
+    """50 random matched player markets for a hand check against nflverse names.
+
+    Written once: the committed file is the sample that was checked by hand, and drawing a new
+    one on every run would silently replace it with rows nobody has looked at.
+    """
+    if (REPORTS / "player_match_handcheck.csv").exists():
+        return
     dim_player = pd.read_parquet(SILVER / "dim_player.parquet")
     names = dim_player.drop_duplicates("gsis_id").set_index("gsis_id")["full_name"]
     matched = dim_market[dim_market["gsis_id"].notna()].drop_duplicates(["gsis_id", "game_id"])

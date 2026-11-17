@@ -1,0 +1,178 @@
+"""Write one parquet file per raw warehouse table to data/warehouse_stage/.
+
+Run: python -m warehouse.export      (after pipeline.silver and pipeline.gold)
+
+These files are the hand-off between the lake and the warehouse: they are uploaded to Cloud
+Storage and copied into Snowflake's RAW schema unchanged. Nothing here adds business logic.
+Each table is a source as collected (nflverse), or a source as parsed by pipeline.silver
+(Kalshi JSON, sportsbook JSON), or an output of the Python model. The step exists to give every
+table one stable schema: nflverse changes column types between seasons, and a warehouse COPY
+needs them fixed.
+
+Timestamps are written as UTC without a time zone so they mean the same thing in every engine.
+"""
+from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
+
+import argparse
+import logging
+
+import pandas as pd
+
+from ingest import LANDING, REPO_ROOT
+from pipeline import silver
+from warehouse import STAGE_DIR
+
+log = logging.getLogger("warehouse.export")
+
+SILVER = REPO_ROOT / "data" / "silver"
+GOLD = REPO_ROOT / "data" / "gold"
+FEATURES = REPO_ROOT / "data" / "features"
+BOARD_HISTORY = REPO_ROOT / "data" / "board" / "history"
+MENTIONS = GOLD / "fact_sentiment.parquet"
+
+ROSTER_COLS = ["season", "week", "game_type", "team", "gsis_id", "full_name", "position", "depth_chart_position",
+               "jersey_number", "status", "years_exp", "draft_number"]
+INJURY_COLS = ["season", "week", "game_type", "team", "gsis_id", "full_name", "position", "report_primary_injury",
+               "report_status", "practice_primary_injury", "practice_status"]
+PREDICTION_COLS = ["ticker", "model_prob", "baseline_prob", "vegas_prob", "model_mean_yards", "actual_yards",
+                   "p_active"]
+FEATURE_COLS = ["gsis_id", "game_id", "season", "week", "team", "position", "game_played", "played",
+                "gameday_inactive", "listed", "recent", "report_code", "practice_code", "depth_rank",
+                "p_active_friday", "p_active_pregame", "games_prior", "days_since_last", "targets_last4",
+                "targets_last8", "receiving_yards_last4", "receiving_yards_last8", "carries_last4", "carries_last8",
+                "rushing_yards_last4", "rushing_yards_last8", "target_share_last8"]
+GAME_PREDICTION_COLS = ["game_id", "model_home_prob", "baseline_home_prob", "model_margin", "model_total",
+                        "elo_home", "elo_away"]
+
+
+def utc_naive(frame: pd.DataFrame) -> pd.DataFrame:
+    """Timestamps as UTC wall-clock time with no zone attached, at microsecond precision."""
+    out = frame.copy()
+    for col in out.columns:
+        if isinstance(out[col].dtype, pd.DatetimeTZDtype):
+            out[col] = out[col].dt.tz_convert("UTC").dt.tz_localize(None)
+        if pd.api.types.is_datetime64_any_dtype(out[col]):
+            out[col] = out[col].astype("datetime64[us]")
+    return out
+
+
+def nfl_games() -> pd.DataFrame:
+    return pd.read_parquet(SILVER / "dim_game.parquet")
+
+
+def nfl_rosters_weekly() -> pd.DataFrame:
+    """Weekly rosters as published, from the first season the pipeline uses."""
+    rosters = silver.read_seasons("weekly_rosters")
+    rosters = rosters[rosters["gsis_id"].notna() & (rosters["season"] >= silver.FIRST_SEASON)][ROSTER_COLS].copy()
+    for col in ("jersey_number", "draft_number"):  # text in some seasons, numbers in others
+        rosters[col] = pd.to_numeric(rosters[col], errors="coerce")
+    return rosters.astype({"season": "int64", "week": "int64"})
+
+
+def nfl_player_stats() -> pd.DataFrame:
+    return pd.read_parquet(SILVER / "fact_player_game.parquet")
+
+
+def nfl_injuries() -> pd.DataFrame:
+    injuries = silver.read_seasons("injuries")
+    injuries = injuries[injuries["gsis_id"].notna() & (injuries["season"] >= silver.FIRST_SEASON)]
+    return injuries[INJURY_COLS].astype({"season": "int64", "week": "int64"})
+
+
+def kalshi_markets() -> pd.DataFrame:
+    """Kalshi markets as parsed and matched to games and players by pipeline.silver."""
+    markets = pd.read_parquet(SILVER / "dim_market.parquet")
+    for col in ("open_time", "close_time"):
+        markets[col] = pd.to_datetime(markets[col], utc=True, errors="coerce")
+    markets["volume_fp"] = pd.to_numeric(markets["volume_fp"], errors="coerce")
+    return markets.drop(columns=["season", "week", "kickoff_utc"])  # these belong to the game, not the market
+
+
+def kalshi_candles() -> pd.DataFrame:
+    """Hourly candles as collected: the derived mid and spread are recomputed in SQL."""
+    return pd.read_parquet(SILVER / "fact_market_price.parquet",
+                           columns=["ticker", "period_end_utc", "yes_bid", "yes_ask", "price_close", "volume",
+                                    "open_interest"])
+
+
+def model_market_predictions() -> pd.DataFrame:
+    return pd.read_parquet(GOLD / "gold_market_vs_model.parquet", columns=PREDICTION_COLS)
+
+
+def model_game_predictions() -> pd.DataFrame:
+    return pd.read_parquet(GOLD / "game_predictions.parquet", columns=GAME_PREDICTION_COLS)
+
+
+def model_player_features() -> pd.DataFrame:
+    """The slice of the model's feature table the warehouse needs: who played, and the headline inputs."""
+    return pd.read_parquet(FEATURES / "player_game.parquet", columns=FEATURE_COLS)
+
+
+def calendar_dates() -> pd.DataFrame:
+    """Every day from the first season through the end of next year: the seed for dim_date."""
+    days = pd.date_range(f"{silver.FIRST_SEASON}-01-01", f"{pd.Timestamp.now().year + 1}-12-31", freq="D")
+    return pd.DataFrame({"calendar_date": days.date})
+
+
+def odds_quotes() -> pd.DataFrame | None:
+    path = SILVER / "sportsbook_props.parquet"
+    if not path.exists():
+        return None
+    keep = ["fetched_at", "event_id", "game_id", "book", "market", "family", "is_alt", "gsis_id", "player_name",
+            "line", "over_price", "under_price"]
+    return pd.read_parquet(path, columns=keep)
+
+
+def board_picks() -> pd.DataFrame | None:
+    """Every saved edge board, one row per contract, stamped with the board it came from."""
+    files = sorted(BOARD_HISTORY.glob("board_*.csv")) if BOARD_HISTORY.exists() else []
+    if not files:
+        return None
+    frames = [pd.read_csv(f, parse_dates=["kickoff_utc", "fetched_at"]).assign(board_id=f.stem) for f in files]
+    picks = pd.concat(frames, ignore_index=True)
+    picks["flags"] = picks["flags"].fillna("")
+    return picks
+
+
+def bluesky_team_mentions() -> pd.DataFrame | None:
+    return pd.read_parquet(MENTIONS) if MENTIONS.exists() else None
+
+
+# raw table name -> builder; a builder returns None when its source has not been collected yet
+TABLES = {
+    "nfl_games": nfl_games,
+    "nfl_rosters_weekly": nfl_rosters_weekly,
+    "nfl_player_stats": nfl_player_stats,
+    "nfl_injuries": nfl_injuries,
+    "kalshi_markets": kalshi_markets,
+    "kalshi_candles": kalshi_candles,
+    "calendar_dates": calendar_dates,
+    "model_player_features": model_player_features,
+    "model_market_predictions": model_market_predictions,
+    "model_game_predictions": model_game_predictions,
+    "odds_quotes": odds_quotes,
+    "board_picks": board_picks,
+    "bluesky_team_mentions": bluesky_team_mentions,
+}
+
+
+def export_all() -> dict[str, int]:
+    """Write every stage file and return its row count (the first number each load is checked against)."""
+    STAGE_DIR.mkdir(parents=True, exist_ok=True)
+    counts = {}
+    for name, build in TABLES.items():
+        frame = build()
+        if frame is None:
+            log.info("%-26s skipped: source not collected yet", name)
+            continue
+        frame = utc_naive(frame)
+        frame.to_parquet(STAGE_DIR / f"{name}.parquet", index=False)
+        counts[name] = len(frame)
+        log.info("%-26s %9d rows, %d columns", name, len(frame), frame.shape[1])
+    return counts
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    export_all()

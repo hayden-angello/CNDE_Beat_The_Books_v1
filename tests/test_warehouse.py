@@ -1,0 +1,223 @@
+"""The warehouse SQL on a hand-built league small enough to check by eye, then on the real data."""
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from warehouse import REPORTS, STAGE_DIR, build, export, queries
+from warehouse.engine import Warehouse, statements
+
+KICKOFF = pd.Timestamp("2026-09-13 17:00")
+PLAYED, UPCOMING = "2026_01_AAA_BBB", "2026_06_CCC_BBB"
+
+
+def roster(gsis, name, team, weeks, status="ACT", jersey=11.0):
+    return [{"season": 2026, "week": w, "game_type": "REG", "team": team, "gsis_id": gsis, "full_name": name,
+             "position": "WR", "depth_chart_position": "WR", "jersey_number": jersey, "status": status,
+             "years_exp": 3.0, "draft_number": 40.0} for w in weeks]
+
+
+def stat_line(gsis, team, opponent, rec_yards):
+    return {"gsis_id": gsis, "player_display_name": gsis, "position": "WR", "season": 2026, "week": 1,
+            "season_type": "REG", "game_id": PLAYED, "team": team, "opponent_team": opponent, "carries": 1,
+            "rushing_yards": 5, "rushing_epa": 0.1, "receptions": 5, "targets": 8, "receiving_yards": rec_yards,
+            "receiving_epa": 1.0, "attempts": 0, "passing_yards": 0}
+
+
+def market(ticker, family, threshold, gsis, opened, outcome):
+    return {"ticker": ticker, "event_ticker": "E1", "series": "S", "family": family, "tier": "live",
+            "game_id": PLAYED, "side_team": "BBB" if gsis is None else None, "player_name": gsis,
+            "jersey_number": 11.0, "player_team": "AAA", "gsis_id": gsis, "match_method": "exact",
+            "threshold": threshold, "strike_type": "greater", "open_time": opened,
+            "close_time": KICKOFF + pd.Timedelta(hours=4), "result": "yes" if outcome else "no",
+            "outcome": outcome, "volume_fp": 100.0, "title": ticker}
+
+
+def candle(ticker, hours_from_kickoff, bid, ask, volume):
+    return {"ticker": ticker, "period_end_utc": KICKOFF + pd.Timedelta(hours=hours_from_kickoff), "yes_bid": bid,
+            "yes_ask": ask, "price_close": None, "volume": volume, "open_interest": 1.0}
+
+
+def quote(game, gsis, line, over, under, fetched):
+    return {"fetched_at": pd.Timestamp(fetched), "event_id": "e", "game_id": game, "book": "draftkings",
+            "market": "player_reception_yds", "family": "rec_yds", "is_alt": False, "gsis_id": gsis,
+            "player_name": gsis, "line": line, "over_price": over, "under_price": under}
+
+
+def pick(game, gsis, line, side, price):
+    breakeven = -price / (-price + 100) if price < 0 else 100 / (price + 100)
+    return {"kickoff_utc": KICKOFF, "game_id": game, "full_name": gsis, "team": "AAA", "opponent": "BBB",
+            "position": "WR", "family": "rec_yds", "book": "draftkings", "is_alt": False, "line": line, "side": side,
+            "price": float(price), "breakeven": breakeven, "model_p_side": breakeven + 0.05, "edge": 0.05,
+            "flags": "" if side == "under" else "model overs lost in the backtest", "model_yards": 60.0,
+            "market_p_over": 0.5, "model_p_over": 0.5, "over_price": -110.0, "under_price": -110.0, "p_active": 0.99,
+            "information": "friday", "report_code": 0, "depth_rank": 1.0, "games_prior": 30.0,
+            "days_since_last": 7.0, "fetched_at": pd.Timestamp("2026-09-12 18:00"), "gsis_id": gsis,
+            "board_id": "board_20260912T1800Z"}
+
+
+def status(gsis, game, played, game_played=True):
+    row = {col: 0.0 for col in export.FEATURE_COLS}
+    row.update({"gsis_id": gsis, "game_id": game, "season": 2026, "week": 1, "team": "AAA", "position": "WR",
+                "game_played": game_played, "played": played, "listed": True, "recent": True})
+    return row
+
+
+@pytest.fixture()
+def league(tmp_path, monkeypatch):
+    """Two games, one played; a receiver traded after week 4; one ladder and one game market."""
+    games = pd.DataFrame({
+        "game_id": [PLAYED, UPCOMING], "season": 2026, "game_type": "REG", "week": [1, 6],
+        "gameday": ["2026-09-13", "2026-10-18"], "kickoff_utc": [KICKOFF, pd.Timestamp("2026-10-18 17:00")],
+        "away_team": ["AAA", "CCC"], "home_team": ["BBB", "BBB"], "away_score": [17.0, np.nan],
+        "home_score": [20.0, np.nan], "result": [3.0, np.nan], "total": [37.0, np.nan], "home_win": [1.0, np.nan],
+        "spread_line": [2.5, 1.0], "total_line": [44.5, 41.5], "home_moneyline": [-140.0, -115.0],
+        "away_moneyline": [120.0, -105.0], "vegas_home_prob": [0.57, 0.51], "away_rest": 7, "home_rest": 7,
+        "div_game": 0, "roof": "outdoors"})
+    rosters = pd.DataFrame(
+        roster("00-1", "Traded Receiver", "AAA", range(1, 5)) + roster("00-1", "Traded Receiver", "AAA", [5], "CUT")
+        + roster("00-1", "Traded Receiver", "CCC", [5, 6]) + roster("00-2", "Steady Receiver", "BBB", range(1, 7))
+        + roster("00-4", "Healthy Scratch", "AAA", range(1, 7)) + roster("", "No Id", "AAA", [1]))
+    tables = {
+        "calendar_dates": pd.DataFrame({"calendar_date": pd.date_range("2026-09-01", "2026-10-31").date}),
+        "nfl_games": games, "nfl_rosters_weekly": rosters,
+        "nfl_player_stats": pd.DataFrame([stat_line("00-1", "AAA", "BBB", 80), stat_line("00-2", "BBB", "AAA", 40),
+                                          stat_line("00-9", "AAA", "BBB", 12)]),
+        "nfl_injuries": pd.DataFrame([{"season": 2026, "week": 1, "game_type": "REG", "team": "AAA", "gsis_id": "00-4",
+                                       "full_name": "Healthy Scratch", "position": "WR",
+                                       "report_primary_injury": "Knee", "report_status": "Questionable",
+                                       "practice_primary_injury": "Knee",
+                                       "practice_status": "Limited Participation in Practice"}]),
+        "kalshi_markets": pd.DataFrame([
+            market("REC50", "rec_yds", 49.5, "00-1", KICKOFF - pd.Timedelta(days=3), 1.0),
+            market("REC100", "rec_yds", 99.5, "00-1", KICKOFF + pd.Timedelta(hours=1), 0.0),   # added in-game
+            market("WIN", "game_winner", np.nan, None, KICKOFF - pd.Timedelta(days=3), 1.0)]),
+        "kalshi_candles": pd.DataFrame([
+            candle("REC50", -2, 0.40, 0.44, 10.0), candle("REC50", -1, 0.50, 0.56, 5.0),
+            candle("REC50", 0, 0.52, 0.58, 7.0), candle("REC50", 1, 0.90, 0.95, 100.0),
+            candle("REC100", 1, 0.10, 0.12, 3.0), candle("WIN", -4, 0.60, 0.80, 50.0)]),
+        "model_market_predictions": pd.DataFrame({"ticker": ["REC50", "WIN"], "model_prob": [0.7, 0.6],
+                                                  "baseline_prob": [0.6, 0.55], "vegas_prob": [np.nan, 0.57],
+                                                  "model_mean_yards": [62.0, np.nan], "actual_yards": [80.0, np.nan],
+                                                  "p_active": [1.0, np.nan]}),
+        "model_game_predictions": pd.DataFrame({c: [0.5] for c in export.GAME_PREDICTION_COLS}).assign(game_id=PLAYED),
+        "model_player_features": pd.DataFrame([status("00-1", PLAYED, True), status("00-2", PLAYED, True),
+                                               status("00-4", PLAYED, False),
+                                               status("00-1", UPCOMING, False, game_played=False)]),
+        "odds_quotes": pd.DataFrame([quote(PLAYED, "00-1", 60.5, -110, -110, "2026-09-13 15:00"),
+                                     quote(UPCOMING, "00-1", 60.5, -110, -110, "2026-10-17 12:00"),
+                                     quote(UPCOMING, "00-1", 60.5, -130, 100, "2026-10-18 16:00")]),
+        "board_picks": pd.DataFrame([pick(PLAYED, "00-1", 60.5, "over", 120), pick(PLAYED, "00-1", 80.0, "under", -110),
+                                     pick(PLAYED, "00-2", 45.5, "over", -110), pick(PLAYED, "00-4", 20.5, "under", -110),
+                                     pick(UPCOMING, "00-1", 60.5, "under", -110)]),
+    }
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    for name, frame in tables.items():
+        export.utc_naive(frame).to_parquet(stage / f"{name}.parquet", index=False)
+    monkeypatch.setattr(build, "STAGE_DIR", stage)
+    wh = Warehouse("duckdb", tmp_path / "test.duckdb")
+    loaded = build.load_raw(wh)
+    steps = build.run_layers(wh, set(loaded))
+    yield wh, steps
+    wh.close()
+
+
+def test_sql_files_split_into_statements_and_comment_only_parts_are_dropped():
+    parts = statements("-- header\nCREATE SCHEMA IF NOT EXISTS a;\n\n-- note\nSELECT 1;\n-- trailing\n")
+    assert parts == ["-- header\nCREATE SCHEMA IF NOT EXISTS a", "-- note\nSELECT 1"]
+
+
+def test_a_traded_player_gets_a_new_version_and_old_games_stay_with_the_old_team(league):
+    wh, _ = league
+    versions = wh.query("SELECT * FROM mart.dim_player WHERE gsis_id = '00-1' ORDER BY version")
+    assert versions["team_abbr"].tolist() == ["AAA", "CCC"]             # the week on two rosters went to the active one
+    assert versions["valid_from"].tolist() == [202601, 202605] and versions["valid_to"].tolist() == [202605, 999999]
+    assert versions["last_seen"].tolist() == [202604, 202606] and versions["is_current"].tolist() == [False, True]
+    assert wh.scalar("SELECT COUNT(*) FROM mart.dim_player WHERE gsis_id = '00-2'") == 1   # nothing changed: one row
+    assert wh.scalar("SELECT COUNT(*) FROM mart.dim_player WHERE gsis_id = ''") == 0
+    week_one = wh.query("SELECT f.gsis_id, f.player_key, p.team_abbr FROM mart.fact_player_game f "
+                        "LEFT JOIN mart.dim_player p ON p.player_key = f.player_key ORDER BY f.gsis_id")
+    teams = week_one.set_index("gsis_id")["team_abbr"]
+    assert teams["00-1"] == "AAA" and teams["00-2"] == "BBB" and pd.isna(teams["00-9"])
+    assert week_one.set_index("gsis_id")["player_key"]["00-9"] == -1    # never on a roster: the unknown member
+
+
+def test_snapshot_is_the_last_price_at_or_before_kickoff(league):
+    wh, _ = league
+    snap = wh.query("SELECT * FROM mart.fact_market_snapshot ORDER BY ticker").set_index("ticker")
+    assert list(snap.index) == ["REC50", "WIN"]                         # the in-game rung has no pre-kickoff price
+    rec = snap.loc["REC50"]
+    assert rec["market_prob"] == pytest.approx(0.55) and rec["spread"] == pytest.approx(0.06)
+    assert rec["volume_pre_kickoff"] == 22 and rec["snapshot_age_min"] == 0 and bool(rec["liquid"])
+    assert rec["brier_model"] == pytest.approx(0.09) and rec["brier_market"] == pytest.approx(0.2025)
+    assert rec["edge"] == pytest.approx(0.15)
+    assert not bool(snap.loc["WIN", "liquid"])                           # four hours old and 20 cents wide
+    opened = wh.query("SELECT ticker, opened_before_kickoff FROM mart.dim_market").set_index("ticker")
+    assert opened["opened_before_kickoff"].to_dict() == {"REC50": True, "REC100": False, "WIN": True}
+
+
+def test_quotes_keep_exact_prices_and_mark_each_books_closing_price(league):
+    wh, _ = league
+    quotes = wh.query("SELECT * FROM mart.fact_prop_quote WHERE game_id = '%s' ORDER BY fetched_at" % UPCOMING)
+    assert quotes["is_latest"].tolist() == [False, True]
+    last = quotes.iloc[1]
+    assert last["over_breakeven"] == pytest.approx(130 / 230) and last["under_breakeven"] == pytest.approx(0.5)
+    assert last["no_vig_over"] == pytest.approx((130 / 230) / (130 / 230 + 0.5))
+    assert last["minutes_to_kickoff"] == 60
+
+
+def test_picks_are_graded_by_the_books_rules_at_the_price_taken(league):
+    wh, _ = league
+    picks = wh.query("SELECT gsis_id, game_id, line, side, result, profit_units, actual_yards, clv, is_unflagged "
+                     "FROM mart.fact_pick ORDER BY game_id, gsis_id, line")
+    by_bet = {(r.game_id, r.gsis_id, r.line): r for r in picks.itertuples()}
+    won = by_bet[(PLAYED, "00-1", 60.5)]
+    assert won.result == "won" and won.profit_units == pytest.approx(1.2) and won.actual_yards == 80
+    assert won.clv == pytest.approx(110 / 210 - 100 / 220)             # +120 taken, the book closed at -110
+    assert by_bet[(PLAYED, "00-1", 80.0)].result == "push" and by_bet[(PLAYED, "00-1", 80.0)].profit_units == 0
+    assert by_bet[(PLAYED, "00-2", 45.5)].result == "lost" and by_bet[(PLAYED, "00-2", 45.5)].profit_units == -1
+    assert by_bet[(PLAYED, "00-4", 20.5)].result == "void" and by_bet[(PLAYED, "00-4", 20.5)].profit_units == 0
+    still_open = by_bet[(UPCOMING, "00-1", 60.5)]
+    assert still_open.result == "open" and pd.isna(still_open.profit_units)
+    card = queries.run(wh, "pick_scorecard").set_index("pick_type")
+    assert card.loc["Flagged: over", "won"] == 1 and card.loc["Flagged: over", "lost"] == 1
+    assert card.loc["Flagged: over", "profit_units"] == pytest.approx(0.2)
+
+
+def test_a_query_whose_source_is_not_collected_says_so(league):
+    wh, steps = league
+    assert any("bluesky_team_mentions" in step.get("skipped", "") for step in steps)
+    wh.run("DROP TABLE raw.odds_quotes")
+    with pytest.raises(LookupError, match="odds_quotes"):
+        queries.run(wh, "book_disagreement")
+
+
+def test_every_analysis_query_runs_and_states_its_question(league):
+    wh, _ = league
+    for name in queries.names():
+        assert len(queries.question(name)) > 40, name
+        queries.run(wh, name)                                            # correct SQL on both engines' dialect path
+
+
+@pytest.mark.skipif(not (STAGE_DIR / "kalshi_candles.parquet").exists(), reason="warehouse stage files not built")
+def test_real_build_reconciles_and_matches_the_committed_report(tmp_path):
+    wh = Warehouse("duckdb", tmp_path / "real.duckdb")
+    loaded = build.load_raw(wh)
+    build.run_layers(wh, set(loaded))
+    from warehouse import check
+
+    result = check.run(wh, loaded)
+    assert [c["check"] for c in result["checks"] if not c["passed"]] == []
+    committed = {(r["family"], r["season"]): r for r in json.loads(
+        (REPORTS / "market_eval.json").read_text(encoding="utf-8"))["headline"]}
+    in_sql = queries.run(wh, "model_vs_market")
+    for row in in_sql.itertuples():
+        season = "all" if pd.isna(row.season) else str(int(row.season))
+        report = committed[(row.family, season)]
+        assert row.markets == report["markets"] and row.games == report["games"]
+        assert round(row.brier_kalshi, 4) == report["brier_kalshi"]
+        assert round(row.brier_model, 4) == report["brier_model"]
+        assert round(row.brier_checkpoint, 4) == report["brier_checkpoint"]
+    wh.close()
