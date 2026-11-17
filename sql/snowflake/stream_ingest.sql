@@ -1,5 +1,6 @@
--- Snowflake only: the live streams from Cloud Storage into the warehouse. Run once after
+-- Snowflake only: the live streams from Cloud Storage into the warehouse. Run once, as MVM_LOADER, after
 -- cloud/snowflake_setup.sql (which creates the storage integration MVM_GCS). Replace <BUCKET>.
+-- Running since 17 Nov 2026 on gcs://cnde-btb-127429465661/landing/.
 --
 -- Two paths, chosen by size:
 --   * bluesky_nfl and kalshi_quotes are small. COPY INTO loads each new part once (Snowflake keeps
@@ -10,7 +11,7 @@
 USE DATABASE MARKET_VS_MODEL;
 USE SCHEMA RAW;
 
-CREATE FILE FORMAT IF NOT EXISTS JSONL_GZ TYPE = JSON COMPRESSION = GZIP STRIP_OUTER_ARRAY = FALSE;
+CREATE FILE FORMAT IF NOT EXISTS JSONL_GZ TYPE = JSON COMPRESSION = GZIP;
 CREATE STAGE IF NOT EXISTS STREAM_STAGE
     URL = 'gcs://<BUCKET>/landing/' STORAGE_INTEGRATION = MVM_GCS FILE_FORMAT = JSONL_GZ;
 

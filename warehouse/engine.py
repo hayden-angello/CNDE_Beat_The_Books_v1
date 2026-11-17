@@ -157,6 +157,6 @@ def connect_snowflake():
             raise SystemExit("Set SNOWFLAKE_PRIVATE_KEY_FILE, SNOWFLAKE_TOKEN or SNOWFLAKE_PASSWORD in .env.")
         params["password"] = secret
     conn = snowflake.connector.connect(**{k: v for k, v in params.items() if v})
-    conn.cursor().execute(f"CREATE DATABASE IF NOT EXISTS {params['database']}")
+    # the database is created once by an admin (cloud/snowflake_setup.sql); the loader role only uses it
     conn.cursor().execute(f"USE DATABASE {params['database']}")
     return conn
