@@ -119,3 +119,13 @@ def test_the_schema_refuses_rows_that_make_no_sense(conn):
         with pytest.raises(psycopg.errors.CheckViolation):
             conn.execute(bad)
         conn.rollback()
+
+
+def test_the_store_loads_from_stage_files_alone(conn, tmp_path):
+    games().to_parquet(tmp_path / "nfl_games.parquet")
+    rosters().assign(week=5).to_parquet(tmp_path / "nfl_rosters_weekly.parquet")
+    props().to_parquet(tmp_path / "odds_quotes.parquet")
+    picks().to_parquet(tmp_path / "board_picks.parquet")
+    first = store.load_from_stage(conn, tmp_path)
+    assert first["prop_quote"] == 2 and first["board_pick"] == 1 and first["player"] == 2
+    assert store.load_from_stage(conn, tmp_path) == first      # running it again changes nothing

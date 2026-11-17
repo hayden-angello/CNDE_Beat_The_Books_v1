@@ -208,6 +208,25 @@ def counts(conn) -> dict[str, int]:
     return {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}
 
 
+def load_from_stage(conn, stage_dir) -> dict[str, int]:
+    """Bring the store up to date from the warehouse stage files: what a cloud job has without the lake."""
+    stage_dir = Path(stage_dir)
+    apply_schema(conn)
+    games = pd.read_parquet(stage_dir / "nfl_games.parquet")
+    rosters = pd.read_parquet(stage_dir / "nfl_rosters_weekly.parquet")
+    upsert_reference(conn, games, rosters[rosters["season"] == rosters["season"].max()])
+    quotes = stage_dir / "odds_quotes.parquet"
+    if quotes.exists():
+        load_quotes(conn, pd.read_parquet(quotes))
+    picks = stage_dir / "board_picks.parquet"
+    if picks.exists():
+        frame = pd.read_parquet(picks)
+        for board_id, board in frame.groupby("board_id"):
+            load_boards(conn, board)
+    log.info("operational store from %s: %s", stage_dir, counts(conn))
+    return counts(conn)
+
+
 def load_all(conn) -> dict[str, int]:
     """Bring the store up to date from the files the collectors and the board have written."""
     from pipeline import silver
