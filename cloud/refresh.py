@@ -45,7 +45,8 @@ STEPS = {
 }
 NEEDS_ODDS = {"ingest.odds_api", "pipeline.odds", "pipeline.board"}  # skipped without a key
 AFTER_ODDS = {"pipeline.odds", "pipeline.board"}  # skipped when the odds pull failed
-AFTER_KALSHI = {"pipeline.silver", "pipeline.gold", "pipeline.results"}  # never rebuilt from a partial history
+AFTER_KALSHI = {"pipeline.silver", "pipeline.gold", "pipeline.results"}  # never rebuilt without the history
+KALSHI_HISTORY = REPO / "landing" / "kalshi" / "candles"
 
 
 def bucket():
@@ -108,7 +109,8 @@ def main(mode: str, sync: bool) -> int:
         pull_lake()
     since = time.time()  # files written after this are what the run produced
     have_key = bool(os.environ.get("ODDS_API_KEY"))
-    odds_ok, kalshi_ok, failures = True, True, []
+    odds_ok, failures = True, []
+    kalshi_ok = KALSHI_HISTORY.is_dir() and any(KALSHI_HISTORY.rglob("*.json"))
     for step in STEPS[mode]:
         module = step[1]
         if module in NEEDS_ODDS and not have_key:
@@ -118,12 +120,13 @@ def main(mode: str, sync: bool) -> int:
             log.warning("skipped %s: the odds pull failed, keeping the last board", module)
             continue
         if module in AFTER_KALSHI and not kalshi_ok:
-            log.warning("skipped %s: the Kalshi history is incomplete, keeping the last tables", module)
+            log.warning("skipped %s: no Kalshi history in the lake, keeping the last tables", module)
             continue
         if not run(step):
             failures.append(module)
             odds_ok = odds_ok and module != "ingest.odds_api"
-            kalshi_ok = kalshi_ok and module != "ingest.kalshi_backfill"
+            if module == "ingest.kalshi_backfill":  # Kalshi rate-limits cloud addresses on its history
+                log.warning("the Kalshi download was incomplete; the run goes on with the history it has")
         if sync:  # save after every step, so a timeout or a crash loses nothing already collected
             step_done = time.time()
             upload(changed_since(since), "lake/")
