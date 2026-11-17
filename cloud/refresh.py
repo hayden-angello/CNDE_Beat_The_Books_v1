@@ -1,0 +1,143 @@
+"""The scheduled refresh: one Cloud Run job that keeps the board and the warehouse current.
+
+Run (in the job, or anywhere with Google credentials):
+    python cloud/refresh.py --mode board     # stats + sportsbook props -> new edge board -> Snowflake
+    python cloud/refresh.py --mode close     # closing sportsbook prices just before kickoff -> Snowflake
+    python cloud/refresh.py --mode full      # weekly: also Kalshi markets and prices, Silver and Gold.
+                                             # On an empty lake this rebuilds everything from the sources.
+    python cloud/refresh.py --mode grade     # results only: stats -> Silver -> Snowflake (no credits spent)
+
+The container starts empty, so the lake lives in Cloud Storage under gs://$GCS_BUCKET/lake/: the run
+downloads it, runs the steps, and uploads only the files it created or changed. Stage files are also
+copied to gs://$GCS_BUCKET/stage/ and the build reports to gs://$GCS_BUCKET/reports/snowflake/.
+
+A step that fails is logged and the run carries on where that is safe: a failed odds pull skips the
+board (an empty board must never replace the last good one), but the warehouse still rebuilds.
+Settings: GCS_BUCKET, ODDS_API_KEY (Secret Manager, optional), SNOWFLAKE_* as in .env.example.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+LAKE_DIRS = ("landing", "data")  # what persists between runs
+SKIP = ("data/warehouse.duckdb", "data/warehouse_stage/")  # rebuilt every run, never synced
+log = logging.getLogger("refresh")
+
+NFLVERSE = ["-m", "ingest.nflverse"]  # re-downloads the current season, skips the rest
+ODDS = ["-m", "ingest.odds_api", "props"]
+STEPS = {
+    "grade": [NFLVERSE, ["-m", "pipeline.silver"]],
+    "board": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.features"],
+              ODDS + ["--max-credits", "80"], ["-m", "pipeline.odds"], ["-m", "pipeline.board"]],
+    "close": [ODDS + ["--hours", "3", "--max-credits", "40"], ["-m", "pipeline.odds"]],
+    "full": [NFLVERSE, ["-m", "ingest.kalshi_backfill", "markets"],
+             ["-m", "ingest.kalshi_backfill", "candles", "--tier", "historical", "--workers", "8", "--rate", "15"],
+             ["-m", "ingest.kalshi_backfill", "candles", "--tier", "live", "--workers", "8", "--rate", "15"],
+             ["-m", "pipeline.silver"], ["-m", "pipeline.gold"], ["-m", "pipeline.features"],
+             ["-m", "pipeline.results"]],
+}
+NEEDS_ODDS = {"ingest.odds_api", "pipeline.odds", "pipeline.board"}  # skipped without a key
+AFTER_ODDS = {"pipeline.odds", "pipeline.board"}  # skipped when the odds pull failed
+
+
+def bucket():
+    from google.cloud import storage
+
+    return storage.Client().bucket(os.environ["GCS_BUCKET"])
+
+
+def pull_lake() -> None:
+    """Download gs://BUCKET/lake/ into the working tree."""
+    from google.cloud.storage import transfer_manager
+
+    blobs = [b for b in bucket().list_blobs(prefix="lake/") if not b.name.endswith("/")]
+    names = [b.name.removeprefix("lake/") for b in blobs]
+    started = time.time()
+    results = transfer_manager.download_many_to_path(bucket(), names, destination_directory=str(REPO),
+                                                     blob_name_prefix="lake/", max_workers=32,
+                                                     worker_type=transfer_manager.THREAD)
+    failed = [n for n, r in zip(names, results) if isinstance(r, Exception)]
+    if failed:
+        raise RuntimeError(f"{len(failed)} lake files failed to download, e.g. {failed[:3]}")
+    log.info("lake: %d files down in %.0fs", len(names), time.time() - started)
+
+
+def changed_since(since: float) -> list[str]:
+    files = []
+    for top in LAKE_DIRS:
+        for path in (REPO / top).rglob("*"):
+            rel = path.relative_to(REPO).as_posix()
+            if path.is_file() and path.stat().st_mtime >= since and not rel.startswith(SKIP):
+                files.append(rel)
+    return files
+
+
+def upload(files: list[str], prefix: str, root: Path = REPO) -> None:
+    from google.cloud.storage import transfer_manager
+
+    if not files:
+        return
+    results = transfer_manager.upload_many_from_filenames(bucket(), files, source_directory=str(root),
+                                                          blob_name_prefix=prefix, max_workers=32,
+                                                          worker_type=transfer_manager.THREAD)
+    failed = [f for f, r in zip(files, results) if isinstance(r, Exception)]
+    if failed:
+        raise RuntimeError(f"{len(failed)} files failed to upload to {prefix}, e.g. {failed[:3]}")
+    log.info("uploaded %d files to gs://%s/%s", len(files), os.environ["GCS_BUCKET"], prefix)
+
+
+def run(args: list[str]) -> bool:
+    log.info("step: python %s", " ".join(args))
+    started = time.time()
+    ok = subprocess.run([sys.executable, *args], cwd=REPO).returncode == 0
+    log.info("step %s in %.0fs: python %s", "ok" if ok else "FAILED", time.time() - started, " ".join(args))
+    return ok
+
+
+def main(mode: str, sync: bool) -> int:
+    started = time.time()
+    if sync:
+        pull_lake()
+    since = time.time()  # files written after this are what the run produced
+    have_key = bool(os.environ.get("ODDS_API_KEY"))
+    odds_ok, failures = True, []
+    for step in STEPS[mode]:
+        module = step[1]
+        if module in NEEDS_ODDS and not have_key:
+            log.warning("skipped %s: no ODDS_API_KEY (create the odds-api-key secret, docs/cloud.md)", module)
+            continue
+        if module in AFTER_ODDS and not odds_ok:
+            log.warning("skipped %s: the odds pull failed, keeping the last board", module)
+            continue
+        if not run(step):
+            failures.append(module)
+            odds_ok = odds_ok and module != "ingest.odds_api"
+    if sync:  # save the lake before the warehouse step, so a Snowflake failure loses no collected data
+        upload(changed_since(since), "lake/")
+    if not run(["-m", "warehouse.build", "--target", "snowflake"]):
+        failures.append("warehouse.build")
+    if sync:
+        stage = REPO / "data" / "warehouse_stage"
+        upload(sorted(p.name for p in stage.glob("*.parquet")), "stage/", stage)
+        reports = REPO / "reports"
+        upload([n for n in ("reconciliation.md", "reconciliation.json", "warehouse_build.md",
+                            "warehouse_build.json") if (reports / n).exists()], "reports/snowflake/", reports)
+    log.info("refresh %s finished in %.0f min; failed steps: %s", mode, (time.time() - started) / 60,
+             ", ".join(failures) or "none")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--mode", choices=sorted(STEPS), default="board")
+    parser.add_argument("--no-sync", action="store_true", help="work on the local tree; no Cloud Storage")
+    options = parser.parse_args()
+    sys.exit(main(options.mode, not options.no_sync))

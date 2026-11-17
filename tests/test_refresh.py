@@ -1,0 +1,41 @@
+"""The scheduled refresh: which steps run, and that a failed odds pull never replaces the last board."""
+import importlib.util
+from pathlib import Path
+
+SPEC = importlib.util.spec_from_file_location("refresh", Path(__file__).resolve().parent.parent / "cloud" / "refresh.py")
+refresh = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(refresh)
+
+
+def fake_run(calls, failing=()):
+    def run(args):
+        calls.append(args[1])
+        return args[1] not in failing
+    return run
+
+
+def test_board_without_a_key_skips_the_odds_steps_but_still_builds(monkeypatch):
+    calls = []
+    monkeypatch.delenv("ODDS_API_KEY", raising=False)
+    monkeypatch.setattr(refresh, "run", fake_run(calls))
+    assert refresh.main("board", sync=False) == 0
+    assert "ingest.odds_api" not in calls and "pipeline.board" not in calls
+    assert calls[-1] == "warehouse.build"
+
+
+def test_a_failed_odds_pull_keeps_the_last_board(monkeypatch):
+    calls = []
+    monkeypatch.setenv("ODDS_API_KEY", "test")
+    monkeypatch.setattr(refresh, "run", fake_run(calls, failing={"ingest.odds_api"}))
+    assert refresh.main("board", sync=False) == 1
+    assert "pipeline.board" not in calls and "pipeline.odds" not in calls
+    assert calls[-1] == "warehouse.build"
+
+
+def test_every_mode_ends_with_the_warehouse(monkeypatch):
+    monkeypatch.setenv("ODDS_API_KEY", "test")
+    for mode in refresh.STEPS:
+        calls = []
+        monkeypatch.setattr(refresh, "run", fake_run(calls))
+        assert refresh.main(mode, sync=False) == 0
+        assert calls[-1] == "warehouse.build"

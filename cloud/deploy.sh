@@ -57,10 +57,57 @@ case "${1:-help}" in
       --no-allow-unauthenticated --memory 2Gi --cpu 1 --max-instances 1 --timeout 300 "${OLTP_FLAGS[@]}" \
       --set-secrets "$SECRETS" \
       --set-env-vars "WAREHOUSE_TARGET=snowflake,SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT:-FYQPVSG-MX47817},SNOWFLAKE_USER=MVM_SERVICE,SNOWFLAKE_ROLE=MVM_READER,SNOWFLAKE_WAREHOUSE=MVM_WH,SNOWFLAKE_DATABASE=MARKET_VS_MODEL,SNOWFLAKE_PRIVATE_KEY_FILE=/secrets/snowflake.p8" ;;
+  refresh)  # the scheduled refresh as a Cloud Run job (cloud/refresh.py); the lake lives in gs://BUCKET/lake/
+    SA="mvm-refresh@${GCP_PROJECT}.iam.gserviceaccount.com"
+    gcloud iam service-accounts describe "$SA" --project "$GCP_PROJECT" >/dev/null 2>&1 || \
+      gcloud iam service-accounts create mvm-refresh --project "$GCP_PROJECT" --display-name "Market vs. Model refresh"
+    gcloud storage buckets add-iam-policy-binding "gs://${GCS_BUCKET}" --member "serviceAccount:${SA}" \
+      --role roles/storage.objectAdmin >/dev/null
+    SECRETS="/secrets/snowflake.p8=snowflake-key:latest"
+    for secret in snowflake-key odds-api-key; do
+      gcloud secrets describe "$secret" --project "$GCP_PROJECT" >/dev/null 2>&1 || continue
+      gcloud secrets add-iam-policy-binding "$secret" --project "$GCP_PROJECT" --member "serviceAccount:${SA}" \
+        --role roles/secretmanager.secretAccessor >/dev/null
+    done
+    # the sportsbook key is optional: without it the job skips the odds steps (create it with docs/cloud.md)
+    gcloud secrets describe odds-api-key --project "$GCP_PROJECT" >/dev/null 2>&1 && \
+      SECRETS="${SECRETS},ODDS_API_KEY=odds-api-key:latest"
+    gcloud run jobs deploy mvm-refresh --project "$GCP_PROJECT" --region "$REGION" --source . \
+      --service-account "$SA" --cpu 2 --memory 4Gi --task-timeout 4h --max-retries 0 \
+      --command python --args cloud/refresh.py,--mode,board --set-secrets "$SECRETS" \
+      --set-env-vars "GCS_BUCKET=${GCS_BUCKET},SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT:-FYQPVSG-MX47817},SNOWFLAKE_USER=MVM_SERVICE,SNOWFLAKE_ROLE=MVM_LOADER,SNOWFLAKE_WAREHOUSE=MVM_WH,SNOWFLAKE_DATABASE=MARKET_VS_MODEL,SNOWFLAKE_PRIVATE_KEY_FILE=/secrets/snowflake.p8" ;;
+  schedule) # when the refresh runs (Chicago time). Board before each slate, closing prices before kickoff,
+            # Kalshi + grading Tuesday and Friday mornings. Four Cloud Scheduler jobs, a few cents a month.
+    SA="mvm-refresh@${GCP_PROJECT}.iam.gserviceaccount.com"
+    gcloud services enable cloudscheduler.googleapis.com --project "$GCP_PROJECT"
+    gcloud run jobs add-iam-policy-binding mvm-refresh --project "$GCP_PROJECT" --region "$REGION" \
+      --member "serviceAccount:${SA}" --role roles/run.invoker >/dev/null
+    URI="https://run.googleapis.com/v2/projects/${GCP_PROJECT}/locations/${REGION}/jobs/mvm-refresh:run"
+    while IFS='|' read -r name cron mode; do
+      body="{\"overrides\":{\"containerOverrides\":[{\"args\":[\"cloud/refresh.py\",\"--mode\",\"${mode}\"]}]}}"
+      verb=create; gcloud scheduler jobs describe "$name" --project "$GCP_PROJECT" --location "$REGION" \
+        >/dev/null 2>&1 && verb=update
+      gcloud scheduler jobs "$verb" http "$name" --project "$GCP_PROJECT" --location "$REGION" \
+        --schedule "$cron" --time-zone America/Chicago --http-method POST --uri "$URI" \
+        --headers Content-Type=application/json --message-body "$body" \
+        --oauth-service-account-email "$SA" >/dev/null && echo "$name: $cron ($mode)"
+    done <<'JOBS'
+mvm-board|0 9 * * 0,4|board
+mvm-close-night|15 18 * * 1,4|close
+mvm-close-sunday|0 11,14,18 * * 0|close
+mvm-full|0 6 * * 2,5|full
+JOBS
+    ;;
+  run)      # run the refresh now: cloud/deploy.sh run board|close|full|grade
+    gcloud run jobs execute mvm-refresh --project "$GCP_PROJECT" --region "$REGION" \
+      --args "cloud/refresh.py,--mode,${2:-board}" ;;
   status)
     gcloud storage du -s "gs://${GCS_BUCKET}" || true
     gcloud run services describe "$APP" --project "$GCP_PROJECT" --region "$REGION" --format 'value(status.url)' || true ;;
   teardown) # remove what costs credits; the bucket is kept unless you delete it yourself
+    for j in mvm-board mvm-close-night mvm-close-sunday mvm-full; do
+      gcloud scheduler jobs delete "$j" --project "$GCP_PROJECT" --location "$REGION" --quiet || true; done
+    gcloud run jobs delete mvm-refresh --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete "$APP" --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete mvm-capture --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     echo "Delete the Cloud SQL instance in the console, and the bucket with: gcloud storage rm -r gs://${GCS_BUCKET}" ;;

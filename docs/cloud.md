@@ -98,6 +98,37 @@ edge board without the flagged rows."
 
 `cloud/deploy.sh teardown`, delete the Cloud SQL instance, and suspend or drop the Snowflake warehouse.
 
+## The scheduled refresh
+
+`cloud/refresh.py` runs as the Cloud Run job `mvm-refresh` and keeps the board and the warehouse current
+with nobody at a laptop. The container starts empty: it downloads the lake from `gs://BUCKET/lake/`, runs
+the pipeline steps, uploads only what changed, rebuilds Snowflake as `MVM_LOADER` (with the reconciliation
+checks) and copies the stage files and the build reports to the bucket.
+
+| Mode | Steps | When (Chicago time) |
+|---|---|---|
+| `board` | nflverse, Silver, features, sportsbook props, the edge board, Snowflake | Thursday and Sunday 9:00 |
+| `close` | closing sportsbook prices for games in the next 3 hours, Snowflake | Mon and Thu 18:15; Sun 11:00, 14:00, 18:00 |
+| `full` | nflverse, Kalshi markets and prices, Silver, Gold, features, results, Snowflake | Tuesday and Friday 6:00 |
+| `grade` | nflverse, Silver, Snowflake (spends no credits) | by hand |
+
+```bash
+bash cloud/deploy.sh refresh          # build and deploy the job
+bash cloud/deploy.sh schedule         # the four Cloud Scheduler triggers above
+bash cloud/deploy.sh run full         # run one now; watch it under Cloud Run > Jobs
+```
+
+The sportsbook key lives in Secret Manager and nowhere else. Whoever holds the key creates the secret once
+in Cloud Shell, typing the key at the hidden prompt, then redeploys so the job picks it up:
+
+```bash
+read -rs KEY && printf '%s' "$KEY" | gcloud secrets create odds-api-key --data-file=- && unset KEY
+bash cloud/deploy.sh refresh
+```
+
+Without that secret the job still runs and simply skips the sportsbook steps. A failed odds pull never
+replaces the last good board. Each odds run refuses to spend more than 80 credits (40 for a closing pull).
+
 ## What is running (17 Nov 2026)
 
 | Piece | Where | How it signs in |
@@ -107,6 +138,7 @@ edge board without the flagged rows."
 | Snowflake warehouse | `MARKET_VS_MODEL` on account `FYQPVSG-MX47817`, warehouse `MVM_WH` | user `MVM_SERVICE`, key pair (private key in Secret Manager `snowflake-key`) |
 | Stream loads | Snowflake tasks `LOAD_STREAMS_EVERY_30_MIN`, `REFRESH_FIREHOSE_HOURLY` | role `MVM_LOADER` |
 | Dashboard `mvm-app` | Cloud Run, us-east1, private | service account `mvm-app`: Snowflake role `MVM_READER`; Cloud SQL client through the mounted socket, URL in Secret Manager `cloudsql-oltp-url` |
+| Refresh job `mvm-refresh` | Cloud Run job, four Cloud Scheduler triggers | service account `mvm-refresh`: bucket write, Snowflake `MVM_LOADER`, odds key from Secret Manager |
 | Operational store `mvm-oltp` | Cloud SQL for PostgreSQL 16, db-f1-micro, us-east1-c | user `mvm`, password in Secret Manager `cloudsql-mvm-password`, via the Auth Proxy (Cloud Shell) or the Cloud Run socket (dashboard) |
 | MCP server | `python -m mcp_server.server` with `WAREHOUSE_TARGET=snowflake`, `SNOWFLAKE_ROLE=MVM_READER` | same key pair, read-only role |
 
