@@ -1,0 +1,141 @@
+{
+  "bluesky": {
+    "parts": 41,
+    "events": 4617279,
+    "raw_gb": 2.762933896,
+    "gz_gb": 0.789698681,
+    "first": "2026-11-17T17:24:59.954934+00:00",
+    "last": "2026-11-17T20:05:31.233645+00:00",
+    "minutes_covered": 160,
+    "mean_events_per_second": 480.9665625,
+    "peak_events_per_second": 1132.8666666666666,
+    "peak_mb_per_minute": 41.105119,
+    "raw_gb_per_day_at_mean": 24.866405064000002,
+    "gz_gb_per_day_at_mean": 7.107288129000001,
+    "hourly": [
+      {
+        "hour_utc": "2026-11-17T17",
+        "events_per_second": 484.28,
+        "minutes": 35
+      },
+      {
+        "hour_utc": "2026-11-17T18",
+        "events_per_second": 482.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T19",
+        "events_per_second": 471.82,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T20",
+        "events_per_second": 548.96,
+        "minutes": 5
+      }
+    ]
+  },
+  "bluesky_nfl": {
+    "parts": 31,
+    "events": 22297,
+    "raw_gb": 0.00292941,
+    "gz_gb": 0.000742079,
+    "first": "2026-11-17T17:24:59.955400+00:00",
+    "last": "2026-11-17T20:00:40.901604+00:00",
+    "minutes_covered": 156,
+    "mean_events_per_second": 2.38215811965812,
+    "peak_events_per_second": 23.25,
+    "peak_mb_per_minute": 0.161982,
+    "raw_gb_per_day_at_mean": 0.027040707692307694,
+    "gz_gb_per_day_at_mean": 0.00684996,
+    "hourly": [
+      {
+        "hour_utc": "2026-11-17T17",
+        "events_per_second": 2.37,
+        "minutes": 35
+      },
+      {
+        "hour_utc": "2026-11-17T18",
+        "events_per_second": 2.41,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T19",
+        "events_per_second": 2.37,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T20",
+        "events_per_second": 1.35,
+        "minutes": 1
+      }
+    ]
+  },
+  "kalshi_market_details": {
+    "parts": 7,
+    "events": 799,
+    "raw_gb": 0.001931736,
+    "gz_gb": 7.5743e-05,
+    "first": "2026-11-17T17:24:59.956038+00:00",
+    "last": "2026-11-17T19:25:19.211556+00:00",
+    "minutes_covered": 5,
+    "mean_events_per_second": 2.6633333333333336,
+    "peak_events_per_second": 3.316666666666667,
+    "peak_mb_per_minute": 0.479979,
+    "raw_gb_per_day_at_mean": 0.556339968,
+    "gz_gb_per_day_at_mean": 0.021813983999999998,
+    "hourly": [
+      {
+        "hour_utc": "2026-11-17T17",
+        "events_per_second": 3.32,
+        "minutes": 1
+      },
+      {
+        "hour_utc": "2026-11-17T18",
+        "events_per_second": 2.5,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-17T19",
+        "events_per_second": 2.5,
+        "minutes": 2
+      }
+    ]
+  },
+  "kalshi_quotes": {
+    "parts": 31,
+    "events": 166533,
+    "raw_gb": 0.05926048,
+    "gz_gb": 0.004552271,
+    "first": "2026-11-17T17:24:59.955754+00:00",
+    "last": "2026-11-17T20:00:40.902923+00:00",
+    "minutes_covered": 156,
+    "mean_events_per_second": 17.79198717948718,
+    "peak_events_per_second": 20.0,
+    "peak_mb_per_minute": 0.427352,
+    "raw_gb_per_day_at_mean": 0.5470198153846154,
+    "gz_gb_per_day_at_mean": 0.04202096307692308,
+    "hourly": [
+      {
+        "hour_utc": "2026-11-17T17",
+        "events_per_second": 13.27,
+        "minutes": 35
+      },
+      {
+        "hour_utc": "2026-11-17T18",
+        "events_per_second": 18.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T19",
+        "events_per_second": 20.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T20",
+        "events_per_second": 15.0,
+        "minutes": 1
+      }
+    ]
+  }
+}
