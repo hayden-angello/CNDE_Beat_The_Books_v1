@@ -1,8 +1,8 @@
 # Running it in the cloud
 
 The pipeline is built to run on Google Cloud and Snowflake free tiers. Nothing here needs a paid upgrade.
-**These steps are written but have not been run against the team's accounts yet.** Run them in order; each is
-safe to repeat. Settings go in `.env` (see `.env.example`); nothing secret is ever committed or printed.
+As of 17 Nov 2026 every step below has been run in project `project-6ce17250-dd85-46ca-858` and Snowflake
+account `FYQPVSG-MX47817`. Each is safe to repeat. Settings go in `.env` (see `.env.example`); nothing secret is ever committed or printed.
 
 ## 0. The live capture (running since 17 Nov 2026)
 
@@ -97,3 +97,18 @@ edge board without the flagged rows."
 ## When the course ends
 
 `cloud/deploy.sh teardown`, delete the Cloud SQL instance, and suspend or drop the Snowflake warehouse.
+
+## What is running (17 Nov 2026)
+
+| Piece | Where | How it signs in |
+|---|---|---|
+| Capture service `mvm-capture` | Cloud Run, us-east1, always on | service account `mvm-capture` (bucket write only) |
+| Landing bucket | `gs://cnde-btb-127429465661` (`landing/`, `stage/`) | IAM |
+| Snowflake warehouse | `MARKET_VS_MODEL` on account `FYQPVSG-MX47817`, warehouse `MVM_WH` | user `MVM_SERVICE`, key pair (private key in Secret Manager `snowflake-key`) |
+| Stream loads | Snowflake tasks `LOAD_STREAMS_EVERY_30_MIN`, `REFRESH_FIREHOSE_HOURLY` | role `MVM_LOADER` |
+| Dashboard `mvm-app` | Cloud Run, us-east1, private | service account `mvm-app`, Snowflake role `MVM_READER` |
+| Operational store `mvm-oltp` | Cloud SQL for PostgreSQL 16, db-f1-micro | user `mvm`, password in Secret Manager `cloudsql-mvm-password`, via the Auth Proxy |
+
+To open the dashboard: in Cloud Shell, `gcloud run services proxy mvm-app --region us-east1 --port 8080`, then
+Web Preview on port 8080. To rebuild the warehouse: in Cloud Shell, `cd ~/btb && python3 -m warehouse.build
+--target snowflake --skip-export` (the `.env` there points at the key file; it holds no secret).
