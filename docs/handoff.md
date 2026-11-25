@@ -174,8 +174,8 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     `sql/snowflake/stream_ingest.sql`, and rebuilt the warehouse with a refresh run.
   - Teammates' Snowflake users must be created again in the new account (section 2).
   - Added Aidan: Google Cloud **Editor** on the project (aidanjlong9@gmail.com), and Snowflake user
-    `AIDAN_LONG` with `MVM_READER` + `MVM_LOADER`. Hayden sets his first Snowflake password and adds him
-    on GitHub.
+    `AIDAN_LONG` with `MVM_READER` + `MVM_LOADER`. Hayden sent the GitHub invite and his temporary
+    Snowflake password (Nov 25).
 
 ### Next up: Aidan (start here)
 
