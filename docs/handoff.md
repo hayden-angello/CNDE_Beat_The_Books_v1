@@ -41,7 +41,7 @@ member speaks.
 |---|---|---|
 | GitHub `hayden-angello/CNDE_Beat_The_Books_v1` | read and push code | Repo → Settings → Collaborators → add GitHub username (Write) |
 | Google Cloud project `project-6ce17250-dd85-46ca-858` | Cloud Shell, logs, deploys | IAM → Grant access → their Google email. **Viewer** to look around; **Editor** to deploy. Don't grant Owner or billing roles. |
-| Snowflake account `FYQPVSG-MX47817` | query and build the warehouse | Admin → Users → create a user for them, then `GRANT ROLE MVM_READER TO USER <name>;` (add `MVM_LOADER` for anyone rebuilding the warehouse) |
+| Snowflake account `PSBXEVH-YD10556` | query and build the warehouse | Admin → Users → create a user for them, then `GRANT ROLE MVM_READER TO USER <name>;` (add `MVM_LOADER` for anyone rebuilding the warehouse) |
 
 **Signing in:**
 - **Google Cloud:** do cloud work in **Cloud Shell** (shell.cloud.google.com, with the project selected).
@@ -55,7 +55,7 @@ member speaks.
     `SNOWFLAKE_ROLE=MVM_LOADER`, and leave `SNOWFLAKE_STAGE` empty.
 - **Snowflake by hand (Snowsight):**
   - Snowflake has no "projects". The project is the database `MARKET_VS_MODEL` in Hayden's account
-    (`FYQPVSG-MX47817`), run on the warehouse `MVM_WH`.
+    (`PSBXEVH-YD10556`), run on the warehouse `MVM_WH`.
   - You get a **user in Hayden's account**, separate from any Snowflake account of your own. Hayden sends
     you the account's sign-in link, your username and a temporary password; you set your own password
     the first time you sign in. The Snowflake sign-in page can switch between your accounts.
@@ -166,3 +166,10 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - Open:
     - Check that execution finished; a non-zero exit only from `ingest.kalshi_backfill` is expected.
     - Odds key secret.
+- **Nov 25 (Hayden's Claude):**
+  - The first Snowflake account's trial ended. Moved to a new account, `PSBXEVH-YD10556` (AWS us-east-2,
+    trial runs past Dec 11).
+  - Nothing was copied across: ran `cloud/snowflake_setup.sql`, granted the new account's Google service
+    account read access to the bucket, reused the same service-user key, reloaded the streams with
+    `sql/snowflake/stream_ingest.sql`, and rebuilt the warehouse with a refresh run.
+  - Teammates' Snowflake users must be created again in the new account (section 2).

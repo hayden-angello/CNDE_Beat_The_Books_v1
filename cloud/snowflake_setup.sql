@@ -1,4 +1,6 @@
--- One-time Snowflake setup, as run on 17 Nov 2026 in account FYQPVSG-MX47817 (AWS us-east-2) as ACCOUNTADMIN.
+-- One-time Snowflake setup, as run on 17 Nov 2026 in the first account and again on 25 Nov in PSBXEVH-YD10556
+-- (AWS us-east-2) as ACCOUNTADMIN, after the first account's trial ended. A new account only needs this file,
+-- the bucket grant it prints, and a refresh run: everything in Snowflake is rebuilt from Cloud Storage.
 -- Safe to run again. Nothing here stores a secret: the service user signs in with a key pair whose
 -- private half lives only in Google Secret Manager (secret "snowflake-key").
 

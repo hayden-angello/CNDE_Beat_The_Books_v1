@@ -2,7 +2,7 @@
 
 The pipeline is built to run on Google Cloud and Snowflake free tiers. Nothing here needs a paid upgrade.
 As of 17 Nov 2026 every step below has been run in project `project-6ce17250-dd85-46ca-858` and Snowflake
-account `FYQPVSG-MX47817`. Each is safe to repeat. Settings go in `.env` (see `.env.example`); nothing secret is ever committed or printed.
+account `PSBXEVH-YD10556`. Each is safe to repeat. Settings go in `.env` (see `.env.example`); nothing secret is ever committed or printed.
 
 ## 0. The live capture (running since 17 Nov 2026)
 
@@ -139,7 +139,7 @@ replaces the last good board. Each odds run refuses to spend more than 80 credit
 |---|---|---|
 | Capture service `mvm-capture` | Cloud Run, us-east1, always on | service account `mvm-capture` (bucket write only) |
 | Landing bucket | `gs://cnde-btb-127429465661` (`landing/`, `stage/`) | IAM |
-| Snowflake warehouse | `MARKET_VS_MODEL` on account `FYQPVSG-MX47817`, warehouse `MVM_WH` | user `MVM_SERVICE`, key pair (private key in Secret Manager `snowflake-key`) |
+| Snowflake warehouse | `MARKET_VS_MODEL` on account `PSBXEVH-YD10556`, warehouse `MVM_WH` | user `MVM_SERVICE`, key pair (private key in Secret Manager `snowflake-key`) |
 | Stream loads | Snowflake tasks `LOAD_STREAMS_EVERY_30_MIN`, `REFRESH_FIREHOSE_HOURLY` | role `MVM_LOADER` |
 | Dashboard `mvm-app` | Cloud Run, us-east1, private | service account `mvm-app`: Snowflake role `MVM_READER`; Cloud SQL client through the mounted socket, URL in Secret Manager `cloudsql-oltp-url` |
 | Refresh job `mvm-refresh` | Cloud Run job, four Cloud Scheduler triggers | service account `mvm-refresh`: bucket write, Snowflake `MVM_LOADER`, odds key from Secret Manager |

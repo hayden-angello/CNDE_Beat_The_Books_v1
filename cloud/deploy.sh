@@ -56,7 +56,7 @@ case "${1:-help}" in
     gcloud run deploy "$APP" --project "$GCP_PROJECT" --region "$REGION" --source . --service-account "$SA" \
       --no-allow-unauthenticated --memory 2Gi --cpu 1 --max-instances 1 --timeout 300 "${OLTP_FLAGS[@]}" \
       --set-secrets "$SECRETS" \
-      --set-env-vars "WAREHOUSE_TARGET=snowflake,SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT:-FYQPVSG-MX47817},SNOWFLAKE_USER=MVM_SERVICE,SNOWFLAKE_ROLE=MVM_READER,SNOWFLAKE_WAREHOUSE=MVM_WH,SNOWFLAKE_DATABASE=MARKET_VS_MODEL,SNOWFLAKE_PRIVATE_KEY_FILE=/secrets/snowflake.p8" ;;
+      --set-env-vars "WAREHOUSE_TARGET=snowflake,SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT:-PSBXEVH-YD10556},SNOWFLAKE_USER=MVM_SERVICE,SNOWFLAKE_ROLE=MVM_READER,SNOWFLAKE_WAREHOUSE=MVM_WH,SNOWFLAKE_DATABASE=MARKET_VS_MODEL,SNOWFLAKE_PRIVATE_KEY_FILE=/secrets/snowflake.p8" ;;
   refresh)  # the scheduled refresh as a Cloud Run job (cloud/refresh.py); the lake lives in gs://BUCKET/lake/
     SA="mvm-refresh@${GCP_PROJECT}.iam.gserviceaccount.com"
     gcloud iam service-accounts describe "$SA" --project "$GCP_PROJECT" >/dev/null 2>&1 || \
@@ -75,7 +75,7 @@ case "${1:-help}" in
     gcloud run jobs deploy mvm-refresh --project "$GCP_PROJECT" --region "$REGION" --source . \
       --service-account "$SA" --cpu 2 --memory 4Gi --task-timeout 4h --max-retries 0 \
       --command python --args cloud/refresh.py,--mode,board --set-secrets "$SECRETS" \
-      --set-env-vars "GCS_BUCKET=${GCS_BUCKET},SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT:-FYQPVSG-MX47817},SNOWFLAKE_USER=MVM_SERVICE,SNOWFLAKE_ROLE=MVM_LOADER,SNOWFLAKE_WAREHOUSE=MVM_WH,SNOWFLAKE_DATABASE=MARKET_VS_MODEL,SNOWFLAKE_PRIVATE_KEY_FILE=/secrets/snowflake.p8" ;;
+      --set-env-vars "GCS_BUCKET=${GCS_BUCKET},SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT:-PSBXEVH-YD10556},SNOWFLAKE_USER=MVM_SERVICE,SNOWFLAKE_ROLE=MVM_LOADER,SNOWFLAKE_WAREHOUSE=MVM_WH,SNOWFLAKE_DATABASE=MARKET_VS_MODEL,SNOWFLAKE_PRIVATE_KEY_FILE=/secrets/snowflake.p8" ;;
   schedule) # when the refresh runs (Chicago time). Board before each slate, closing prices before kickoff,
             # Kalshi + grading Tuesday and Friday mornings. Four Cloud Scheduler jobs, a few cents a month.
     SA="mvm-refresh@${GCP_PROJECT}.iam.gserviceaccount.com"
