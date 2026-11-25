@@ -6,6 +6,8 @@ Run (in the job, or anywhere with Google credentials):
     python cloud/refresh.py --mode full      # weekly: also Kalshi markets and prices, Silver and Gold.
                                              # On an empty lake this rebuilds everything from the sources.
     python cloud/refresh.py --mode grade     # results only: stats -> Silver -> Snowflake (no credits spent)
+    python cloud/refresh.py --mode rebuild   # everything from the lake, no Kalshi or sportsbook calls
+                                             # (a new Snowflake account, or after a schema change)
 
 The container starts empty, so the lake lives in Cloud Storage under gs://$GCS_BUCKET/lake/: the run
 downloads it, runs the steps, and uploads only the files it created or changed. Stage files are also
@@ -37,6 +39,8 @@ STEPS = {
     "board": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.features"],
               ODDS + ["--max-credits", "80"], ["-m", "pipeline.odds"], ["-m", "pipeline.board"]],
     "close": [ODDS + ["--hours", "3", "--max-credits", "40"], ["-m", "pipeline.odds"]],
+    "rebuild": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.gold"], ["-m", "pipeline.features"],
+                ["-m", "pipeline.results"]],
     "full": [NFLVERSE, ["-m", "ingest.kalshi_backfill", "markets"],
              ["-m", "ingest.kalshi_backfill", "candles", "--tier", "historical", "--workers", "4"],
              ["-m", "ingest.kalshi_backfill", "candles", "--tier", "live", "--workers", "4"],

@@ -111,6 +111,7 @@ checks) and copies the stage files and the build reports to the bucket.
 | `close` | closing sportsbook prices for games in the next 3 hours, Snowflake | Mon and Thu 18:15; Sun 11:00, 14:00, 18:00 |
 | `full` | nflverse, Kalshi markets and prices, Silver, Gold, features, results, Snowflake | Tuesday and Friday 6:00 |
 | `grade` | nflverse, Silver, Snowflake (spends no credits) | by hand |
+| `rebuild` | nflverse, Silver, Gold, features, results, Snowflake; no Kalshi or sportsbook calls | by hand: a new Snowflake account |
 
 ```bash
 bash cloud/deploy.sh refresh          # build and deploy the job
