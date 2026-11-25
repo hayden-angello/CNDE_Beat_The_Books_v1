@@ -173,3 +173,30 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     account read access to the bucket, reused the same service-user key, reloaded the streams with
     `sql/snowflake/stream_ingest.sql`, and rebuilt the warehouse with a refresh run.
   - Teammates' Snowflake users must be created again in the new account (section 2).
+  - Added Aidan: Google Cloud **Editor** on the project (aidanjlong9@gmail.com), and Snowflake user
+    `AIDAN_LONG` with `MVM_READER` + `MVM_LOADER`. Hayden sets his first Snowflake password and adds him
+    on GitHub.
+
+### Next up: Aidan (start here)
+
+1. **Get in:**
+   - Accept the GitHub invite, then `git clone https://github.com/hayden-angello/CNDE_Beat_The_Books_v1`.
+   - Open Cloud Shell on project `project-6ce17250-dd85-46ca-858` and clone the repo there as `~/btb`.
+   - Sign in to Snowflake at `https://app.snowflake.com/psbxevh/yd10556` as `AIDAN_LONG`, with the
+     temporary password from Hayden.
+2. **Check the rebuild run Hayden's Claude started on Nov 25:**
+   - Cloud Run → Jobs → `mvm-refresh` → Executions; the newest run is mode `rebuild`.
+   - Green: the warehouse and dashboard are back on the new account. Confirm in Snowsight that
+     `MARKET_VS_MODEL.MART.FACT_MARKET_PRICE` has ~2.47M rows and that the dashboard loads
+     (section 3, `gcloud run services proxy ...`).
+   - Red: read the step log with
+     `gcloud logging read 'resource.labels.job_name=mvm-refresh AND textPayload:"refresh "' --freshness 1h --limit 20 --format='value(textPayload)'`.
+     The job now has 8 GiB, after Silver ran out of memory at 4.
+3. **Once it's green, redeploy the dashboard** so its pipeline tab shows the new account's checks:
+   - copy `gs://cnde-btb-127429465661/reports/snowflake/*` into `reports/snowflake/`;
+   - commit;
+   - run `bash cloud/deploy.sh app`.
+4. **Weekly loop is automatic** (Thu/Sun boards, closing pulls, Tue/Fri grading). Each week, glance at
+   Executions and the dashboard scorecard.
+5. **Then the open tasks in section 5:** the Sunday stream re-measure, tone vs. price, and slides plus the
+   recording plan (due Dec 11).
