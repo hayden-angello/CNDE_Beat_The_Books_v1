@@ -200,3 +200,16 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
    Executions and the dashboard scorecard.
 5. **Then the open tasks in section 5:** the Sunday stream re-measure, tone vs. price, and slides plus the
    recording plan (due Dec 11).
+- **Nov 28 (Hayden's Claude, from Aidan's findings):**
+  - **Timers fixed.** Every Cloud Scheduler run had returned 403, because passing `--mode` needs
+    `run.jobsExecutorWithOverrides`, not `run.invoker`. Granted that role on the job; `deploy.sh schedule`
+    now grants it too. Fired `mvm-close-night` by hand: HTTP 200, and it started run `mvm-refresh-bc9zj`.
+  - **Empty Edge board and Scorecard fixed.** `pipeline.odds` only parses pulls already in the lake but was
+    skipped without a key, and `grade`/`rebuild` never ran it. Silver therefore had no
+    `sportsbook_props`, and Snowflake had no `dim_book`, `fact_prop_quote` or `fact_pick`. It now always
+    runs; run `bc9zj` rebuilds them. Aidan: drop your local `refresh.py` and `deploy.sh` changes for these
+    two and pull.
+  - **The odds key was already fine:** `odds-api-key` has one enabled version and is attached to the job.
+    Editor can't read secret values, which is probably why it looked missing.
+  - Aidan's Snowflake key pair: Hayden runs his `ALTER USER AIDAN_LONG SET RSA_PUBLIC_KEY=...` as
+    `ACCOUNTADMIN`.
