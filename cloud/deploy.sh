@@ -81,7 +81,7 @@ case "${1:-help}" in
     SA="mvm-refresh@${GCP_PROJECT}.iam.gserviceaccount.com"
     gcloud services enable cloudscheduler.googleapis.com --project "$GCP_PROJECT"
     gcloud run jobs add-iam-policy-binding mvm-refresh --project "$GCP_PROJECT" --region "$REGION" \
-      --member "serviceAccount:${SA}" --role roles/run.invoker >/dev/null
+      --member "serviceAccount:${SA}" --role roles/run.jobsExecutorWithOverrides >/dev/null  # timers pass --mode
     URI="https://run.googleapis.com/v2/projects/${GCP_PROJECT}/locations/${REGION}/jobs/mvm-refresh:run"
     while IFS='|' read -r name cron mode; do
       body="{\"overrides\":{\"containerOverrides\":[{\"args\":[\"cloud/refresh.py\",\"--mode\",\"${mode}\"]}]}}"

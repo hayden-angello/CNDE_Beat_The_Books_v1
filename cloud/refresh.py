@@ -35,11 +35,12 @@ log = logging.getLogger("refresh")
 NFLVERSE = ["-m", "ingest.nflverse"]  # re-downloads the current season, skips the rest
 ODDS = ["-m", "ingest.odds_api", "props"]
 STEPS = {
-    "grade": [NFLVERSE, ["-m", "pipeline.silver"]],
+    "grade": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.odds"]],
     "board": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.features"],
               ODDS + ["--max-credits", "80"], ["-m", "pipeline.odds"], ["-m", "pipeline.board"]],
     "close": [ODDS + ["--hours", "3", "--max-credits", "40"], ["-m", "pipeline.odds"]],
-    "rebuild": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.gold"], ["-m", "pipeline.features"],
+    "rebuild": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.odds"], ["-m", "pipeline.gold"],
+                ["-m", "pipeline.features"],
                 ["-m", "pipeline.results"]],
     "full": [NFLVERSE, ["-m", "ingest.kalshi_backfill", "markets"],
              ["-m", "ingest.kalshi_backfill", "candles", "--tier", "historical", "--workers", "4"],
@@ -47,7 +48,9 @@ STEPS = {
              ["-m", "pipeline.silver"], ["-m", "pipeline.gold"], ["-m", "pipeline.features"],
              ["-m", "pipeline.results"]],
 }
-NEEDS_ODDS = {"ingest.odds_api", "pipeline.odds", "pipeline.board"}  # skipped without a key
+# skipped without a key. pipeline.odds is not here: it only parses the pulls already in the lake, and
+# without it Silver has no sportsbook_props, so the board, prop quotes and picks vanish from Snowflake.
+NEEDS_ODDS = {"ingest.odds_api", "pipeline.board"}
 AFTER_ODDS = {"pipeline.odds", "pipeline.board"}  # skipped when the odds pull failed
 AFTER_KALSHI = {"pipeline.silver", "pipeline.gold", "pipeline.results"}  # never rebuilt without the history
 KALSHI_HISTORY = REPO / "landing" / "kalshi" / "candles"
