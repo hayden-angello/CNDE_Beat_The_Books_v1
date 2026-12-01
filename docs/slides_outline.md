@@ -1,6 +1,7 @@
 # Slides, demo and recording plan
 
-Draft, Dec 1 (Alex's Claude). For the final submission on Friday, December 11, 11:59 PM CT: a ~15-minute
+Draft, Dec 1 (Alex's Claude). The deck built from it: [`slides/market_vs_model.pptx`](slides/market_vs_model.pptx)
+(speaker notes on every slide; rebuild with `python docs/slides/build_deck.py`, or edit the deck directly). For the final submission on Friday, December 11, 11:59 PM CT: a ~15-minute
 recording in which everyone speaks, plus the GitHub link and a zip.
 
 Every number below comes from a file in the repo, named on the slide's "Source" line. If a number changes

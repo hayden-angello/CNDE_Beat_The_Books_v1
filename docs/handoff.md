@@ -252,3 +252,6 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - `reports/eda.md` said "No live capture has been run yet" right above the capture's numbers. Fixed in
     `eda/profile.py` (that line now appears only when there is no measurement at all) and in the committed
     report.
+  - Built the deck from it: `docs/slides/market_vs_model.pptx` (17 slides, native charts, speaker notes naming
+    who speaks). `docs/slides/build_deck.py` regenerates it from the report numbers. Two things to fill in
+    before recording: the scorecard record (slide 17) and, if refreshed, the Snowflake check count (slide 10).
