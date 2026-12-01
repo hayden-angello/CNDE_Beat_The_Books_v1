@@ -2,7 +2,7 @@
 
 For a teammate, or a teammate's Claude, taking a turn on the project. Read this first, then
 [`build_so_far.md`](build_so_far.md) (what exists and how it fits together), then `README.md` and
-[`cloud.md`](cloud.md) (the details and the runbook). Last updated Tuesday, November 17, 2026, by Hayden's Claude.
+[`cloud.md`](cloud.md) (the details and the runbook). Last updated Tuesday, December 1, 2026, by Alex's Claude.
 
 **Deadline:** Friday, December 11, 11:59 PM CT.
 **What gets handed in:** the GitHub link, a zip of all materials, and a ~15-minute recording in which every
@@ -96,7 +96,7 @@ reads and writes it. For local work you can download it with
 `gcloud storage rsync -r gs://cnde-btb-127429465661/lake/landing landing` (and the same for `data`).
 
 **Local work without the cloud:** `python -m warehouse.build` builds the same warehouse on a DuckDB file.
-`pytest -q` runs 66 tests.
+`pytest -q` runs the tests.
 
 ---
 
@@ -111,13 +111,14 @@ reads and writes it. For local work you can download it with
   - Then copy the result up with
     `gcloud storage rsync -r landing/kalshi gs://cnde-btb-127429465661/lake/landing/kalshi`.
   - The next Tuesday/Friday refresh rebuilds from it.
-- **The sportsbook key is not in Secret Manager yet.** Until Hayden runs the one-liner in `docs/cloud.md`
-  ("The scheduled refresh"), the job skips the odds steps, so no new boards are built.
+- **The sportsbook key is in Secret Manager** (`odds-api-key`, confirmed Nov 28) and attached to the refresh job.
+  The Editor role can't read secret values, so to an Editor it can look missing.
 - **Tone scores** exist only for posts captured after the evening of Nov 17. VADER is a general word
   list: fine for comparing teams and hours, not for judging one post.
 - **The dashboard's "Data and pipeline" tab** shows the reconciliation report baked in at deploy time
   (`reports/snowflake/`). The job writes fresh reports to `gs://.../reports/snowflake/`. Copy them into the
   repo and redeploy (`bash cloud/deploy.sh app`) when you want the tab current.
+  **As of Dec 1, the committed copy is still from the Nov 17 run on the first (expired) Snowflake account.**
 - **The Snowflake reconciliation run from Cloud Shell skips 5 checks** that compare against the pandas
   files; the refresh job has those files, so its run includes them.
 - **Full-stream queries in Snowflake cost cloud egress** (~$0.12/GB). Always filter `BLUESKY_FIREHOSE` by
@@ -127,9 +128,13 @@ reads and writes it. For local work you can download it with
 
 ## 5. What's left, in priority order
 
-1. **Odds key into Secret Manager** (Hayden). Then confirm Thursday's 9:00 board run and the 18:15 closing
-   run finish green.
-2. **Grade the board weekly.** The scorecard tab and `sql/analysis/pick_scorecard.sql` do it from
+1. **Refresh the Snowflake reports** (anyone with Google Cloud Editor). In Cloud Shell, copy
+   `gs://cnde-btb-127429465661/reports/snowflake/*` into `reports/snowflake/`, commit, and run
+   `bash cloud/deploy.sh app`. Until then, the committed reports and the dashboard's pipeline tab describe the
+   first Snowflake account. Also confirm the Thursday 9:00 board run and the 18:15 closing run finish green.
+2. **Test the closing-run board rebuild on Sunday, Dec 6** (built Dec 1, not yet deployed; see "Testing the
+   closing-run board" below).
+3. **Grade the board weekly.** The scorecard tab and `sql/analysis/pick_scorecard.sql` do it from
    `fact_pick`. Watch the record and closing line value build up through Dec 11.
 3. **Sunday stream re-measure.** After a full Sunday:
    - in Cloud Shell, run
@@ -138,11 +143,31 @@ reads and writes it. For local work you can download it with
    - commit the updated `reports/eda.md` and the game-day chart.
 4. **Tone vs. price analysis.** Extend `sql/analysis/buzz_vs_price.sql` with `avg_sentiment` from
    `mart.fact_team_buzz`. Question: does a swing in fan tone lead or lag the Kalshi price?
-5. **Sportsbook backtest** when Alec's historical odds export arrives. Load it into `landing/odds_api/`
-   in the same shape, then rerun `evaluation.market_eval`.
-6. **Slides + demo script + recording + zip.**
+5. **Sportsbook backtest: skipped for now (Dec 1).** Alex's files (a season roster and a game-lines
+   `games.csv`) don't hold player-prop prices, and no free public archive of past NFL prop lines was found;
+   The Odds API sells them (from May 2023) on paid plans only, which needs Hayden's OK. Original plan, if
+   it comes back: start from a historical odds file. Load it into `landing/odds_api/` in the same
+   shape, then rerun `evaluation.market_eval`.
+   - The backtest grades **player props**, so it needs player-level lines and prices per book.
+   - If Alex's `games.csv` holds game spreads and moneylines only, it may be the same data as nflverse's
+     `games.csv` (`spread_line`, `total_line`, moneylines), which `ingest.nflverse` already downloads
+     and `evaluation.games_eval` already uses. Check that before building a loader for it.
+5b. **Bluesky accounts, step 1: the player-mention scan** (built Dec 1, not run yet). In Cloud Shell, from the
+   repo: `bash cloud/deploy.sh scan`. It deploys a Cloud Run job (`mvm-player-scan`, 8 tasks), scans the full
+   Bluesky stream from Nov 17 to yesterday for posts that name a 2026 skill player, then prints
+   `reports/bluesky_player_scan.md`. Copy that file into the repo and commit it.
+   - **It's the go/no-go:** version B (grading accounts on whether their posts come before Kalshi price
+     moves) needs about 30 accounts with 20+ posts naming players. The report says whether we cleared it.
+   - **Cost:** the job runs in the bucket's region, so no data crosses clouds. Expect well under an hour and
+     around a dollar of trial credit.
+   - **Privacy:** the report holds totals only. The per-account table (by Bluesky ID) stays in
+     `gs://.../lake/data/bluesky_player_scan/summary/`, out of the repo and the zip. Deleted posts are dropped.
+   - **Step 2** (not built): line the mentions up against each player's Kalshi price moves, both before (news
+     breakers) and after (accounts reacting to the market).
+6. **Slides + demo script + recording + zip.** Draft outline, timing and speaker split:
+   [`slides_outline.md`](slides_outline.md).
    - Map the slides to the rubric: problem 20, data 20, EDA 40, queries 40, architecture 40, findings 40.
-   - Use `docs/build_so_far.md` as the outline.
+   - `docs/build_so_far.md` has the background for each slide.
    - Everyone speaks.
    - Make the zip from a clean clone (no `.env`, no `data/`, no `landing/`).
 7. **When the course ends:** `bash cloud/deploy.sh teardown` stops everything that costs credits (Hayden
@@ -150,7 +175,68 @@ reads and writes it. For local work you can download it with
 
 ---
 
-## 6. Turn log
+## 6. Current hand-offs
+
+Who is picking up what. Replace an entry when it is done; the history goes in the turn log.
+
+### Aidan (from Nov 25)
+
+1. **Get in:**
+   - Accept the GitHub invite, then `git clone https://github.com/hayden-angello/CNDE_Beat_The_Books_v1`.
+   - Open Cloud Shell on project `project-6ce17250-dd85-46ca-858` and clone the repo there as `~/btb`.
+   - Sign in to Snowflake at `https://app.snowflake.com/psbxevh/yd10556` as `AIDAN_LONG`, with the
+     temporary password from Hayden.
+2. **Check the rebuild run Hayden's Claude started on Nov 25:**
+   - Cloud Run → Jobs → `mvm-refresh` → Executions; the newest run is mode `rebuild`.
+   - Green: the warehouse and dashboard are back on the new account. Confirm in Snowsight that
+     `MARKET_VS_MODEL.MART.FACT_MARKET_PRICE` has ~2.47M rows and that the dashboard loads
+     (section 3, `gcloud run services proxy ...`).
+   - Red: read the step log with
+     `gcloud logging read 'resource.labels.job_name=mvm-refresh AND textPayload:"refresh "' --freshness 1h --limit 20 --format='value(textPayload)'`.
+     The job now has 8 GiB, after Silver ran out of memory at 4.
+3. **Still open as of Dec 1. Once it's green, redeploy the dashboard** so its pipeline tab shows the new account's checks:
+   - copy `gs://cnde-btb-127429465661/reports/snowflake/*` into `reports/snowflake/`;
+   - commit;
+   - run `bash cloud/deploy.sh app`.
+4. **Weekly loop is automatic** (Thu/Sun boards, closing pulls, Tue/Fri grading). Each week, glance at
+   Executions and the dashboard scorecard.
+5. **Then the open tasks in section 5:** the Sunday stream re-measure, tone vs. price, and slides plus the
+   recording plan (due Dec 11).
+
+### Alex (from Dec 1)
+
+1. Get Google Cloud access on project `project-6ce17250-dd85-46ca-858` (Hayden grants it, section 2) and a
+   Snowflake user in the new account.
+2. Go over `docs/slides/market_vs_model.pptx` with the team; agree on the speaker split.
+3. Run the Sunday test of the closing-run board below, if no one else can.
+
+### Testing the closing-run board (Sunday, Dec 6)
+
+0. **First, replay last Sunday** (needs Cloud Storage, not Snowflake). Download the lake's `landing/nflverse`
+   and `landing/odds_api` folders (section 3), then run `python -m pipeline.board_replay`. It rebuilds the
+   Nov 29 noon board at 10:00 and at 11:59 Chicago time from only the prices saved by then, hides who was
+   inactive, grades both, and writes `reports/replay_20261129_1200.md`: what changed, and whether players
+   flagged "a book stopped pricing him" actually sat. It needs the same memory as the board (a laptop, or the
+   refresh job's 8 GiB), and it changes nothing in `data/board/`. If it says there are no closing pulls,
+   the Nov 29 closing runs didn't save any; check with
+   `gcloud storage ls -r gs://cnde-btb-127429465661/lake/landing/odds_api/props/ | grep -c 20261129`.
+1. **Before Sunday:** merge this work into `main`, pull it in Cloud Shell, run `pytest -q`, then
+   `bash cloud/deploy.sh refresh` to deploy the job. The timers don't need changing.
+2. **Optional dry run on Thursday, Dec 3:** watch the 18:15 `close` run before the Thursday game.
+3. **Sunday 9:00 board run:** as before. Note its execution in Cloud Run → Jobs → `mvm-refresh`.
+4. **Sunday 11:00 close run** (inactives for noon games are out by 10:30). Check that:
+   - the execution is green and its log shows `pipeline.board` ran (`gcloud logging read ...`, section 3);
+   - the dashboard's Edge board tab shows a new board id with prices from about 11:00;
+   - any player declared inactive that morning who still appears carries the "a book stopped pricing
+     him" flag, or is gone;
+   - **timing:** how long the run took, end to end. If the board reaches Snowflake after the noon
+     kickoffs, move the Sunday close timer earlier (`cloud/deploy.sh schedule`).
+5. **Monday:** after grading, the Scorecard tab should count each player once per game, not once per board.
+6. Record what happened in the turn log.
+
+---
+
+## 7. Turn log
 
 Add a few lines when you finish a turn: date, who, what changed, and anything the next person must know.
 
@@ -173,33 +259,9 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     account read access to the bucket, reused the same service-user key, reloaded the streams with
     `sql/snowflake/stream_ingest.sql`, and rebuilt the warehouse with a refresh run.
   - Teammates' Snowflake users must be created again in the new account (section 2).
-  - Added Aidan: Google Cloud **Editor** on the project (aidanjlong9@gmail.com), and Snowflake user
+  - Added Aidan: Google Cloud **Editor** on the project, and Snowflake user
     `AIDAN_LONG` with `MVM_READER` + `MVM_LOADER`. Hayden sent the GitHub invite and his temporary
     Snowflake password (Nov 25).
-
-### Next up: Aidan (start here)
-
-1. **Get in:**
-   - Accept the GitHub invite, then `git clone https://github.com/hayden-angello/CNDE_Beat_The_Books_v1`.
-   - Open Cloud Shell on project `project-6ce17250-dd85-46ca-858` and clone the repo there as `~/btb`.
-   - Sign in to Snowflake at `https://app.snowflake.com/psbxevh/yd10556` as `AIDAN_LONG`, with the
-     temporary password from Hayden.
-2. **Check the rebuild run Hayden's Claude started on Nov 25:**
-   - Cloud Run → Jobs → `mvm-refresh` → Executions; the newest run is mode `rebuild`.
-   - Green: the warehouse and dashboard are back on the new account. Confirm in Snowsight that
-     `MARKET_VS_MODEL.MART.FACT_MARKET_PRICE` has ~2.47M rows and that the dashboard loads
-     (section 3, `gcloud run services proxy ...`).
-   - Red: read the step log with
-     `gcloud logging read 'resource.labels.job_name=mvm-refresh AND textPayload:"refresh "' --freshness 1h --limit 20 --format='value(textPayload)'`.
-     The job now has 8 GiB, after Silver ran out of memory at 4.
-3. **Once it's green, redeploy the dashboard** so its pipeline tab shows the new account's checks:
-   - copy `gs://cnde-btb-127429465661/reports/snowflake/*` into `reports/snowflake/`;
-   - commit;
-   - run `bash cloud/deploy.sh app`.
-4. **Weekly loop is automatic** (Thu/Sun boards, closing pulls, Tue/Fri grading). Each week, glance at
-   Executions and the dashboard scorecard.
-5. **Then the open tasks in section 5:** the Sunday stream re-measure, tone vs. price, and slides plus the
-   recording plan (due Dec 11).
 - **Nov 28 (Hayden's Claude, from Aidan's findings):**
   - **Timers fixed.** Every Cloud Scheduler run had returned 403, because passing `--mode` needs
     `run.jobsExecutorWithOverrides`, not `run.invoker`. Granted that role on the job; `deploy.sh schedule`
@@ -213,5 +275,42 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     Editor can't read secret values, which is probably why it looked missing.
   - Aidan's Snowflake key pair: Hayden runs his `ALTER USER AIDAN_LONG SET RSA_PUBLIC_KEY=...` as
     `ACCOUNTADMIN`.
-- **Nov 30 (Hayden's Claude):** added Snowflake user `NISSHANTH_P` (nisshanthp1@gmail.com) with `MVM_READER` +
+- **Nov 30 (Hayden's Claude):** added Snowflake user `NISSHANTH_P` with `MVM_READER` +
   `MVM_LOADER`; Hayden sets his first password. Sign-in: https://app.snowflake.com/psbxevh/yd10556
+- **Dec 1 (Alex's Claude):** docs only, no code or cloud changes.
+  - Brought the README, `build_so_far.md` and this file up to date: odds key confirmed, the Snowflake account
+    move, check counts (60 local, 42 on Snowflake), stream rates from `reports/stream_profile.json`.
+  - Flagged that `reports/snowflake/` is still from the first Snowflake account (section 5, item 1).
+  - "Alec" in the backtest task is Alex Beste. Removed personal emails from this file, because the repo goes
+    into the submission zip.
+  - Moved the per-person next steps out of the turn log into section 6.
+- **Dec 1, later (Alex's Claude):**
+  - Sportsbook backtest set aside (section 5, item 5).
+  - Added `docs/slides_outline.md`: 17 slides mapped to the rubric, with sources, a speaker split, a demo
+    script and a pre-recording checklist.
+  - `reports/eda.md` said "No live capture has been run yet" right above the capture's numbers. Fixed in
+    `eda/profile.py` (that line now appears only when there is no measurement at all) and in the committed
+    report.
+  - Built the deck from it: `docs/slides/market_vs_model.pptx` (17 slides, native charts, speaker notes naming
+    who speaks). `docs/slides/build_deck.py` regenerates it from the report numbers. Two things to fill in
+    before recording: the scorecard record (slide 17) and, if refreshed, the Snowflake check count (slide 10).
+- **Dec 1, evening (Alex's Claude): the board is now rebuilt before kickoff.** Not deployed yet.
+  - `cloud/refresh.py`: `close` runs now refresh nflverse (the latest injury report), pull closing prices,
+    and rebuild the edge board.
+  - `pipeline/board.py`:
+    - A price a book has withdrawn is dropped from the board.
+    - A player a book has taken down since its earlier pull is kept and flagged "a book stopped pricing
+      him today: likely ruled out".
+    - The pregame model is now used only when game-day inactives are actually in our data (they never
+      are for a live game). Before, any board within 90 minutes of kickoff would have used it with
+      injury-report guesses.
+  - `sql/analysis/pick_scorecard.sql`: each player and market counts once, from the last board before
+    kickoff, so the extra boards don't double-count picks.
+  - Tests: new board and refresh tests pass. The warehouse tests (DuckDB) and the nflverse-data board test
+    could not run in that session; run `pytest -q` before deploying.
+- **Dec 1, night (Alex's Claude):** added `pipeline/board_replay.py` and its tests (section 6, step 0). It
+  replays a played slate's morning and closing boards with today's board code and grades both. It's a check
+  that the closing-run changes behave as intended. One slate is too few picks to show that one board wins more.
+- **Dec 1, late (Alex's Claude):** added `stream/player_scan.py`, `cloud/deploy.sh scan` and tests (section 5,
+  item 5b). Version B was chosen over grading pick text. X, other social sites and news sites stay out: their
+  data costs money, and Bluesky's is free and already captured.

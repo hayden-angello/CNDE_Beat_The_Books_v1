@@ -2,7 +2,8 @@
 
 Run (in the job, or anywhere with Google credentials):
     python cloud/refresh.py --mode board     # stats + sportsbook props -> new edge board -> Snowflake
-    python cloud/refresh.py --mode close     # closing sportsbook prices just before kickoff -> Snowflake
+    python cloud/refresh.py --mode close     # closing prices and the latest injury report just before kickoff
+                                             # -> a rebuilt edge board -> Snowflake
     python cloud/refresh.py --mode full      # weekly: also Kalshi markets and prices, Silver and Gold.
                                              # On an empty lake this rebuilds everything from the sources.
     python cloud/refresh.py --mode grade     # results only: stats -> Silver -> Snowflake (no credits spent)
@@ -38,7 +39,10 @@ STEPS = {
     "grade": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.odds"]],
     "board": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.features"],
               ODDS + ["--max-credits", "80"], ["-m", "pipeline.odds"], ["-m", "pipeline.board"]],
-    "close": [ODDS + ["--hours", "3", "--max-credits", "40"], ["-m", "pipeline.odds"]],
+    # the board is rebuilt here too, so the last board before kickoff has the latest injury report and
+    # the closing prices, and notices players a book has taken down since the morning
+    "close": [NFLVERSE, ODDS + ["--hours", "3", "--max-credits", "40"], ["-m", "pipeline.odds"],
+              ["-m", "pipeline.board"]],
     "rebuild": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.odds"], ["-m", "pipeline.gold"],
                 ["-m", "pipeline.features"],
                 ["-m", "pipeline.results"]],

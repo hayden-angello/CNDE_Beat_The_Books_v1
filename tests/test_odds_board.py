@@ -49,14 +49,40 @@ def test_prices_become_two_sided_contracts_with_break_evens(tmp_path, monkeypatc
 
 
 def test_flags_name_each_reason_to_distrust_a_row():
-    rows = pd.DataFrame({"p_active": [0.99, 0.99, 0.2, 0.99], "side": ["under", "over", "under", "under"],
-                         "report_code": [0, 0, 3, 0], "games_prior": [40, 40, 40, 5],
-                         "days_since_last": [7, 7, 60, np.nan]})
+    rows = pd.DataFrame({"p_active": [0.99, 0.99, 0.2, 0.99, 0.99], "side": ["under", "over", "under", "under", "under"],
+                         "report_code": [0, 0, 3, 0, 0], "games_prior": [40, 40, 40, 5, 40],
+                         "days_since_last": [7, 7, 60, np.nan, 7],
+                         "pulled_by_book": [False, False, False, False, True]})
     assert board.flags(rows).tolist() == [
         "",                                                          # an under on a healthy regular: nothing to say
         "model overs lost in the backtest",
         "our data says he is out, but a book is pricing him; on the injury report; long layoff",
-        "few career games; long layoff"]                             # never played counts as a long layoff
+        "few career games; long layoff",                             # never played counts as a long layoff
+        "a book stopped pricing him today: likely ruled out"]
+    assert board.flags(rows.drop(columns="pulled_by_book")).tolist()[0] == ""   # boards saved before the column
+
+
+def test_a_withdrawn_price_is_dropped_and_a_player_the_book_took_down_is_marked():
+    morning, close = pd.Timestamp("2026-12-06 15:00", tz="UTC"), pd.Timestamp("2026-12-06 17:00", tz="UTC")
+    kickoff = pd.Timestamp("2026-12-06 18:00", tz="UTC")
+
+    def quote(fetched, gsis, line, book="draftkings", game="G1"):
+        return {"fetched_at": fetched, "commence_time": kickoff, "game_id": game, "book": book,
+                "market": "player_reception_yds", "gsis_id": gsis, "line": line}
+    props = pd.DataFrame([
+        quote(morning, "moved", 60.5), quote(close, "moved", 57.5),       # the book moved his line
+        quote(morning, "steady", 40.5), quote(close, "steady", 40.5),     # same line, fresh price
+        quote(morning, "ruled_out", 70.5),                                # gone from the closing pull
+        quote(morning, "other_book", 30.5, book="fanduel"),               # fanduel was only pulled once
+        quote(morning, "later_game", 50.5, game="G2")])                   # a game the closing run didn't pull
+    contracts = board.latest_contracts(props, morning - pd.Timedelta(hours=1))
+    got = {(r.gsis_id, r.line): (r.fetched_at, r.pulled_by_book) for r in contracts.itertuples()}
+    assert got == {("moved", 57.5): (close, False),          # the withdrawn 60.5 price is not a bet anyone can make
+                   ("steady", 40.5): (close, False),
+                   ("ruled_out", 70.5): (morning, True),     # kept, and marked: the book taking him down is news
+                   ("other_book", 30.5): (morning, False),
+                   ("later_game", 50.5): (morning, False)}
+    assert board.latest_contracts(props, kickoff).empty     # nothing once the game has kicked off
 
 
 def test_board_file_keeps_unflagged_unders_apart_and_one_row_per_player_side(tmp_path, monkeypatch):
@@ -104,6 +130,9 @@ def test_board_scores_contracts_on_an_upcoming_game():
     props["market_p_over"] = props["over_breakeven"] / (props["over_breakeven"] + props["under_breakeven"])
     scored = board.score(board.latest_contracts(props, now), features, now)
     assert len(scored) == len(rows) and (scored["information"] == "friday").all()
+    late = game["kickoff_utc"] - pd.Timedelta(minutes=30)          # inside 90 minutes, inactives still unknown
+    late_board = board.score(board.latest_contracts(props.assign(fetched_at=late), late), features, late)
+    assert (late_board["information"] == "friday").all()
     ladder = scored.pivot(index="gsis_id", columns="line", values="model_p_over")
     assert (ladder[24.5] > ladder[59.5]).all() and (ladder[59.5] > ladder[99.5]).all()
     long_shot = scored[scored["line"] == 99.5]

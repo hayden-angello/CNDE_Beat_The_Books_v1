@@ -10,6 +10,13 @@ bet if he does not). The board compares that with the price's break-even on each
 edge = model probability of that side minus the break-even of its price, so a positive edge is
 a bet the model thinks is underpriced.
 
+The board is rebuilt in every refresh run: the morning board (refresh --mode board) and again in each
+closing-price run shortly before kickoff (--mode close), so late injury news and late prices reach it.
+When a book has stopped pricing a player it was offering earlier that day, the row says so: books
+take a player's props down when he is ruled out or his role is in doubt, often before our injury data
+knows. Each saved board is kept for grading; the scorecard counts each pick once, from the last board
+made before kickoff.
+
 Read it as a list of disagreements, not a list of bets. On two seasons of Kalshi prices the
 model's overs lost 5% to 21% and its unders landed within a few points of break-even
 (reports/market_eval.md, "Overs and unders"), so board.md puts unders on established, healthy
@@ -31,7 +38,6 @@ from pipeline.yards import FAMILY_TARGETS, PROB_FLOOR, LadderModel, model_featur
 log = logging.getLogger("board")
 
 BOARD_DIR = REPO_ROOT / "data" / "board"
-INACTIVES_KNOWN_MINUTES = 90  # teams name their inactive players this long before kickoff
 PRICE_FLOOR = -300  # a heavier favourite than this can hit often and still never pay
 THIN_HISTORY_GAMES = 17  # fewer career games than this and the model trails the market badly
 LONG_LAYOFF_DAYS = 16  # longer than this since his last game and the model's picture of his role is stale
@@ -39,11 +45,22 @@ FAMILY_LABEL = {"rec_yds": "receiving yards", "rush_yds": "rushing yards"}
 
 
 def latest_contracts(props: pd.DataFrame, now: pd.Timestamp) -> pd.DataFrame:
-    """The newest snapshot of each contract on a game that has not kicked off, matched to a player."""
+    """The newest snapshot of each contract on a game that has not kicked off, matched to a player.
+
+    A contract missing from its book's latest pull of that game and market is no longer on offer, so
+    its old price is dropped: a bet can't be placed at a price the book has withdrawn. The exception is
+    a player the book has taken down entirely: his rows stay, marked pulled_by_book, because a book
+    removing a player is itself news (usually that he has been ruled out).
+    """
     live = props[(props["commence_time"] > now) & props["gsis_id"].notna() & props["game_id"].notna()]
+    pull = ["game_id", "book", "market"]
+    live = live.assign(in_last_pull=live["fetched_at"].eq(live.groupby(pull)["fetched_at"].transform("max")))
     newest = live.sort_values("fetched_at").drop_duplicates(["game_id", "book", "market", "gsis_id", "line"],
                                                             keep="last")
-    return newest.reset_index(drop=True)
+    still_priced = newest.groupby(pull + ["gsis_id"])["in_last_pull"].transform("any")
+    newest = newest.assign(pulled_by_book=~still_priced)
+    newest = newest[newest["in_last_pull"] | newest["pulled_by_book"]]
+    return newest.drop(columns="in_last_pull").reset_index(drop=True)
 
 
 def score(contracts: pd.DataFrame, features: pd.DataFrame, now: pd.Timestamp) -> pd.DataFrame:
@@ -54,10 +71,12 @@ def score(contracts: pd.DataFrame, features: pd.DataFrame, now: pd.Timestamp) ->
         if rows.empty:
             continue
         season = int(rows["season"].max())
-        # inactives are public from 90 minutes before kickoff; before that only the injury report is
-        minutes_out = (rows["commence_time"] - now).dt.total_seconds() / 60
-        for mode, part_rows in ((("pregame", rows[minutes_out <= INACTIVES_KNOWN_MINUTES])),
-                                ("friday", rows[minutes_out > INACTIVES_KNOWN_MINUTES])):
+        # The pregame model was trained with game-day inactives known, so it is only used on rows whose
+        # inactives are actually in our data. Being inside 90 minutes of kickoff is not enough: nflverse
+        # publishes inactives after the games, so on a live board they are almost never known, and feeding
+        # injury-report guesses to a model that expects known inactives would mislead it.
+        known = rows["inactive_known"].fillna(False).astype(bool)
+        for mode, part_rows in (("pregame", rows[known]), ("friday", rows[~known])):
             if part_rows.empty:
                 continue
             model = LadderModel(model_features(mode)).fit(training_rows(features, family, season),
@@ -84,7 +103,7 @@ def score(contracts: pd.DataFrame, features: pd.DataFrame, now: pd.Timestamp) ->
     keep = ["kickoff_utc", "game_id", "full_name", "team", "opponent", "position", "family", "book", "is_alt", "line",
             "side", "price", "breakeven", "model_p_side", "edge", "flags", "model_yards", "market_p_over",
             "model_p_over", "over_price", "under_price", "p_active", "information", "report_code", "depth_rank",
-            "games_prior", "days_since_last", "fetched_at", "gsis_id"]
+            "games_prior", "days_since_last", "pulled_by_book", "fetched_at", "gsis_id"]
     return board.dropna(subset=["edge"])[keep].sort_values("edge", ascending=False).reset_index(drop=True)
 
 
@@ -94,7 +113,10 @@ def flags(board: pd.DataFrame) -> pd.Series:
     Each one marks a case where the price probably reflects something the model cannot see. A row
     with no flag is an under on an established, healthy player: the model's least-bad spot so far.
     """
+    pulled = (board["pulled_by_book"].fillna(False).astype(bool) if "pulled_by_book" in board
+              else pd.Series(False, index=board.index))
     reasons = [
+        (pulled, "a book stopped pricing him today: likely ruled out"),
         (board["p_active"] < 0.5, "our data says he is out, but a book is pricing him"),
         (board["side"] == "over", "model overs lost in the backtest"),
         (board["report_code"] > 0, "on the injury report"),

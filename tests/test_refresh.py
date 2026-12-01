@@ -32,6 +32,22 @@ def test_a_failed_odds_pull_keeps_the_last_board(monkeypatch):
     assert calls[-1] == "warehouse.build"
 
 
+def test_the_closing_run_rebuilds_the_board_after_fresh_injuries_and_prices(monkeypatch):
+    calls = []
+    monkeypatch.setenv("ODDS_API_KEY", "test")
+    monkeypatch.setattr(refresh, "run", fake_run(calls))
+    assert refresh.main("close", sync=False) == 0
+    assert calls == ["ingest.nflverse", "ingest.odds_api", "pipeline.odds", "pipeline.board", "warehouse.build"]
+
+
+def test_a_failed_closing_pull_keeps_the_morning_board(monkeypatch):
+    calls = []
+    monkeypatch.setenv("ODDS_API_KEY", "test")
+    monkeypatch.setattr(refresh, "run", fake_run(calls, failing={"ingest.odds_api"}))
+    assert refresh.main("close", sync=False) == 1
+    assert "pipeline.board" not in calls and calls[-1] == "warehouse.build"
+
+
 def test_every_mode_ends_with_the_warehouse(monkeypatch):
     monkeypatch.setenv("ODDS_API_KEY", "test")
     for mode in refresh.STEPS:

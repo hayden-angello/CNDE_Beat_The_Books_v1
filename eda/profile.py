@@ -351,7 +351,7 @@ def write_markdown(out: dict) -> None:
         lines += markdown_table(out["stream"]["by_source"],
                                 {"source": "Stream", "messages": "Messages", "megabytes": "MB",
                                  "mean_per_second": "Mean per second", "peak_per_second": "Peak per second"})
-    else:
+    elif not out.get("cloud_streams"):
         lines += ["No live capture has been run yet, so the message rate of the Bluesky and Kalshi streams is not "
                   "measured here. `python capture.py` during a game produces it."]
     if out.get("cloud_streams"):
