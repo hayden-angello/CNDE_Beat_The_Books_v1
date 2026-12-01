@@ -1,11 +1,19 @@
 -- requires: raw.board_picks, raw.odds_quotes
 -- How have the board's paper picks done? One row per kind of pick.
--- Only the best-priced contract per player, market and side on each board counts as a pick,
--- and only picks with a positive edge. Hit rate is read against the break-even of the prices
+-- The board is saved several times before a game (the morning board, then each closing-price run),
+-- so each player and market counts once, from the last board made before kickoff that priced him
+-- (board ids are board_<UTC time>, so the largest is the latest). On that board the best-priced
+-- contract per side is the pick, if its edge is positive; a pick the morning board liked but the last
+-- board no longer does is dropped, not graded. Hit rate is read against the break-even of the prices
 -- taken: a 55% hit rate loses money if the prices needed 58%.
-WITH picks AS (
+WITH last_board AS (
     SELECT *
     FROM mart.fact_pick
+    QUALIFY board_id = MAX(board_id) OVER (PARTITION BY game_id, gsis_id, family)
+),
+picks AS (
+    SELECT *
+    FROM last_board
     WHERE edge > 0
     QUALIFY ROW_NUMBER() OVER (PARTITION BY board_id, gsis_id, family, side ORDER BY edge DESC) = 1
 )

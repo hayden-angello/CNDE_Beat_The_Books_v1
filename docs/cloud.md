@@ -108,7 +108,7 @@ checks) and copies the stage files and the build reports to the bucket.
 | Mode | Steps | When (Chicago time) |
 |---|---|---|
 | `board` | nflverse, Silver, features, sportsbook props, the edge board, Snowflake | Thursday and Sunday 9:00 |
-| `close` | closing sportsbook prices for games in the next 3 hours, Snowflake | Mon and Thu 18:15; Sun 11:00, 14:00, 18:00 |
+| `close` | nflverse (latest injury report), closing sportsbook prices for games in the next 3 hours, a rebuilt edge board, Snowflake | Mon and Thu 18:15; Sun 11:00, 14:00, 18:00 |
 | `full` | nflverse, Kalshi markets and prices, Silver, Gold, features, results, Snowflake | Tuesday and Friday 6:00 |
 | `grade` | nflverse, Silver, Snowflake (spends no credits) | by hand |
 | `rebuild` | nflverse, Silver, Gold, features, results, Snowflake; no Kalshi or sportsbook calls | by hand: a new Snowflake account |

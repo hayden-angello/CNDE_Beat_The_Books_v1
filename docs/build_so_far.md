@@ -217,7 +217,10 @@ OLAP means the warehouse you analyze in.
   checks.
 - **When (Chicago time):**
   - **New board:** Thursday and Sunday at 9:00.
-  - **Closing prices:** an hour or so before kickoff (Mon and Thu 18:15; Sun 11:00, 14:00, 18:00).
+  - **Closing prices and a rebuilt board:** an hour or so before kickoff (Mon and Thu 18:15; Sun 11:00,
+    14:00, 18:00). Since Dec 1 these runs also re-read the injury report and rebuild the board, and the
+    board marks any player a book has stopped pricing since the morning (usually: ruled out). The
+    scorecard counts each pick once, from the last board before kickoff.
   - **Kalshi history, Silver, Gold and grading:** Tuesday and Friday at 6:00.
 - **Safety rules:**
   - A failed odds pull never replaces the last good board.

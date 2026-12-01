@@ -132,7 +132,9 @@ reads and writes it. For local work you can download it with
    `gs://cnde-btb-127429465661/reports/snowflake/*` into `reports/snowflake/`, commit, and run
    `bash cloud/deploy.sh app`. Until then, the committed reports and the dashboard's pipeline tab describe the
    first Snowflake account. Also confirm the Thursday 9:00 board run and the 18:15 closing run finish green.
-2. **Grade the board weekly.** The scorecard tab and `sql/analysis/pick_scorecard.sql` do it from
+2. **Test the closing-run board rebuild on Sunday, Dec 6** (built Dec 1, not yet deployed; see "Testing the
+   closing-run board" below).
+3. **Grade the board weekly.** The scorecard tab and `sql/analysis/pick_scorecard.sql` do it from
    `fact_pick`. Watch the record and closing line value build up through Dec 11.
 3. **Sunday stream re-measure.** After a full Sunday:
    - in Cloud Shell, run
@@ -193,7 +195,24 @@ Who is picking up what. Replace an entry when it is done; the history goes in th
 
 1. Get Google Cloud access on project `project-6ce17250-dd85-46ca-858` (Hayden grants it, section 2) and a
    Snowflake user in the new account.
-2. Turn `slides_outline.md` into the deck with the team; agree on the speaker split.
+2. Go over `docs/slides/market_vs_model.pptx` with the team; agree on the speaker split.
+3. Run the Sunday test of the closing-run board below, if no one else can.
+
+### Testing the closing-run board (Sunday, Dec 6)
+
+1. **Before Sunday:** merge this work into `main`, pull it in Cloud Shell, run `pytest -q`, then
+   `bash cloud/deploy.sh refresh` to deploy the job. The timers don't need changing.
+2. **Optional dry run on Thursday, Dec 3:** watch the 18:15 `close` run before the Thursday game.
+3. **Sunday 9:00 board run:** as before. Note its execution in Cloud Run → Jobs → `mvm-refresh`.
+4. **Sunday 11:00 close run** (inactives for noon games are out by 10:30). Check that:
+   - the execution is green and its log shows `pipeline.board` ran (`gcloud logging read ...`, section 3);
+   - the dashboard's Edge board tab shows a new board id with prices from about 11:00;
+   - any player declared inactive that morning who still appears carries the "a book stopped pricing
+     him" flag, or is gone;
+   - **timing:** how long the run took, end to end. If the board reaches Snowflake after the noon
+     kickoffs, move the Sunday close timer earlier (`cloud/deploy.sh schedule`).
+5. **Monday:** after grading, the Scorecard tab should count each player once per game, not once per board.
+6. Record what happened in the turn log.
 
 ---
 
@@ -255,3 +274,17 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - Built the deck from it: `docs/slides/market_vs_model.pptx` (17 slides, native charts, speaker notes naming
     who speaks). `docs/slides/build_deck.py` regenerates it from the report numbers. Two things to fill in
     before recording: the scorecard record (slide 17) and, if refreshed, the Snowflake check count (slide 10).
+- **Dec 1, evening (Alex's Claude): the board is now rebuilt before kickoff.** Not deployed yet.
+  - `cloud/refresh.py`: `close` runs now refresh nflverse (the latest injury report), pull closing prices,
+    and rebuild the edge board.
+  - `pipeline/board.py`:
+    - A price a book has withdrawn is dropped from the board.
+    - A player a book has taken down since its earlier pull is kept and flagged "a book stopped pricing
+      him today: likely ruled out".
+    - The pregame model is now used only when game-day inactives are actually in our data (they never
+      are for a live game). Before, any board within 90 minutes of kickoff would have used it with
+      injury-report guesses.
+  - `sql/analysis/pick_scorecard.sql`: each player and market counts once, from the last board before
+    kickoff, so the extra boards don't double-count picks.
+  - Tests: new board and refresh tests pass. The warehouse tests (DuckDB) and the nflverse-data board test
+    could not run in that session; run `pytest -q` before deploying.
