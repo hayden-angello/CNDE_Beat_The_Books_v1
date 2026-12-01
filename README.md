@@ -25,9 +25,10 @@ Who has this problem and what a good answer changes:
 | Does the model price Kalshi's markets better than Kalshi? | No. Kalshi's Brier score is lower on receiving yards (0.1750 vs. 0.1823), rushing yards (0.1713 vs. 0.1833) and game winners (0.2119 vs. 0.2207). | `reports/market_eval.md` |
 | Would betting the disagreements pay? | No. Simulated yardage bets lose 1% to 7% after fees at every edge threshold. Overs lose 5% to 21%; unders land between -3% and +3%. | `reports/market_eval.md` |
 | Does the game model beat the sportsbooks' closing lines? | No, in every season from 2018. | `reports/games_eval.md` |
-| Which model inputs help on seasons the model has not seen? | Usage, availability, team context and current role. Closing lines and expected yards do not, and are left out. | `reports/yards_eval.md` |
+| Which model inputs help on seasons the model has not seen? | Usage, availability, team context and current role. Closing lines and expected yards (ffopportunity) add almost nothing and are left out. | `reports/yards_eval.md` |
 | How early is the market sharp? | Its accuracy barely changes over the last three days, but the cost of trading a player market falls sixfold in the week before kickoff. | `sql/analysis/price_path.sql`, `reports/eda.md` |
 | What did the data force us to change? | Seven findings, from in-game rungs to what a questionable tag means. | `reports/eda.md` |
+| Do the numbers tie out from the landed files to the marts? | Yes: every reconciliation check passes, including the SQL build against the pandas pipeline row for row. | `reports/reconciliation.md` |
 
 The honest summary: the market is ahead, and the useful product is a board of disagreements with cautions
 attached, tracked on paper against closing prices.
@@ -102,7 +103,7 @@ Each tool has one job:
 The SQL is written once, in Snowflake's dialect. Locally the same files run on a DuckDB file (translated by
 sqlglot) and Postgres runs in Docker, so every number can be reproduced without a cloud account.
 
-**Status (17 Nov):** running in the cloud. The capture service on Cloud Run lands both streams in Cloud Storage around the clock; Snowflake (account PSBXEVH-YD10556) loads the NFL streams every 30 minutes, reads the full Bluesky stream in place, and holds the star schema, built by `python -m warehouse.build --target snowflake` as the key-pair service user `MVM_SERVICE`. On Snowflake 42 reconciliation checks pass and the model-vs-market numbers match the local build to four decimals (`reports/snowflake/`). Cloud SQL for PostgreSQL (`mvm-oltp`, db-f1-micro) holds the operational store, loaded from the same stage files (35 teams, 3,072 players, 3,300 games, 948 prop quotes, 781 board picks), and the dashboard runs privately on Cloud Run, reading Snowflake as the read-only role and writing tracked picks to Cloud SQL. The MCP server answers from Snowflake with the same named queries. `docs/cloud.md` is the runbook.
+**Status:** running in the cloud. For what changed recently and what is open, see the turn log in [`docs/handoff.md`](docs/handoff.md). The capture service on Cloud Run lands both streams in Cloud Storage around the clock. Snowflake loads the NFL streams every 30 minutes, reads the full Bluesky stream in place, and holds the star schema, built by `python -m warehouse.build --target snowflake` as the key-pair service user `MVM_SERVICE`. The warehouse moved to a new Snowflake trial account on 25 Nov and was rebuilt from Cloud Storage. The Snowflake reconciliation committed in `reports/snowflake/` (42 checks pass, 5 skipped) is from the 17 Nov run on the first account. On that run the model-vs-market numbers matched the local build to four decimals. The new account's report is in Cloud Storage and still needs copying into the repo. Cloud SQL for PostgreSQL (`mvm-oltp`, db-f1-micro) holds the operational store, loaded from the same stage files (35 teams, 3,072 players, 3,300 games, 948 prop quotes, 781 board picks), and the dashboard runs privately on Cloud Run, reading Snowflake as the read-only role and writing tracked picks to Cloud SQL. The MCP server answers from Snowflake with the same named queries. `docs/cloud.md` is the runbook.
 
 ### The dimensional model
 
@@ -117,7 +118,7 @@ sqlglot) and Postgres runs in Docker, so every number can be reproduced without 
 | `dim_player` | a player during one spell of unchanged team, position and number | slowly changing, type 2: a traded player's old games stay with his old team |
 | `dim_game`, `dim_team`, `dim_date`, `dim_market`, `dim_book` | a game, team, day, Kalshi market, sportsbook | |
 
-`reports/reconciliation.md` follows every count and total from the landed files to the marts (64 checks),
+`reports/reconciliation.md` follows every count and total from the landed files to the marts (60 checks pass locally),
 and compares the SQL build with the pandas pipeline row for row.
 
 ## Data sources
@@ -125,15 +126,15 @@ and compares the SQL build with the pandas pipeline row for row.
 | Source | How we get it | Size and rate | Our rights | What makes it hard |
 |---|---|---|---|---|
 | **Kalshi** NFL markets | Public REST API, no login: `ingest/kalshi_backfill.py`; live polling in `capture.py` | 41,361 markets and 2,474,065 hourly prices in 38,205 JSON files (1.0 GB), July 2025 to now; live polls every 15 seconds on game days | Kalshi's Developer Agreement and Data Terms; coursework only, not redistributed | Player names come in Kalshi's own ticker format; rungs are added during games; 80% of hourly candles have no trade |
-| **Bluesky** posts | Jetstream WebSocket, public: `stream/` on Cloud Run, always on | The whole public network: 475 events/s on average, 504 at peak (first live hour, Tuesday 17 Nov), about 24 GB/day raw and 7 GB/day compressed. Posts naming a team: about 2/s on a weekday afternoon | Public posts; deletions are honored in staging as Bluesky's developer guidelines require | Free text; team nicknames are ambiguous; it never stops; a restart must not leave a hole |
+| **Bluesky** posts | Jetstream WebSocket, public: `stream/` on Cloud Run, always on | The whole public network: 481 events/s on average, 1,133/s at the busiest minute (first 160 minutes, Tuesday 17 Nov; `reports/stream_profile.json`), about 24.9 GB/day raw and 7.1 GB/day compressed. Posts naming a team: about 2/s on a weekday afternoon | Public posts; deletions are honored in staging as Bluesky's developer guidelines require | Free text; team nicknames are ambiguous; it never stops; a restart must not leave a hole |
 | **nflverse** | Public release files: `ingest/nflverse.py` | 86 files, 281 MB: 522,805 roster rows, 209,998 box-score lines, 63,956 injury rows, 3,300 games, 2015 to now; refreshed nightly in season | MIT-licensed code; data owned by the NFL and others, used with attribution | Column types change between seasons; players listed on two teams in one week; depth charts before 2025 carry no publication time |
 | **The Odds API** | REST API with a free key: `ingest/odds_api.py` | About 480 prices per game per pull across four books; 500 credits a month, 2 to 4 per game per pull | Free plan terms; coursework only | Prices change by the minute; alternate lines quote one side only; a credit budget |
 
-**The big-data rule** is met on both velocity and volume. Since 17 November 2026 a capture service on Cloud Run has written the full Bluesky stream (every public event on the network, about 475 a second) and a quote for every open Kalshi NFL market every 15 seconds to Cloud Storage, in five-minute parts. At the measured rate that is about 24 GB of raw JSON a day, roughly 550 GB by the December 11 deadline: far past a laptop's memory and most laptops' disks. Snowflake reads the full stream in place as an external table; only the slim NFL streams are copied into tables. `python -m stream.profile gs://BUCKET/landing` recomputes the rates from what actually landed.
+**The big-data rule** is met on both velocity and volume. Since 17 November 2026 a capture service on Cloud Run has written the full Bluesky stream (every public event on the network, about 481 a second) and a quote for every open Kalshi NFL market every 15 seconds to Cloud Storage, in five-minute parts. At the measured rate that is about 24 GB of raw JSON a day, roughly 550 GB by the December 11 deadline: far past a laptop's memory and most laptops' disks. Snowflake reads the full stream in place as an external table; only the slim NFL streams are copied into tables. `python -m stream.profile gs://BUCKET/landing` recomputes the rates from what actually landed.
 
 ## Run it locally
 
-Python 3.9 or newer. From the repo root:
+Python 3.10 or newer (the MCP server needs 3.10). From the repo root:
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
@@ -168,12 +169,12 @@ python -m pipeline.odds            # props as contracts, matched to games and pl
 python -m pipeline.board           # model vs. each book's price -> data/board/board.md
 
 # 6. The warehouse: star schema, reconciliation, EDA (local DuckDB file; add --target snowflake for the cloud)
-python -m warehouse.build          # stage files -> RAW -> marts, then 60+ checks -> reports/reconciliation.md
+python -m warehouse.build          # stage files -> RAW -> marts, then the reconciliation checks -> reports/reconciliation.md
 python -m eda.profile              # shape, distributions, missing values, outliers -> reports/eda.md
 
 # 7. Serve it
 streamlit run app/streamlit_app.py # the dashboard, on http://localhost:8501
-python -m mcp_server.server        # Claude over the warehouse (Python 3.10+, pip install mcp); see mcp_server/server.py
+python -m mcp_server.server        # Claude over the warehouse (pip install mcp); see mcp_server/server.py
 ```
 
 ### In Docker
@@ -191,16 +192,6 @@ Settings go in a git-ignored `.env`; `.env.example` lists them. No key, password
 
 The Kalshi and sportsbook collectors must run on your own machine: neither API answers from a
 cloud notebook or CI runner we have tried. Everything after collection runs anywhere.
-
-## What the reports say
-
-| Report | Question | Answer so far |
-|---|---|---|
-| `reports/yards_eval.md` | Which changes to the yards model lower error on seasons it has not seen? | Usage, availability, context and current role do. Closing sportsbook lines and expected yards (ffopportunity) add almost nothing and are left out. |
-| `reports/market_eval.md` | Does the model price Kalshi's markets better than Kalshi, and would betting its disagreements pay? | No. Kalshi is ahead on all three markets and simulated bets lose after fees. Overs lose 5% to 21%; unders land between -3% and +3%, which is not distinguishable from zero. |
-| `reports/eda.md` | What does each source look like, and what did that change? | Seven findings that shaped the design, with the table behind every figure. |
-| `reports/reconciliation.md` | Do the numbers tie out from the landed files to the marts? | Yes: 64 checks pass, including the SQL build against the pandas pipeline row for row. |
-| `reports/games_eval.md` | Does the game model beat the sportsbooks' closing lines? | No. It trails the line on win probability, margin and total in every season from 2018. |
 
 ## Reading the edge board
 
@@ -227,9 +218,12 @@ the model is kept only if it lowers out-of-sample error there. `tests/test_featu
 rebuilds the feature table from data cut off before a given week and fails if any of that
 week's features change, which is how we know no feature looks ahead.
 
+## Repo layout
+
 | Folder | What it holds |
 |---|---|
 | `ingest/` | Collectors that write raw source files to `landing/`: nflverse, Kalshi and sportsbook odds |
+| `stream/` | The always-on capture service (Bluesky and Kalshi quotes) and the stream profiler |
 | `pipeline/` | Silver and Gold builds, player features (`features.py`), the yardage model (`yards.py`), the game model (`games.py`), the Bluesky feed (`bluesky.py`), sportsbook props (`odds.py`) and the edge board (`board.py`) |
 | `evaluation/` | Metrics, the walk-forward model comparisons, and bet simulation against Kalshi and sportsbook prices |
 | `oltp/` | The operational store: a third-normal-form Postgres schema and its loader |

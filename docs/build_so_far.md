@@ -1,7 +1,8 @@
 # The build so far
 
 Market vs. Model, ADSP 31011 final project. Team: Aidan Long, Alex Beste, Nisshanth Perumalsamy, Hayden Angello.
-Written Tuesday, November 17, 2026 (updated that afternoon). Final submission is due Friday, December 11, 11:59 PM CT.
+Written Tuesday, November 17, 2026; brought up to date December 1. Final submission is due Friday, December 11, 11:59 PM CT.
+For what changed since, and who is doing what, see the turn log in [`handoff.md`](handoff.md).
 
 This is the plain-language tour: what we built, how the pieces connect, what each one does, and what is
 still open. The README has the full technical detail, and `docs/cloud.md` is the step-by-step cloud runbook.
@@ -82,7 +83,7 @@ In words:
 5. **Warehouse.** Snowflake loads the staged files and the stream data, then builds the star schema
    with SQL. Every analysis question is a SQL query here.
 6. **Serve.** The dashboard and Claude (over MCP) both read from Snowflake.
-7. **Prove it.** After every build, 42 automatic checks confirm that the counts and totals match from the
+7. **Prove it.** After every build, automatic reconciliation checks (60 locally, 42 on Snowflake) confirm that the counts and totals match from the
    raw files all the way to the final tables.
 
 ---
@@ -94,7 +95,7 @@ In words:
 | Source | What it gives us | Size |
 |---|---|---|
 | **Kalshi** | Prediction-market prices on NFL games and on player yardage ("Will he get 50+ receiving yards?") | 41,361 markets, 2.47 million hourly prices since July 2025, about 1 GB |
-| **Bluesky** | The full public social stream; we pick out posts that mention NFL teams | ~475 events per second, ~24 GB per day |
+| **Bluesky** | The full public social stream; we pick out posts that mention NFL teams | ~481 events per second, ~24.9 GB per day |
 | **nflverse** | Free public NFL stats: box scores, rosters, injuries, schedules, 2015 to now | 86 files, 281 MB |
 | **The Odds API** | Sportsbook player props (DraftKings, FanDuel, etc.) | ~480 prices per game per pull; free plan, 500 credits a month |
 
@@ -112,7 +113,7 @@ In words:
   for judging single posts. Snowflake averages it per team per 15 minutes (`fact_team_buzz`).
 
 **Why this matters for the grade:** in its first hours it measured about 481 events per second (peaks
-over 1,100), or roughly 24 GB a day. By
+over 1,100), or roughly 24.9 GB a day. By
 Dec 11 that is about **550 GB**, far more than a laptop can hold. Snowflake reads that full stream where it
 sits in Cloud Storage instead of copying it. Only the small NFL slice (team posts and Kalshi quotes) is
 copied into tables.
@@ -158,7 +159,8 @@ OLAP means the warehouse you analyze in.
 
 ### 6. Snowflake, the warehouse
 
-- **Where:** Hayden's UChicago Snowflake account, in a database called `MARKET_VS_MODEL`.
+- **Where:** a Snowflake trial account Hayden runs, in a database called `MARKET_VS_MODEL`. The first
+  account's trial ended on Nov 25; the warehouse was rebuilt in a new account from Cloud Storage.
 - **Three layers:**
   - **RAW:** data exactly as loaded.
   - **STG** (staging): cleaned-up views.
@@ -177,8 +179,10 @@ OLAP means the warehouse you analyze in.
 - **Analysis queries** (`sql/analysis/`), one question per file: model vs. market, calibration, how
   prices move toward kickoff, rolling form, team changes, injury play rates, sportsbook disagreement,
   Kalshi vs. sportsbooks, the pick scorecard, stream throughput, and Bluesky buzz vs. price.
-- **Proof the numbers are right:** 42 of 42 checks pass on Snowflake, and the model-vs-market results
-  match the local build to four decimal places (`reports/snowflake/`).
+- **Proof the numbers are right:** on the Nov 17 Snowflake run, 42 checks passed (5 skipped because the
+  raw files were not on that machine), and the model-vs-market results matched the local build to four
+  decimal places (`reports/snowflake/`). The new account's report is in Cloud Storage and still has to be
+  copied into the repo.
 
 ### 7. The dashboard
 
@@ -279,15 +283,16 @@ All of it is on free trial credit or university credits. No account has been upg
 
 ## What is not done yet
 
-1. **Put the sportsbook key in Secret Manager** (one command, in `docs/cloud.md`) so the scheduled board
-   runs can pull odds. Then watch Thursday's runs go end to end.
+1. **Refresh the Snowflake reports.** Copy the new account's reconciliation from Cloud Storage into
+   `reports/snowflake/` and redeploy the dashboard (steps in `docs/handoff.md`). Needs Google Cloud access.
 2. **Kalshi history top-ups run from a laptop.** Kalshi blocks Google Cloud from its history download, so
    newly settled markets are added by running the Kalshi collector on a laptop and syncing it to the lake
    (see `docs/handoff.md`). Live Kalshi prices keep flowing through the capture service either way.
-3. **A Sunday capture.** Re-measure the stream during a full Sunday slate and add a game-window chart
+3. **A Sunday capture.** Not done yet. Re-measure the stream during a full Sunday slate and add a game-window chart
    to the EDA.
-4. **Sportsbook backtest.** Waiting on Alec's historical odds export.
-5. **Use the tone data.** Scores started Nov 17. After a Sunday, compare tone vs. Kalshi price moves
+4. **Sportsbook backtest.** Alex has a historical odds file; to be checked against what the backtest
+   needs (see `docs/handoff.md`, section 5).
+5. **Use the tone data.** Scores started Nov 17, so there are now two Sundays of them. Compare tone vs. Kalshi price moves
    (`sql/analysis/buzz_vs_price.sql`).
 6. **Slides, demo script, the ~15-minute recording (everyone speaks), and the zip.** Make sure no keys,
    passwords or connection strings appear in any of them.
@@ -310,7 +315,7 @@ All of it is on free trial credit or university credits. No account has been upg
 | `cloud/` | Setup and deploy scripts for Google Cloud and Snowflake |
 | `reports/` | Results, EDA, reconciliation (`reports/snowflake/` for the cloud run) |
 | `docs/cloud.md` | The cloud runbook |
-| `tests/` | 66 automated tests |
+| `tests/` | The automated tests (`pytest -q`) |
 
 ---
 
