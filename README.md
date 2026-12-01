@@ -161,6 +161,7 @@ python -m pytest
 # 4. Live capture and the Bluesky feed (run during games; Ctrl+C to stop)
 python capture.py --series KXNFLGAME KXNFLRSHYDS KXNFLRECYDS
 python -m pipeline.bluesky         # team mentions per 15 minutes from capture/bluesky/
+# posts naming players, from the full stream in Cloud Storage: bash cloud/deploy.sh scan (stream/player_scan.py)
 
 # 5. The edge board for upcoming games (needs ODDS_API_KEY=... in a .env file; free plan is 500 credits a month)
 python -m ingest.odds_api status   # credits left; costs nothing

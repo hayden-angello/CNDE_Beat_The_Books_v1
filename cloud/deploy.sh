@@ -107,6 +107,20 @@ JOBS
       --budget-amount 100USD --threshold-rule percent=0.5 --threshold-rule percent=0.9 \
       --threshold-rule percent=1.0 --credit-types-treatment exclude-all-credits \
       --filter-projects "projects/${GCP_PROJECT}" --format='value(name)' ;;
+  scan)     # one pass over the full Bluesky stream for posts naming players (stream/player_scan.py):
+            # cloud/deploy.sh scan [first UTC day] [last UTC day]; 8 tasks in parallel, then the summary
+    SA="mvm-refresh@${GCP_PROJECT}.iam.gserviceaccount.com"
+    FIRST="${2:-2026-11-17}"; LAST="${3:-$(date -u -d yesterday +%F)}"; OUT="gs://${GCS_BUCKET}/lake/data/bluesky_player_scan"
+    ROSTERS="gs://${GCS_BUCKET}/lake/landing/nflverse/weekly_rosters/roster_weekly_2026.parquet"
+    gcloud run jobs deploy mvm-player-scan --project "$GCP_PROJECT" --region "$REGION" --source . \
+      --service-account "$SA" --tasks "${SCAN_TASKS:-8}" --parallelism "${SCAN_TASKS:-8}" --cpu 2 --memory 4Gi \
+      --task-timeout 3h --max-retries 1 --command python \
+      --args "-m,stream.player_scan,scan,--source,gs://${GCS_BUCKET}/landing/bluesky,--rosters,${ROSTERS},--start,${FIRST},--end,${LAST},--out,${OUT},--workers,2"
+    gcloud storage rm -r "${OUT}/mentions" "${OUT}/deletions" "${OUT}/stats" 2>/dev/null || true  # no leftovers from a past run
+    gcloud run jobs execute mvm-player-scan --project "$GCP_PROJECT" --region "$REGION" --wait
+    gcloud run jobs execute mvm-player-scan --project "$GCP_PROJECT" --region "$REGION" --wait --tasks 1 \
+      --args "-m,stream.player_scan,summarize,--out,${OUT}"
+    gcloud storage cat "${OUT}/summary/bluesky_player_scan.md" ;;
   run)      # run the refresh now: cloud/deploy.sh run board|close|full|grade
     gcloud run jobs execute mvm-refresh --project "$GCP_PROJECT" --region "$REGION" \
       --args "cloud/refresh.py,--mode,${2:-board}" ;;
@@ -117,6 +131,7 @@ JOBS
     for j in mvm-board mvm-close-night mvm-close-sunday mvm-full; do
       gcloud scheduler jobs delete "$j" --project "$GCP_PROJECT" --location "$REGION" --quiet || true; done
     gcloud run jobs delete mvm-refresh --project "$GCP_PROJECT" --region "$REGION" --quiet || true
+    gcloud run jobs delete mvm-player-scan --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete "$APP" --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete mvm-capture --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     echo "Delete the Cloud SQL instance in the console, and the bucket with: gcloud storage rm -r gs://${GCS_BUCKET}" ;;

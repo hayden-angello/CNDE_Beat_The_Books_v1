@@ -152,6 +152,18 @@ reads and writes it. For local work you can download it with
    - If Alex's `games.csv` holds game spreads and moneylines only, it may be the same data as nflverse's
      `games.csv` (`spread_line`, `total_line`, moneylines), which `ingest.nflverse` already downloads
      and `evaluation.games_eval` already uses. Check that before building a loader for it.
+5b. **Bluesky accounts, step 1: the player-mention scan** (built Dec 1, not run yet). In Cloud Shell, from the
+   repo: `bash cloud/deploy.sh scan`. It deploys a Cloud Run job (`mvm-player-scan`, 8 tasks), scans the full
+   Bluesky stream from Nov 17 to yesterday for posts that name a 2026 skill player, then prints
+   `reports/bluesky_player_scan.md`. Copy that file into the repo and commit it.
+   - **It's the go/no-go:** version B (grading accounts on whether their posts come before Kalshi price
+     moves) needs about 30 accounts with 20+ posts naming players. The report says whether we cleared it.
+   - **Cost:** the job runs in the bucket's region, so no data crosses clouds. Expect well under an hour and
+     around a dollar of trial credit.
+   - **Privacy:** the report holds totals only. The per-account table (by Bluesky ID) stays in
+     `gs://.../lake/data/bluesky_player_scan/summary/`, out of the repo and the zip. Deleted posts are dropped.
+   - **Step 2** (not built): line the mentions up against each player's Kalshi price moves, both before (news
+     breakers) and after (accounts reacting to the market).
 6. **Slides + demo script + recording + zip.** Draft outline, timing and speaker split:
    [`slides_outline.md`](slides_outline.md).
    - Map the slides to the rubric: problem 20, data 20, EDA 40, queries 40, architecture 40, findings 40.
@@ -299,3 +311,6 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
 - **Dec 1, night (Alex's Claude):** added `pipeline/board_replay.py` and its tests (section 6, step 0). It
   replays a played slate's morning and closing boards with today's board code and grades both. It's a check
   that the closing-run changes behave as intended. One slate is too few picks to show that one board wins more.
+- **Dec 1, late (Alex's Claude):** added `stream/player_scan.py`, `cloud/deploy.sh scan` and tests (section 5,
+  item 5b). Version B was chosen over grading pick text. X, other social sites and news sites stay out: their
+  data costs money, and Bluesky's is free and already captured.
