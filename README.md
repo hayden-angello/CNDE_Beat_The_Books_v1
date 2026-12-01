@@ -167,6 +167,7 @@ python -m ingest.odds_api status   # credits left; costs nothing
 python -m ingest.odds_api props    # sportsbook player props for games in the next 60 hours (~2 credits a game)
 python -m pipeline.odds            # props as contracts, matched to games and players
 python -m pipeline.board           # model vs. each book's price -> data/board/board.md
+python -m pipeline.board_replay    # a played slate: morning board vs. last board before kickoff, graded -> reports/
 
 # 6. The warehouse: star schema, reconciliation, EDA (local DuckDB file; add --target snowflake for the cloud)
 python -m warehouse.build          # stage files -> RAW -> marts, then the reconciliation checks -> reports/reconciliation.md

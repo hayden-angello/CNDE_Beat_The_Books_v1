@@ -200,6 +200,14 @@ Who is picking up what. Replace an entry when it is done; the history goes in th
 
 ### Testing the closing-run board (Sunday, Dec 6)
 
+0. **First, replay last Sunday** (needs Cloud Storage, not Snowflake). Download the lake's `landing/nflverse`
+   and `landing/odds_api` folders (section 3), then run `python -m pipeline.board_replay`. It rebuilds the
+   Nov 29 noon board at 10:00 and at 11:59 Chicago time from only the prices saved by then, hides who was
+   inactive, grades both, and writes `reports/replay_20261129_1200.md`: what changed, and whether players
+   flagged "a book stopped pricing him" actually sat. It needs the same memory as the board (a laptop, or the
+   refresh job's 8 GiB), and it changes nothing in `data/board/`. If it says there are no closing pulls,
+   the Nov 29 closing runs didn't save any; check with
+   `gcloud storage ls -r gs://cnde-btb-127429465661/lake/landing/odds_api/props/ | grep -c 20261129`.
 1. **Before Sunday:** merge this work into `main`, pull it in Cloud Shell, run `pytest -q`, then
    `bash cloud/deploy.sh refresh` to deploy the job. The timers don't need changing.
 2. **Optional dry run on Thursday, Dec 3:** watch the 18:15 `close` run before the Thursday game.
@@ -288,3 +296,6 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     kickoff, so the extra boards don't double-count picks.
   - Tests: new board and refresh tests pass. The warehouse tests (DuckDB) and the nflverse-data board test
     could not run in that session; run `pytest -q` before deploying.
+- **Dec 1, night (Alex's Claude):** added `pipeline/board_replay.py` and its tests (section 6, step 0). It
+  replays a played slate's morning and closing boards with today's board code and grades both. It's a check
+  that the closing-run changes behave as intended. One slate is too few picks to show that one board wins more.
