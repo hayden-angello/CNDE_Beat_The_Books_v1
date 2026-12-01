@@ -39,8 +39,6 @@ Raw files as landed, before parsing:
 
 ### The streaming sources
 
-No live capture has been run yet, so the message rate of the Bluesky and Kalshi streams is not measured here. `python capture.py` during a game produces it.
-
 The always-on capture on Cloud Run (`stream/`), measured from what landed in Cloud Storage (`python -m stream.profile gs://BUCKET/landing`). This is the project's big-data source: the full stream is far larger than one laptop can hold by the deadline.
 
 ![Stream rate](figures/eda_stream_rate.png)

@@ -141,15 +141,19 @@ reads and writes it. For local work you can download it with
    - commit the updated `reports/eda.md` and the game-day chart.
 4. **Tone vs. price analysis.** Extend `sql/analysis/buzz_vs_price.sql` with `avg_sentiment` from
    `mart.fact_team_buzz`. Question: does a swing in fan tone lead or lag the Kalshi price?
-5. **Sportsbook backtest** with Alex's historical odds file. Load it into `landing/odds_api/` in the same
+5. **Sportsbook backtest: skipped for now (Dec 1).** Alex's files (a season roster and a game-lines
+   `games.csv`) don't hold player-prop prices, and no free public archive of past NFL prop lines was found;
+   The Odds API sells them (from May 2023) on paid plans only, which needs Hayden's OK. Original plan, if
+   it comes back: start from a historical odds file. Load it into `landing/odds_api/` in the same
    shape, then rerun `evaluation.market_eval`.
    - The backtest grades **player props**, so it needs player-level lines and prices per book.
    - If Alex's `games.csv` holds game spreads and moneylines only, it may be the same data as nflverse's
      `games.csv` (`spread_line`, `total_line`, moneylines), which `ingest.nflverse` already downloads
      and `evaluation.games_eval` already uses. Check that before building a loader for it.
-6. **Slides + demo script + recording + zip.**
+6. **Slides + demo script + recording + zip.** Draft outline, timing and speaker split:
+   [`slides_outline.md`](slides_outline.md).
    - Map the slides to the rubric: problem 20, data 20, EDA 40, queries 40, architecture 40, findings 40.
-   - Use `docs/build_so_far.md` as the outline.
+   - `docs/build_so_far.md` has the background for each slide.
    - Everyone speaks.
    - Make the zip from a clean clone (no `.env`, no `data/`, no `landing/`).
 7. **When the course ends:** `bash cloud/deploy.sh teardown` stops everything that costs credits (Hayden
@@ -189,7 +193,7 @@ Who is picking up what. Replace an entry when it is done; the history goes in th
 
 1. Get Google Cloud access on project `project-6ce17250-dd85-46ca-858` (Hayden grants it, section 2) and a
    Snowflake user in the new account.
-2. Check whether the historical `games.csv` covers what the sportsbook backtest needs (section 5, item 5).
+2. Turn `slides_outline.md` into the deck with the team; agree on the speaker split.
 
 ---
 
@@ -241,3 +245,10 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - "Alec" in the backtest task is Alex Beste. Removed personal emails from this file, because the repo goes
     into the submission zip.
   - Moved the per-person next steps out of the turn log into section 6.
+- **Dec 1, later (Alex's Claude):**
+  - Sportsbook backtest set aside (section 5, item 5).
+  - Added `docs/slides_outline.md`: 17 slides mapped to the rubric, with sources, a speaker split, a demo
+    script and a pre-recording checklist.
+  - `reports/eda.md` said "No live capture has been run yet" right above the capture's numbers. Fixed in
+    `eda/profile.py` (that line now appears only when there is no measurement at all) and in the committed
+    report.
