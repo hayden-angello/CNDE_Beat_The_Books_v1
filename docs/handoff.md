@@ -96,7 +96,7 @@ reads and writes it. For local work you can download it with
 `gcloud storage rsync -r gs://cnde-btb-127429465661/lake/landing landing` (and the same for `data`).
 
 **Local work without the cloud:** `python -m warehouse.build` builds the same warehouse on a DuckDB file.
-`pytest -q` runs 66 tests.
+`pytest -q` runs the tests.
 
 ---
 
