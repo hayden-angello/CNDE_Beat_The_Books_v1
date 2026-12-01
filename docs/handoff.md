@@ -213,3 +213,5 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     Editor can't read secret values, which is probably why it looked missing.
   - Aidan's Snowflake key pair: Hayden runs his `ALTER USER AIDAN_LONG SET RSA_PUBLIC_KEY=...` as
     `ACCOUNTADMIN`.
+- **Nov 30 (Hayden's Claude):** added Snowflake user `NISSHANTH_P` (nisshanthp1@gmail.com) with `MVM_READER` +
+  `MVM_LOADER`; Hayden sets his first password. Sign-in: https://app.snowflake.com/psbxevh/yd10556
