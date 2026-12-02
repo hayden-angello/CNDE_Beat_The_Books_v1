@@ -22,9 +22,12 @@ def manifests(uri: str):
 
         bucket_name, _, prefix = uri[5:].partition("/")
         prefix = (prefix.strip("/") + "/" if prefix.strip("/") else "") + "_manifests/"
-        for blob in storage.Client().list_blobs(bucket_name, prefix=prefix):
-            if blob.name.endswith(".json"):
-                yield json.loads(blob.download_as_bytes())
+        from concurrent.futures import ThreadPoolExecutor
+
+        blobs = [b for b in storage.Client().list_blobs(bucket_name, prefix=prefix) if b.name.endswith(".json")]
+        # thousands of small files: fetch them 32 at a time (one by one took over 20 minutes for two weeks)
+        with ThreadPoolExecutor(32) as pool:
+            yield from pool.map(lambda b: json.loads(b.download_as_bytes()), blobs)
     else:
         for path in Path(uri, "_manifests").rglob("*.json"):
             yield json.loads(path.read_text(encoding="utf-8"))
