@@ -63,6 +63,16 @@ def latest_contracts(props: pd.DataFrame, now: pd.Timestamp) -> pd.DataFrame:
     return newest.drop(columns="in_last_pull").reset_index(drop=True)
 
 
+def inactives_known(rows: pd.DataFrame, now: pd.Timestamp) -> pd.Series:
+    """Rows the pregame model may price: game-day inactives are in our data and the game kicked off before `now`.
+
+    The features flag a whole week as known once any of its games has inactives, so on its own the flag marks a
+    Sunday game known as soon as that week's Thursday game is played. A board made at `now` cannot know the
+    inactives of a game that has not kicked off yet; board_replay.hide_hindsight applies the same rule.
+    """
+    return rows["inactive_known"].fillna(False).astype(bool) & (rows["kickoff_utc"] < now)
+
+
 def score(contracts: pd.DataFrame, features: pd.DataFrame, now: pd.Timestamp) -> pd.DataFrame:
     """Add the model's probability of the over and the edge on each side of every contract."""
     out = []
@@ -75,7 +85,7 @@ def score(contracts: pd.DataFrame, features: pd.DataFrame, now: pd.Timestamp) ->
         # inactives are actually in our data. Being inside 90 minutes of kickoff is not enough: nflverse
         # publishes inactives after the games, so on a live board they are almost never known, and feeding
         # injury-report guesses to a model that expects known inactives would mislead it.
-        known = rows["inactive_known"].fillna(False).astype(bool)
+        known = inactives_known(rows, now)
         for mode, part_rows in (("pregame", rows[known]), ("friday", rows[~known])):
             if part_rows.empty:
                 continue

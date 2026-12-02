@@ -85,6 +85,16 @@ def test_a_withdrawn_price_is_dropped_and_a_player_the_book_took_down_is_marked(
     assert board.latest_contracts(props, kickoff).empty     # nothing once the game has kicked off
 
 
+def test_a_game_not_yet_kicked_off_never_gets_the_pregame_model():
+    """Thursday's inactives flag the whole week as known; a Sunday board must still treat Sunday's games as unknown."""
+    now = pd.Timestamp("2026-12-06 16:00", tz="UTC")                       # Sunday 10:00 Chicago, before the noon slate
+    rows = pd.DataFrame({
+        "kickoff_utc": pd.to_datetime(["2026-12-04 01:15", "2026-12-06 18:00", "2026-12-06 18:00"], utc=True),
+        "inactive_known": [True, True, np.nan]})                           # Thursday, Sunday (week flag), no flag
+    assert board.inactives_known(rows, now).tolist() == [True, False, False]
+    assert not board.inactives_known(rows, rows["kickoff_utc"].iloc[1]).iloc[1]   # not even at kickoff itself
+
+
 def test_board_file_keeps_unflagged_unders_apart_and_one_row_per_player_side(tmp_path, monkeypatch):
     def row(name, gsis, side, line, price, book, edge, flag):
         return {"kickoff_utc": pd.Timestamp("2026-11-22 21:25", tz="UTC"), "game_id": "2026_11_DAL_PHI",

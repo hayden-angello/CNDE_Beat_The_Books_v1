@@ -337,3 +337,14 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - **Cloud Shell's link to Cloud Storage is slow and times out.** Run heavy reads as a Cloud Run job, e.g.
     `gcloud run jobs execute mvm-refresh --region us-east1 --wait --args=-m,<module>,...`.
 
+- **Dec 2 (Aidan's Claude): Sunday boards no longer use the pregame model (PR, needs a redeploy before Dec 6).**
+  - Bug: `pipeline/features.py` flags inactives as known for a whole week once any game that week has them.
+    After Thursday's game, every unplayed Sunday and Monday game counted as known, with nobody listed INA, so
+    the board priced them with the pregame model and P(active) = 1. Seen on the Nov 29 data (all 22 Sunday and
+    Monday team-games). `tests/test_odds_board.py::test_board_scores_contracts_on_an_upcoming_game` fails on
+    mid-week data because of it.
+  - Fix: `board.inactives_known()` also requires kickoff before the board's time, the same rule as
+    `board_replay.hide_hindsight`. Features, training and reported numbers are unchanged; the leakage tests pass.
+  - Rejected: keying the flag on `game_played` leaks (the final score), and the leakage test caught it.
+  - Follow-up, not done: compute the flag per team from the full roster in `features.py`. That flips 53 past
+    team-games (mostly 2019-2020 partial records) to unknown and would move the evaluation numbers.
