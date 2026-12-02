@@ -62,7 +62,7 @@
       "kind": "load",
       "check": "raw.kalshi_candles: total volume",
       "expected": 6955983100.51,
-      "actual": 6955983100.5104,
+      "actual": 6955983100.5103,
       "passed": true,
       "note": ""
     },
@@ -245,8 +245,8 @@
     {
       "kind": "model",
       "check": "mart.fact_market_price keeps every row of raw.kalshi_candles: total volume",
-      "expected": 6955983100.5103,
-      "actual": 6955983100.5102,
+      "expected": 6955983100.5104,
+      "actual": 6955983100.5104,
       "passed": true,
       "note": ""
     },

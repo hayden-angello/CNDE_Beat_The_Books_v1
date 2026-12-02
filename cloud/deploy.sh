@@ -6,7 +6,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f .env ] && set -a && . ./.env && set +a
-: "${GCP_PROJECT:?set GCP_PROJECT}" "${GCS_BUCKET:?set GCS_BUCKET}"
+# The project's own values when nothing is set (not secrets; they are in docs/cloud.md), so a fresh Cloud Shell
+# only needs `bash cloud/deploy.sh <step>`
+GCP_PROJECT="${GCP_PROJECT:-project-6ce17250-dd85-46ca-858}"
+GCS_BUCKET="${GCS_BUCKET:-cnde-btb-127429465661}"
 REGION="${GCP_REGION:-us-east1}"  # next to Bluesky's us-east relays
 APP="mvm-app"
 
