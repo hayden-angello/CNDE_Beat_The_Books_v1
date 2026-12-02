@@ -1,17 +1,17 @@
 {
   "bluesky": {
-    "parts": 41,
-    "events": 4617279,
-    "raw_gb": 2.762933896,
-    "gz_gb": 0.789698681,
+    "parts": 4837,
+    "events": 504225385,
+    "raw_gb": 303.994374391,
+    "gz_gb": 84.144919066,
     "first": "2026-11-17T17:24:59.954934+00:00",
-    "last": "2026-11-17T20:05:31.233645+00:00",
-    "minutes_covered": 160,
-    "mean_events_per_second": 480.9665625,
-    "peak_events_per_second": 1132.8666666666666,
-    "peak_mb_per_minute": 41.105119,
-    "raw_gb_per_day_at_mean": 24.866405064000002,
-    "gz_gb_per_day_at_mean": 7.107288129000001,
+    "last": "2026-12-02T04:54:20.510220+00:00",
+    "minutes_covered": 20823,
+    "mean_events_per_second": 403.58048392002434,
+    "peak_events_per_second": 14204.55,
+    "peak_mb_per_minute": 429.899535,
+    "raw_gb_per_day_at_mean": 21.02251832699611,
+    "gz_gb_per_day_at_mean": 5.818983021420545,
     "hourly": [
       {
         "hour_utc": "2026-11-17T17",
@@ -30,24 +30,1744 @@
       },
       {
         "hour_utc": "2026-11-17T20",
-        "events_per_second": 548.96,
-        "minutes": 5
+        "events_per_second": 958.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T21",
+        "events_per_second": 984.44,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T22",
+        "events_per_second": 511.09,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T23",
+        "events_per_second": 451.39,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T00",
+        "events_per_second": 414.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T01",
+        "events_per_second": 395.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T02",
+        "events_per_second": 377.82,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T03",
+        "events_per_second": 390.29,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T04",
+        "events_per_second": 329.11,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T05",
+        "events_per_second": 288.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T06",
+        "events_per_second": 269.96,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T07",
+        "events_per_second": 257.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T08",
+        "events_per_second": 249.56,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T09",
+        "events_per_second": 246.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T10",
+        "events_per_second": 259.43,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T11",
+        "events_per_second": 298.49,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T12",
+        "events_per_second": 355.14,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T13",
+        "events_per_second": 405.67,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T14",
+        "events_per_second": 433.96,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T15",
+        "events_per_second": 454.66,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T16",
+        "events_per_second": 460.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T17",
+        "events_per_second": 470.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T18",
+        "events_per_second": 469.88,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T19",
+        "events_per_second": 473.61,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T20",
+        "events_per_second": 471.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T21",
+        "events_per_second": 478.54,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T22",
+        "events_per_second": 480.78,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T23",
+        "events_per_second": 443.76,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T00",
+        "events_per_second": 426.66,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T01",
+        "events_per_second": 435.88,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T02",
+        "events_per_second": 395.32,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T03",
+        "events_per_second": 389.17,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T04",
+        "events_per_second": 323.72,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T05",
+        "events_per_second": 287.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T06",
+        "events_per_second": 265.31,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T07",
+        "events_per_second": 257.77,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T08",
+        "events_per_second": 253.61,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T09",
+        "events_per_second": 249.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T10",
+        "events_per_second": 301.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T11",
+        "events_per_second": 352.62,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T12",
+        "events_per_second": 397.89,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T13",
+        "events_per_second": 418.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T14",
+        "events_per_second": 453.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T15",
+        "events_per_second": 470.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T16",
+        "events_per_second": 483.19,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T17",
+        "events_per_second": 530.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T18",
+        "events_per_second": 578.67,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T19",
+        "events_per_second": 528.94,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T20",
+        "events_per_second": 518.97,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T21",
+        "events_per_second": 491.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T22",
+        "events_per_second": 485.26,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T23",
+        "events_per_second": 450.63,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T00",
+        "events_per_second": 407.95,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T01",
+        "events_per_second": 391.06,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T02",
+        "events_per_second": 380.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T03",
+        "events_per_second": 373.72,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T04",
+        "events_per_second": 334.72,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T05",
+        "events_per_second": 307.99,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T06",
+        "events_per_second": 287.38,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T07",
+        "events_per_second": 277.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T08",
+        "events_per_second": 252.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T09",
+        "events_per_second": 252.29,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T10",
+        "events_per_second": 266.89,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T11",
+        "events_per_second": 310.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T12",
+        "events_per_second": 363.72,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T13",
+        "events_per_second": 405.49,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T14",
+        "events_per_second": 441.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T15",
+        "events_per_second": 455.77,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T16",
+        "events_per_second": 503.75,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T17",
+        "events_per_second": 483.55,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T18",
+        "events_per_second": 475.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T19",
+        "events_per_second": 460.43,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T20",
+        "events_per_second": 464.24,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T21",
+        "events_per_second": 461.11,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T22",
+        "events_per_second": 451.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T23",
+        "events_per_second": 436.7,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T00",
+        "events_per_second": 409.46,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T01",
+        "events_per_second": 381.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T02",
+        "events_per_second": 360.79,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T03",
+        "events_per_second": 355.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T04",
+        "events_per_second": 305.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T05",
+        "events_per_second": 278.9,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T06",
+        "events_per_second": 258.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T07",
+        "events_per_second": 251.79,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T08",
+        "events_per_second": 255.16,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T09",
+        "events_per_second": 240.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T10",
+        "events_per_second": 249.66,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T11",
+        "events_per_second": 268.31,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T12",
+        "events_per_second": 315.15,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T13",
+        "events_per_second": 381.64,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T14",
+        "events_per_second": 448.49,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T15",
+        "events_per_second": 479.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T16",
+        "events_per_second": 484.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T17",
+        "events_per_second": 477.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T18",
+        "events_per_second": 479.5,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T19",
+        "events_per_second": 466.03,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T20",
+        "events_per_second": 475.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T21",
+        "events_per_second": 474.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T22",
+        "events_per_second": 467.54,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T23",
+        "events_per_second": 451.89,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T00",
+        "events_per_second": 435.75,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T01",
+        "events_per_second": 419.17,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T02",
+        "events_per_second": 345.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T03",
+        "events_per_second": 343.24,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T04",
+        "events_per_second": 295.74,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T05",
+        "events_per_second": 271.19,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T06",
+        "events_per_second": 253.56,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T07",
+        "events_per_second": 253.38,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T08",
+        "events_per_second": 254.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T09",
+        "events_per_second": 251.45,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T10",
+        "events_per_second": 261.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T11",
+        "events_per_second": 303.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T12",
+        "events_per_second": 367.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T13",
+        "events_per_second": 361.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T14",
+        "events_per_second": 400.5,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T15",
+        "events_per_second": 447.83,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T16",
+        "events_per_second": 452.02,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T17",
+        "events_per_second": 450.1,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T18",
+        "events_per_second": 459.85,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T19",
+        "events_per_second": 448.91,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T20",
+        "events_per_second": 438.9,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T21",
+        "events_per_second": 443.28,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T22",
+        "events_per_second": 424.78,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T23",
+        "events_per_second": 406.44,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T00",
+        "events_per_second": 382.54,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T01",
+        "events_per_second": 373.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T02",
+        "events_per_second": 358.02,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T03",
+        "events_per_second": 349.12,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T04",
+        "events_per_second": 309.84,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T05",
+        "events_per_second": 280.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T06",
+        "events_per_second": 261.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T07",
+        "events_per_second": 255.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T08",
+        "events_per_second": 249.7,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T09",
+        "events_per_second": 242.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T10",
+        "events_per_second": 259.37,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T11",
+        "events_per_second": 288.99,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T12",
+        "events_per_second": 332.3,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T13",
+        "events_per_second": 385.92,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T14",
+        "events_per_second": 461.89,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T15",
+        "events_per_second": 505.31,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T16",
+        "events_per_second": 502.39,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T17",
+        "events_per_second": 502.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T18",
+        "events_per_second": 498.03,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T19",
+        "events_per_second": 483.3,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T20",
+        "events_per_second": 500.75,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T21",
+        "events_per_second": 545.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T22",
+        "events_per_second": 487.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T23",
+        "events_per_second": 449.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T00",
+        "events_per_second": 405.99,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T01",
+        "events_per_second": 387.9,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T02",
+        "events_per_second": 364.5,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T03",
+        "events_per_second": 368.15,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T04",
+        "events_per_second": 314.36,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T05",
+        "events_per_second": 302.43,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T06",
+        "events_per_second": 401.5,
+        "minutes": 46
+      },
+      {
+        "hour_utc": "2026-11-24T07",
+        "events_per_second": 292.38,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T08",
+        "events_per_second": 288.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T09",
+        "events_per_second": 253.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T10",
+        "events_per_second": 273.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T11",
+        "events_per_second": 320.5,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T12",
+        "events_per_second": 346.78,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T13",
+        "events_per_second": 398.92,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T14",
+        "events_per_second": 419.75,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T15",
+        "events_per_second": 523.84,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T16",
+        "events_per_second": 487.31,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T17",
+        "events_per_second": 477.62,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T18",
+        "events_per_second": 480.41,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T19",
+        "events_per_second": 462.45,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T20",
+        "events_per_second": 462.16,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T21",
+        "events_per_second": 472.23,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T22",
+        "events_per_second": 477.5,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T23",
+        "events_per_second": 419.56,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T00",
+        "events_per_second": 417.32,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T01",
+        "events_per_second": 370.57,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T02",
+        "events_per_second": 360.14,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T03",
+        "events_per_second": 357.94,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T04",
+        "events_per_second": 313.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T05",
+        "events_per_second": 284.35,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T06",
+        "events_per_second": 269.38,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T07",
+        "events_per_second": 264.79,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T08",
+        "events_per_second": 253.54,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T09",
+        "events_per_second": 248.39,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T10",
+        "events_per_second": 281.12,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T11",
+        "events_per_second": 334.45,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T12",
+        "events_per_second": 372.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T13",
+        "events_per_second": 394.38,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T14",
+        "events_per_second": 425.31,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T15",
+        "events_per_second": 465.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T16",
+        "events_per_second": 474.35,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T17",
+        "events_per_second": 456.7,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T18",
+        "events_per_second": 457.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T19",
+        "events_per_second": 457.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T20",
+        "events_per_second": 465.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T21",
+        "events_per_second": 470.01,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T22",
+        "events_per_second": 459.05,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T23",
+        "events_per_second": 427.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T00",
+        "events_per_second": 394.63,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T01",
+        "events_per_second": 382.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T02",
+        "events_per_second": 365.95,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T03",
+        "events_per_second": 365.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T04",
+        "events_per_second": 319.29,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T05",
+        "events_per_second": 295.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T06",
+        "events_per_second": 274.45,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T07",
+        "events_per_second": 264.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T08",
+        "events_per_second": 258.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T09",
+        "events_per_second": 256.74,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T10",
+        "events_per_second": 257.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T11",
+        "events_per_second": 294.89,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T12",
+        "events_per_second": 320.26,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T13",
+        "events_per_second": 372.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T14",
+        "events_per_second": 407.12,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T15",
+        "events_per_second": 440.74,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T16",
+        "events_per_second": 459.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T17",
+        "events_per_second": 447.61,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T18",
+        "events_per_second": 439.03,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T19",
+        "events_per_second": 429.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T20",
+        "events_per_second": 428.34,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T21",
+        "events_per_second": 441.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T22",
+        "events_per_second": 435.82,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T23",
+        "events_per_second": 414.39,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T00",
+        "events_per_second": 404.13,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T01",
+        "events_per_second": 407.81,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T02",
+        "events_per_second": 367.88,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T03",
+        "events_per_second": 386.12,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T04",
+        "events_per_second": 354.99,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T05",
+        "events_per_second": 314.83,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T06",
+        "events_per_second": 290.83,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T07",
+        "events_per_second": 285.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T08",
+        "events_per_second": 286.78,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T09",
+        "events_per_second": 270.49,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T10",
+        "events_per_second": 246.09,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T11",
+        "events_per_second": 270.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T12",
+        "events_per_second": 313.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T13",
+        "events_per_second": 354.68,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T14",
+        "events_per_second": 394.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T15",
+        "events_per_second": 423.32,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T16",
+        "events_per_second": 431.22,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T17",
+        "events_per_second": 433.03,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T18",
+        "events_per_second": 427.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T19",
+        "events_per_second": 478.15,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T20",
+        "events_per_second": 487.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T21",
+        "events_per_second": 500.41,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T22",
+        "events_per_second": 496.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T23",
+        "events_per_second": 475.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T00",
+        "events_per_second": 447.75,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T01",
+        "events_per_second": 429.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T02",
+        "events_per_second": 429.61,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T03",
+        "events_per_second": 412.06,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T04",
+        "events_per_second": 346.36,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T05",
+        "events_per_second": 320.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T06",
+        "events_per_second": 305.34,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T07",
+        "events_per_second": 307.76,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T08",
+        "events_per_second": 309.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T09",
+        "events_per_second": 278.13,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T10",
+        "events_per_second": 248.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T11",
+        "events_per_second": 269.15,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T12",
+        "events_per_second": 300.59,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T13",
+        "events_per_second": 344.5,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T14",
+        "events_per_second": 528.96,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T15",
+        "events_per_second": 561.66,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T16",
+        "events_per_second": 497.63,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T17",
+        "events_per_second": 437.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T18",
+        "events_per_second": 419.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T19",
+        "events_per_second": 488.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T20",
+        "events_per_second": 488.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T21",
+        "events_per_second": 404.67,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T22",
+        "events_per_second": 494.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T23",
+        "events_per_second": 476.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T00",
+        "events_per_second": 452.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T01",
+        "events_per_second": 510.08,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T02",
+        "events_per_second": 559.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T03",
+        "events_per_second": 577.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T04",
+        "events_per_second": 577.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T05",
+        "events_per_second": 502.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T06",
+        "events_per_second": 486.46,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T07",
+        "events_per_second": 464.75,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T08",
+        "events_per_second": 339.96,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T09",
+        "events_per_second": 334.23,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T10",
+        "events_per_second": 307.68,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T11",
+        "events_per_second": 330.44,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T12",
+        "events_per_second": 364.83,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T13",
+        "events_per_second": 406.49,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T14",
+        "events_per_second": 452.15,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T15",
+        "events_per_second": 478.79,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T16",
+        "events_per_second": 496.66,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T17",
+        "events_per_second": 517.09,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T18",
+        "events_per_second": 508.67,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T19",
+        "events_per_second": 632.92,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T20",
+        "events_per_second": 578.5,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T21",
+        "events_per_second": 614.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T22",
+        "events_per_second": 594.28,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T23",
+        "events_per_second": 573.19,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T00",
+        "events_per_second": 562.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T01",
+        "events_per_second": 535.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T02",
+        "events_per_second": 522.16,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T03",
+        "events_per_second": 523.06,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T04",
+        "events_per_second": 502.64,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T05",
+        "events_per_second": 458.1,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T06",
+        "events_per_second": 421.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T07",
+        "events_per_second": 423.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T08",
+        "events_per_second": 367.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T09",
+        "events_per_second": 449.29,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T10",
+        "events_per_second": 2140.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T11",
+        "events_per_second": 390.02,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T12",
+        "events_per_second": 373.54,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T13",
+        "events_per_second": 401.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T14",
+        "events_per_second": 437.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T15",
+        "events_per_second": 458.39,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T16",
+        "events_per_second": 283.54,
+        "minutes": 49
+      },
+      {
+        "hour_utc": "2026-11-30T17",
+        "events_per_second": 212.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T18",
+        "events_per_second": 197.45,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T19",
+        "events_per_second": 281.3,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T20",
+        "events_per_second": 276.64,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T21",
+        "events_per_second": 268.32,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T22",
+        "events_per_second": 445.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T23",
+        "events_per_second": 455.24,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T00",
+        "events_per_second": 424.92,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T01",
+        "events_per_second": 409.22,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T02",
+        "events_per_second": 376.94,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T03",
+        "events_per_second": 306.45,
+        "minutes": 58
+      },
+      {
+        "hour_utc": "2026-12-01T04",
+        "events_per_second": 312.91,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T05",
+        "events_per_second": 317.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T06",
+        "events_per_second": 330.55,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T07",
+        "events_per_second": 314.06,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T08",
+        "events_per_second": 305.24,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T09",
+        "events_per_second": 300.91,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T10",
+        "events_per_second": 313.9,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T11",
+        "events_per_second": 350.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T12",
+        "events_per_second": 407.55,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T13",
+        "events_per_second": 415.46,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T14",
+        "events_per_second": 449.38,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T15",
+        "events_per_second": 467.11,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T16",
+        "events_per_second": 513.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T17",
+        "events_per_second": 537.55,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T18",
+        "events_per_second": 514.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T19",
+        "events_per_second": 501.75,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T20",
+        "events_per_second": 496.95,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T21",
+        "events_per_second": 499.28,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T22",
+        "events_per_second": 477.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T23",
+        "events_per_second": 497.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T00",
+        "events_per_second": 450.62,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T01",
+        "events_per_second": 433.68,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T02",
+        "events_per_second": 419.57,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T03",
+        "events_per_second": 412.41,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T04",
+        "events_per_second": 355.56,
+        "minutes": 55
       }
     ]
   },
   "bluesky_nfl": {
-    "parts": 31,
-    "events": 22297,
-    "raw_gb": 0.00292941,
-    "gz_gb": 0.000742079,
+    "parts": 4176,
+    "events": 3713358,
+    "raw_gb": 0.532339621,
+    "gz_gb": 0.112538679,
     "first": "2026-11-17T17:24:59.955400+00:00",
-    "last": "2026-11-17T20:00:40.901604+00:00",
-    "minutes_covered": 156,
-    "mean_events_per_second": 2.38215811965812,
-    "peak_events_per_second": 23.25,
-    "peak_mb_per_minute": 0.161982,
-    "raw_gb_per_day_at_mean": 0.027040707692307694,
-    "gz_gb_per_day_at_mean": 0.00684996,
+    "last": "2026-12-02T04:56:57.263202+00:00",
+    "minutes_covered": 20822,
+    "mean_events_per_second": 2.972303333013159,
+    "peak_events_per_second": 86.0,
+    "peak_mb_per_minute": 0.606036,
+    "raw_gb_per_day_at_mean": 0.03681534214964941,
+    "gz_gb_per_day_at_mean": 0.007782907394102393,
     "hourly": [
       {
         "hour_utc": "2026-11-17T17",
@@ -66,24 +1786,1744 @@
       },
       {
         "hour_utc": "2026-11-17T20",
-        "events_per_second": 1.35,
-        "minutes": 1
+        "events_per_second": 4.29,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T21",
+        "events_per_second": 4.76,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T22",
+        "events_per_second": 2.64,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T23",
+        "events_per_second": 3.38,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T00",
+        "events_per_second": 1.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T01",
+        "events_per_second": 2.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T02",
+        "events_per_second": 2.23,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T03",
+        "events_per_second": 2.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T04",
+        "events_per_second": 1.89,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T05",
+        "events_per_second": 2.03,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T06",
+        "events_per_second": 1.52,
+        "minutes": 59
+      },
+      {
+        "hour_utc": "2026-11-18T07",
+        "events_per_second": 1.56,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T08",
+        "events_per_second": 2.15,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T09",
+        "events_per_second": 2.12,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T10",
+        "events_per_second": 1.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T11",
+        "events_per_second": 1.85,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T12",
+        "events_per_second": 2.59,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T13",
+        "events_per_second": 2.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T14",
+        "events_per_second": 2.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T15",
+        "events_per_second": 2.57,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T16",
+        "events_per_second": 2.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T17",
+        "events_per_second": 3.09,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T18",
+        "events_per_second": 2.31,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T19",
+        "events_per_second": 2.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T20",
+        "events_per_second": 2.12,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T21",
+        "events_per_second": 2.19,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T22",
+        "events_per_second": 2.89,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T23",
+        "events_per_second": 2.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T00",
+        "events_per_second": 3.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T01",
+        "events_per_second": 2.38,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T02",
+        "events_per_second": 2.34,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T03",
+        "events_per_second": 2.13,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T04",
+        "events_per_second": 1.83,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T05",
+        "events_per_second": 1.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T06",
+        "events_per_second": 2.23,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T07",
+        "events_per_second": 1.78,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T08",
+        "events_per_second": 1.55,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T09",
+        "events_per_second": 1.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T10",
+        "events_per_second": 2.15,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T11",
+        "events_per_second": 1.96,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T12",
+        "events_per_second": 4.22,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T13",
+        "events_per_second": 3.81,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T14",
+        "events_per_second": 4.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T15",
+        "events_per_second": 4.55,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T16",
+        "events_per_second": 3.78,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T17",
+        "events_per_second": 2.49,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T18",
+        "events_per_second": 2.37,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T19",
+        "events_per_second": 2.57,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T20",
+        "events_per_second": 3.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T21",
+        "events_per_second": 4.35,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T22",
+        "events_per_second": 3.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T23",
+        "events_per_second": 2.15,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T00",
+        "events_per_second": 2.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T01",
+        "events_per_second": 2.81,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T02",
+        "events_per_second": 2.78,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T03",
+        "events_per_second": 2.35,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T04",
+        "events_per_second": 1.82,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T05",
+        "events_per_second": 1.85,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T06",
+        "events_per_second": 1.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T07",
+        "events_per_second": 1.74,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T08",
+        "events_per_second": 1.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T09",
+        "events_per_second": 3.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T10",
+        "events_per_second": 2.15,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T11",
+        "events_per_second": 2.66,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T12",
+        "events_per_second": 3.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T13",
+        "events_per_second": 2.75,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T14",
+        "events_per_second": 2.43,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T15",
+        "events_per_second": 3.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T16",
+        "events_per_second": 2.48,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T17",
+        "events_per_second": 5.83,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T18",
+        "events_per_second": 4.28,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T19",
+        "events_per_second": 2.78,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T20",
+        "events_per_second": 2.56,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T21",
+        "events_per_second": 3.97,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T22",
+        "events_per_second": 3.72,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T23",
+        "events_per_second": 3.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T00",
+        "events_per_second": 4.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T01",
+        "events_per_second": 5.75,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T02",
+        "events_per_second": 5.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T03",
+        "events_per_second": 5.01,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T04",
+        "events_per_second": 3.11,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T05",
+        "events_per_second": 4.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T06",
+        "events_per_second": 2.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T07",
+        "events_per_second": 2.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T08",
+        "events_per_second": 1.79,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T09",
+        "events_per_second": 2.05,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T10",
+        "events_per_second": 2.15,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T11",
+        "events_per_second": 1.81,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T12",
+        "events_per_second": 2.82,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T13",
+        "events_per_second": 5.16,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T14",
+        "events_per_second": 3.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T15",
+        "events_per_second": 2.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T16",
+        "events_per_second": 5.76,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T17",
+        "events_per_second": 2.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T18",
+        "events_per_second": 3.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T19",
+        "events_per_second": 3.39,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T20",
+        "events_per_second": 3.64,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T21",
+        "events_per_second": 5.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T22",
+        "events_per_second": 2.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T23",
+        "events_per_second": 2.16,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T00",
+        "events_per_second": 1.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T01",
+        "events_per_second": 2.43,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T02",
+        "events_per_second": 1.94,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T03",
+        "events_per_second": 3.46,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T04",
+        "events_per_second": 1.84,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T05",
+        "events_per_second": 1.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T06",
+        "events_per_second": 2.57,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T07",
+        "events_per_second": 2.34,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T08",
+        "events_per_second": 1.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T09",
+        "events_per_second": 1.62,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T10",
+        "events_per_second": 1.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T11",
+        "events_per_second": 2.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T12",
+        "events_per_second": 3.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T13",
+        "events_per_second": 3.03,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T14",
+        "events_per_second": 2.84,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T15",
+        "events_per_second": 3.19,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T16",
+        "events_per_second": 3.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T17",
+        "events_per_second": 2.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T18",
+        "events_per_second": 2.63,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T19",
+        "events_per_second": 2.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T20",
+        "events_per_second": 2.35,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T21",
+        "events_per_second": 2.7,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T22",
+        "events_per_second": 2.26,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T23",
+        "events_per_second": 2.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T00",
+        "events_per_second": 2.43,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T01",
+        "events_per_second": 3.74,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T02",
+        "events_per_second": 3.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T03",
+        "events_per_second": 2.41,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T04",
+        "events_per_second": 1.94,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T05",
+        "events_per_second": 2.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T06",
+        "events_per_second": 2.57,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T07",
+        "events_per_second": 2.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T08",
+        "events_per_second": 2.62,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T09",
+        "events_per_second": 5.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T10",
+        "events_per_second": 4.14,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T11",
+        "events_per_second": 3.12,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T12",
+        "events_per_second": 3.15,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T13",
+        "events_per_second": 2.96,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T14",
+        "events_per_second": 2.92,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T15",
+        "events_per_second": 2.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T16",
+        "events_per_second": 3.22,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T17",
+        "events_per_second": 3.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T18",
+        "events_per_second": 2.84,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T19",
+        "events_per_second": 3.02,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T20",
+        "events_per_second": 3.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T21",
+        "events_per_second": 3.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T22",
+        "events_per_second": 3.75,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T23",
+        "events_per_second": 4.23,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T00",
+        "events_per_second": 2.31,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T01",
+        "events_per_second": 2.59,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T02",
+        "events_per_second": 2.48,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T03",
+        "events_per_second": 4.29,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T04",
+        "events_per_second": 3.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T05",
+        "events_per_second": 2.13,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T06",
+        "events_per_second": 2.89,
+        "minutes": 44
+      },
+      {
+        "hour_utc": "2026-11-24T07",
+        "events_per_second": 2.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T08",
+        "events_per_second": 2.08,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T09",
+        "events_per_second": 1.81,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T10",
+        "events_per_second": 3.81,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T11",
+        "events_per_second": 5.26,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T12",
+        "events_per_second": 2.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T13",
+        "events_per_second": 2.68,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T14",
+        "events_per_second": 2.49,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T15",
+        "events_per_second": 3.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T16",
+        "events_per_second": 2.97,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T17",
+        "events_per_second": 5.03,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T18",
+        "events_per_second": 3.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T19",
+        "events_per_second": 2.95,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T20",
+        "events_per_second": 3.31,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T21",
+        "events_per_second": 2.23,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T22",
+        "events_per_second": 2.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T23",
+        "events_per_second": 3.84,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T00",
+        "events_per_second": 4.36,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T01",
+        "events_per_second": 2.88,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T02",
+        "events_per_second": 2.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T03",
+        "events_per_second": 2.91,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T04",
+        "events_per_second": 3.49,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T05",
+        "events_per_second": 2.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T06",
+        "events_per_second": 2.17,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T07",
+        "events_per_second": 3.3,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T08",
+        "events_per_second": 5.46,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T09",
+        "events_per_second": 4.63,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T10",
+        "events_per_second": 3.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T11",
+        "events_per_second": 3.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T12",
+        "events_per_second": 3.38,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T13",
+        "events_per_second": 4.49,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T14",
+        "events_per_second": 3.7,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T15",
+        "events_per_second": 3.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T16",
+        "events_per_second": 4.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T17",
+        "events_per_second": 3.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T18",
+        "events_per_second": 4.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T19",
+        "events_per_second": 4.62,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T20",
+        "events_per_second": 5.3,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T21",
+        "events_per_second": 3.68,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T22",
+        "events_per_second": 3.16,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T23",
+        "events_per_second": 3.08,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T00",
+        "events_per_second": 2.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T01",
+        "events_per_second": 2.08,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T02",
+        "events_per_second": 1.94,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T03",
+        "events_per_second": 3.19,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T04",
+        "events_per_second": 2.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T05",
+        "events_per_second": 2.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T06",
+        "events_per_second": 1.64,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T07",
+        "events_per_second": 1.94,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T08",
+        "events_per_second": 1.92,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T09",
+        "events_per_second": 2.09,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T10",
+        "events_per_second": 2.76,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T11",
+        "events_per_second": 2.66,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T12",
+        "events_per_second": 2.74,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T13",
+        "events_per_second": 2.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T14",
+        "events_per_second": 2.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T15",
+        "events_per_second": 2.54,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T16",
+        "events_per_second": 2.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T17",
+        "events_per_second": 2.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T18",
+        "events_per_second": 3.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T19",
+        "events_per_second": 2.08,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T20",
+        "events_per_second": 3.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T21",
+        "events_per_second": 3.41,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T22",
+        "events_per_second": 3.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T23",
+        "events_per_second": 2.37,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T00",
+        "events_per_second": 3.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T01",
+        "events_per_second": 3.59,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T02",
+        "events_per_second": 2.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T03",
+        "events_per_second": 2.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T04",
+        "events_per_second": 2.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T05",
+        "events_per_second": 2.92,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T06",
+        "events_per_second": 2.09,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T07",
+        "events_per_second": 1.97,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T08",
+        "events_per_second": 1.81,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T09",
+        "events_per_second": 1.75,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T10",
+        "events_per_second": 2.17,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T11",
+        "events_per_second": 2.5,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T12",
+        "events_per_second": 2.76,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T13",
+        "events_per_second": 3.3,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T14",
+        "events_per_second": 2.95,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T15",
+        "events_per_second": 3.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T16",
+        "events_per_second": 3.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T17",
+        "events_per_second": 2.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T18",
+        "events_per_second": 1.95,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T19",
+        "events_per_second": 2.29,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T20",
+        "events_per_second": 4.78,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T21",
+        "events_per_second": 3.24,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T22",
+        "events_per_second": 4.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T23",
+        "events_per_second": 3.64,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T00",
+        "events_per_second": 3.94,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T01",
+        "events_per_second": 4.54,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T02",
+        "events_per_second": 4.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T03",
+        "events_per_second": 4.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T04",
+        "events_per_second": 4.23,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T05",
+        "events_per_second": 3.08,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T06",
+        "events_per_second": 3.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T07",
+        "events_per_second": 2.57,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T08",
+        "events_per_second": 2.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T09",
+        "events_per_second": 2.88,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T10",
+        "events_per_second": 2.23,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T11",
+        "events_per_second": 2.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T12",
+        "events_per_second": 2.3,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T13",
+        "events_per_second": 2.35,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T14",
+        "events_per_second": 2.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T15",
+        "events_per_second": 3.49,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T16",
+        "events_per_second": 4.06,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T17",
+        "events_per_second": 2.61,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T18",
+        "events_per_second": 2.92,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T19",
+        "events_per_second": 1.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T20",
+        "events_per_second": 2.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T21",
+        "events_per_second": 3.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T22",
+        "events_per_second": 2.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T23",
+        "events_per_second": 1.94,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T00",
+        "events_per_second": 1.85,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T01",
+        "events_per_second": 2.3,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T02",
+        "events_per_second": 3.37,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T03",
+        "events_per_second": 4.62,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T04",
+        "events_per_second": 1.7,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T05",
+        "events_per_second": 2.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T06",
+        "events_per_second": 2.15,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T07",
+        "events_per_second": 1.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T08",
+        "events_per_second": 3.17,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T09",
+        "events_per_second": 4.28,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T10",
+        "events_per_second": 4.72,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T11",
+        "events_per_second": 4.59,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T12",
+        "events_per_second": 5.82,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T13",
+        "events_per_second": 5.17,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T14",
+        "events_per_second": 4.32,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T15",
+        "events_per_second": 3.99,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T16",
+        "events_per_second": 4.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T17",
+        "events_per_second": 4.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T18",
+        "events_per_second": 4.01,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T19",
+        "events_per_second": 4.44,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T20",
+        "events_per_second": 2.68,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T21",
+        "events_per_second": 4.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T22",
+        "events_per_second": 3.45,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T23",
+        "events_per_second": 5.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T00",
+        "events_per_second": 3.24,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T01",
+        "events_per_second": 3.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T02",
+        "events_per_second": 2.11,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T03",
+        "events_per_second": 2.54,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T04",
+        "events_per_second": 2.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T05",
+        "events_per_second": 2.41,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T06",
+        "events_per_second": 2.11,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T07",
+        "events_per_second": 1.72,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T08",
+        "events_per_second": 2.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T09",
+        "events_per_second": 2.12,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T10",
+        "events_per_second": 3.77,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T11",
+        "events_per_second": 3.72,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T12",
+        "events_per_second": 3.17,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T13",
+        "events_per_second": 2.97,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T14",
+        "events_per_second": 3.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T15",
+        "events_per_second": 3.26,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T16",
+        "events_per_second": 2.24,
+        "minutes": 49
+      },
+      {
+        "hour_utc": "2026-11-30T17",
+        "events_per_second": 2.43,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T18",
+        "events_per_second": 1.81,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T19",
+        "events_per_second": 2.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T20",
+        "events_per_second": 1.88,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T21",
+        "events_per_second": 2.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T22",
+        "events_per_second": 3.22,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T23",
+        "events_per_second": 2.54,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T00",
+        "events_per_second": 3.59,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T01",
+        "events_per_second": 2.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T02",
+        "events_per_second": 3.5,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T03",
+        "events_per_second": 1.69,
+        "minutes": 58
+      },
+      {
+        "hour_utc": "2026-12-01T04",
+        "events_per_second": 2.59,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T05",
+        "events_per_second": 3.1,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T06",
+        "events_per_second": 3.01,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T07",
+        "events_per_second": 2.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T08",
+        "events_per_second": 2.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T09",
+        "events_per_second": 1.68,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T10",
+        "events_per_second": 1.84,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T11",
+        "events_per_second": 2.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T12",
+        "events_per_second": 2.22,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T13",
+        "events_per_second": 3.55,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T14",
+        "events_per_second": 4.12,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T15",
+        "events_per_second": 4.85,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T16",
+        "events_per_second": 4.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T17",
+        "events_per_second": 4.01,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T18",
+        "events_per_second": 3.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T19",
+        "events_per_second": 2.72,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T20",
+        "events_per_second": 2.72,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T21",
+        "events_per_second": 2.39,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T22",
+        "events_per_second": 3.08,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T23",
+        "events_per_second": 4.69,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T00",
+        "events_per_second": 3.26,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T01",
+        "events_per_second": 3.09,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T02",
+        "events_per_second": 2.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T03",
+        "events_per_second": 3.45,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T04",
+        "events_per_second": 3.0,
+        "minutes": 57
       }
     ]
   },
   "kalshi_market_details": {
-    "parts": 7,
-    "events": 799,
-    "raw_gb": 0.001931736,
-    "gz_gb": 7.5743e-05,
+    "parts": 1275,
+    "events": 506386,
+    "raw_gb": 1.221027662,
+    "gz_gb": 0.04239257,
     "first": "2026-11-17T17:24:59.956038+00:00",
-    "last": "2026-11-17T19:25:19.211556+00:00",
-    "minutes_covered": 5,
-    "mean_events_per_second": 2.6633333333333336,
-    "peak_events_per_second": 3.316666666666667,
-    "peak_mb_per_minute": 0.479979,
-    "raw_gb_per_day_at_mean": 0.556339968,
-    "gz_gb_per_day_at_mean": 0.021813983999999998,
+    "last": "2026-12-02T04:25:16.987076+00:00",
+    "minutes_covered": 1869,
+    "mean_events_per_second": 4.515658997681469,
+    "peak_events_per_second": 38.18333333333333,
+    "peak_mb_per_minute": 5.525323,
+    "raw_gb_per_day_at_mean": 0.9407596753772071,
+    "gz_gb_per_day_at_mean": 0.03266201219903692,
     "hourly": [
       {
         "hour_utc": "2026-11-17T17",
@@ -99,22 +3539,1747 @@
         "hour_utc": "2026-11-17T19",
         "events_per_second": 2.5,
         "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-17T20",
+        "events_per_second": 3.33,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-17T21",
+        "events_per_second": 3.33,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-17T22",
+        "events_per_second": 4.78,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-17T23",
+        "events_per_second": 5.81,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T00",
+        "events_per_second": 4.14,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-18T01",
+        "events_per_second": 4.28,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-18T02",
+        "events_per_second": 5.16,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-18T03",
+        "events_per_second": 5.47,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-18T04",
+        "events_per_second": 6.28,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-18T05",
+        "events_per_second": 7.18,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-18T06",
+        "events_per_second": 11.31,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-18T07",
+        "events_per_second": 22.62,
+        "minutes": 1
+      },
+      {
+        "hour_utc": "2026-11-18T08",
+        "events_per_second": 22.62,
+        "minutes": 1
+      },
+      {
+        "hour_utc": "2026-11-18T09",
+        "events_per_second": 11.77,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T10",
+        "events_per_second": 11.85,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T11",
+        "events_per_second": 11.92,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T12",
+        "events_per_second": 12.17,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T13",
+        "events_per_second": 12.17,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T14",
+        "events_per_second": 12.17,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T15",
+        "events_per_second": 12.17,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T16",
+        "events_per_second": 12.17,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T17",
+        "events_per_second": 12.17,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T18",
+        "events_per_second": 12.17,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T19",
+        "events_per_second": 12.17,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T20",
+        "events_per_second": 24.33,
+        "minutes": 1
+      },
+      {
+        "hour_utc": "2026-11-18T21",
+        "events_per_second": 24.33,
+        "minutes": 1
+      },
+      {
+        "hour_utc": "2026-11-18T22",
+        "events_per_second": 12.32,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-18T23",
+        "events_per_second": 12.32,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-19T00",
+        "events_per_second": 12.32,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-19T01",
+        "events_per_second": 8.42,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T02",
+        "events_per_second": 9.18,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T03",
+        "events_per_second": 9.18,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T04",
+        "events_per_second": 9.18,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T05",
+        "events_per_second": 9.18,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T06",
+        "events_per_second": 9.18,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T07",
+        "events_per_second": 9.21,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T08",
+        "events_per_second": 9.21,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T09",
+        "events_per_second": 9.21,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T10",
+        "events_per_second": 9.21,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T11",
+        "events_per_second": 9.21,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T12",
+        "events_per_second": 9.24,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T13",
+        "events_per_second": 9.24,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T14",
+        "events_per_second": 9.24,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T15",
+        "events_per_second": 9.27,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T16",
+        "events_per_second": 9.43,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T17",
+        "events_per_second": 9.51,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T18",
+        "events_per_second": 9.51,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T19",
+        "events_per_second": 9.83,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T20",
+        "events_per_second": 9.94,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T21",
+        "events_per_second": 10.16,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T22",
+        "events_per_second": 10.16,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-19T23",
+        "events_per_second": 10.23,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T00",
+        "events_per_second": 10.47,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T01",
+        "events_per_second": 3.18,
+        "minutes": 10
+      },
+      {
+        "hour_utc": "2026-11-20T02",
+        "events_per_second": 2.45,
+        "minutes": 13
+      },
+      {
+        "hour_utc": "2026-11-20T03",
+        "events_per_second": 2.28,
+        "minutes": 14
+      },
+      {
+        "hour_utc": "2026-11-20T04",
+        "events_per_second": 5.68,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-20T05",
+        "events_per_second": 9.5,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T06",
+        "events_per_second": 9.83,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T07",
+        "events_per_second": 9.83,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T08",
+        "events_per_second": 9.83,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T09",
+        "events_per_second": 9.83,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T10",
+        "events_per_second": 9.99,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T11",
+        "events_per_second": 9.99,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T12",
+        "events_per_second": 9.99,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T13",
+        "events_per_second": 9.99,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T14",
+        "events_per_second": 9.99,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T15",
+        "events_per_second": 9.99,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T16",
+        "events_per_second": 10.09,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T17",
+        "events_per_second": 10.33,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T18",
+        "events_per_second": 10.39,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T19",
+        "events_per_second": 10.39,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T20",
+        "events_per_second": 10.56,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T21",
+        "events_per_second": 10.68,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T22",
+        "events_per_second": 10.84,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-20T23",
+        "events_per_second": 10.88,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T00",
+        "events_per_second": 10.88,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T01",
+        "events_per_second": 10.88,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T02",
+        "events_per_second": 10.88,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T03",
+        "events_per_second": 10.92,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T04",
+        "events_per_second": 10.92,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T05",
+        "events_per_second": 10.96,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T06",
+        "events_per_second": 10.96,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T07",
+        "events_per_second": 10.96,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T08",
+        "events_per_second": 10.96,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T09",
+        "events_per_second": 11.02,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T10",
+        "events_per_second": 11.02,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T11",
+        "events_per_second": 11.02,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T12",
+        "events_per_second": 11.02,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T13",
+        "events_per_second": 11.02,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T14",
+        "events_per_second": 11.02,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-21T15",
+        "events_per_second": 8.26,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-21T16",
+        "events_per_second": 8.26,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-21T17",
+        "events_per_second": 8.3,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-21T18",
+        "events_per_second": 8.3,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-21T19",
+        "events_per_second": 8.3,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-21T20",
+        "events_per_second": 8.34,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-21T21",
+        "events_per_second": 8.34,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-21T22",
+        "events_per_second": 8.34,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-21T23",
+        "events_per_second": 8.43,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T00",
+        "events_per_second": 8.56,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T01",
+        "events_per_second": 8.56,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T02",
+        "events_per_second": 8.59,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T03",
+        "events_per_second": 8.63,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T04",
+        "events_per_second": 8.63,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T05",
+        "events_per_second": 8.68,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T06",
+        "events_per_second": 8.68,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T07",
+        "events_per_second": 8.68,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T08",
+        "events_per_second": 8.68,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T09",
+        "events_per_second": 8.68,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T10",
+        "events_per_second": 8.68,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T11",
+        "events_per_second": 8.68,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T12",
+        "events_per_second": 8.68,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T13",
+        "events_per_second": 8.68,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T14",
+        "events_per_second": 8.71,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T15",
+        "events_per_second": 8.71,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-22T16",
+        "events_per_second": 5.91,
+        "minutes": 6
+      },
+      {
+        "hour_utc": "2026-11-22T17",
+        "events_per_second": 5.94,
+        "minutes": 6
+      },
+      {
+        "hour_utc": "2026-11-22T18",
+        "events_per_second": 1.66,
+        "minutes": 22
+      },
+      {
+        "hour_utc": "2026-11-22T19",
+        "events_per_second": 1.36,
+        "minutes": 27
+      },
+      {
+        "hour_utc": "2026-11-22T20",
+        "events_per_second": 1.08,
+        "minutes": 35
+      },
+      {
+        "hour_utc": "2026-11-22T21",
+        "events_per_second": 1.26,
+        "minutes": 24
+      },
+      {
+        "hour_utc": "2026-11-22T22",
+        "events_per_second": 0.95,
+        "minutes": 17
+      },
+      {
+        "hour_utc": "2026-11-22T23",
+        "events_per_second": 0.81,
+        "minutes": 20
+      },
+      {
+        "hour_utc": "2026-11-23T00",
+        "events_per_second": 0.81,
+        "minutes": 16
+      },
+      {
+        "hour_utc": "2026-11-23T01",
+        "events_per_second": 0.95,
+        "minutes": 7
+      },
+      {
+        "hour_utc": "2026-11-23T02",
+        "events_per_second": 1.07,
+        "minutes": 9
+      },
+      {
+        "hour_utc": "2026-11-23T03",
+        "events_per_second": 1.2,
+        "minutes": 10
+      },
+      {
+        "hour_utc": "2026-11-23T04",
+        "events_per_second": 3.67,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-23T05",
+        "events_per_second": 3.94,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-23T06",
+        "events_per_second": 4.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-23T07",
+        "events_per_second": 4.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-23T08",
+        "events_per_second": 4.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-23T09",
+        "events_per_second": 4.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-23T10",
+        "events_per_second": 4.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-23T11",
+        "events_per_second": 4.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-23T12",
+        "events_per_second": 3.09,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-23T13",
+        "events_per_second": 3.64,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-23T14",
+        "events_per_second": 3.73,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-23T15",
+        "events_per_second": 3.76,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-23T16",
+        "events_per_second": 3.76,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-23T17",
+        "events_per_second": 3.79,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-23T18",
+        "events_per_second": 4.01,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-23T19",
+        "events_per_second": 4.03,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-23T20",
+        "events_per_second": 4.03,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-23T21",
+        "events_per_second": 4.09,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-23T22",
+        "events_per_second": 4.14,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-23T23",
+        "events_per_second": 4.17,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T00",
+        "events_per_second": 4.49,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T01",
+        "events_per_second": 2.26,
+        "minutes": 8
+      },
+      {
+        "hour_utc": "2026-11-24T02",
+        "events_per_second": 1.4,
+        "minutes": 13
+      },
+      {
+        "hour_utc": "2026-11-24T03",
+        "events_per_second": 1.08,
+        "minutes": 17
+      },
+      {
+        "hour_utc": "2026-11-24T04",
+        "events_per_second": 1.52,
+        "minutes": 12
+      },
+      {
+        "hour_utc": "2026-11-24T05",
+        "events_per_second": 3.77,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T06",
+        "events_per_second": 3.77,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T07",
+        "events_per_second": 3.77,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T08",
+        "events_per_second": 3.77,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T09",
+        "events_per_second": 3.77,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T10",
+        "events_per_second": 3.77,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T11",
+        "events_per_second": 3.77,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T12",
+        "events_per_second": 3.77,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T13",
+        "events_per_second": 3.77,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T14",
+        "events_per_second": 3.77,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T15",
+        "events_per_second": 3.82,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T16",
+        "events_per_second": 3.82,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T17",
+        "events_per_second": 3.82,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T18",
+        "events_per_second": 3.83,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T19",
+        "events_per_second": 3.83,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T20",
+        "events_per_second": 3.83,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T21",
+        "events_per_second": 3.83,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T22",
+        "events_per_second": 4.56,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-24T23",
+        "events_per_second": 5.07,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T00",
+        "events_per_second": 5.38,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T01",
+        "events_per_second": 5.38,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T02",
+        "events_per_second": 5.38,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T03",
+        "events_per_second": 5.38,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T04",
+        "events_per_second": 5.38,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T05",
+        "events_per_second": 5.38,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T06",
+        "events_per_second": 5.6,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T07",
+        "events_per_second": 5.6,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T08",
+        "events_per_second": 7.46,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-25T09",
+        "events_per_second": 5.86,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T10",
+        "events_per_second": 5.86,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T11",
+        "events_per_second": 5.86,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T12",
+        "events_per_second": 5.86,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T13",
+        "events_per_second": 5.86,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T14",
+        "events_per_second": 5.86,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T15",
+        "events_per_second": 5.86,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T16",
+        "events_per_second": 5.86,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T17",
+        "events_per_second": 5.86,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T18",
+        "events_per_second": 6.58,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T19",
+        "events_per_second": 6.98,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T20",
+        "events_per_second": 7.21,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T21",
+        "events_per_second": 7.26,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T22",
+        "events_per_second": 7.72,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-25T23",
+        "events_per_second": 8.5,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-26T00",
+        "events_per_second": 9.0,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-26T01",
+        "events_per_second": 3.32,
+        "minutes": 11
+      },
+      {
+        "hour_utc": "2026-11-26T02",
+        "events_per_second": 3.15,
+        "minutes": 13
+      },
+      {
+        "hour_utc": "2026-11-26T03",
+        "events_per_second": 2.75,
+        "minutes": 15
+      },
+      {
+        "hour_utc": "2026-11-26T04",
+        "events_per_second": 2.75,
+        "minutes": 15
+      },
+      {
+        "hour_utc": "2026-11-26T05",
+        "events_per_second": 9.75,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-26T06",
+        "events_per_second": 9.79,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-26T07",
+        "events_per_second": 9.79,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-26T08",
+        "events_per_second": 13.05,
+        "minutes": 6
+      },
+      {
+        "hour_utc": "2026-11-26T09",
+        "events_per_second": 19.57,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-26T10",
+        "events_per_second": 19.57,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-26T11",
+        "events_per_second": 19.57,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-26T12",
+        "events_per_second": 19.57,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-26T13",
+        "events_per_second": 19.57,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-26T14",
+        "events_per_second": 19.57,
+        "minutes": 2
+      },
+      {
+        "hour_utc": "2026-11-26T15",
+        "events_per_second": 13.13,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-11-26T16",
+        "events_per_second": 9.88,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-26T17",
+        "events_per_second": 9.88,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-26T18",
+        "events_per_second": 3.62,
+        "minutes": 11
+      },
+      {
+        "hour_utc": "2026-11-26T19",
+        "events_per_second": 2.49,
+        "minutes": 16
+      },
+      {
+        "hour_utc": "2026-11-26T20",
+        "events_per_second": 2.0,
+        "minutes": 20
+      },
+      {
+        "hour_utc": "2026-11-26T21",
+        "events_per_second": 1.93,
+        "minutes": 21
+      },
+      {
+        "hour_utc": "2026-11-26T22",
+        "events_per_second": 3.06,
+        "minutes": 12
+      },
+      {
+        "hour_utc": "2026-11-26T23",
+        "events_per_second": 2.64,
+        "minutes": 14
+      },
+      {
+        "hour_utc": "2026-11-27T00",
+        "events_per_second": 2.49,
+        "minutes": 15
+      },
+      {
+        "hour_utc": "2026-11-27T01",
+        "events_per_second": 2.66,
+        "minutes": 14
+      },
+      {
+        "hour_utc": "2026-11-27T02",
+        "events_per_second": 3.4,
+        "minutes": 10
+      },
+      {
+        "hour_utc": "2026-11-27T03",
+        "events_per_second": 2.83,
+        "minutes": 12
+      },
+      {
+        "hour_utc": "2026-11-27T04",
+        "events_per_second": 4.23,
+        "minutes": 8
+      },
+      {
+        "hour_utc": "2026-11-27T05",
+        "events_per_second": 7.65,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T06",
+        "events_per_second": 7.65,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T07",
+        "events_per_second": 7.65,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T08",
+        "events_per_second": 7.65,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T09",
+        "events_per_second": 7.65,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T10",
+        "events_per_second": 7.65,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T11",
+        "events_per_second": 7.65,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T12",
+        "events_per_second": 7.68,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T13",
+        "events_per_second": 7.71,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T14",
+        "events_per_second": 7.76,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T15",
+        "events_per_second": 7.76,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T16",
+        "events_per_second": 7.7,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T17",
+        "events_per_second": 7.7,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T18",
+        "events_per_second": 7.7,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T19",
+        "events_per_second": 7.68,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-27T20",
+        "events_per_second": 2.58,
+        "minutes": 12
+      },
+      {
+        "hour_utc": "2026-11-27T21",
+        "events_per_second": 2.07,
+        "minutes": 15
+      },
+      {
+        "hour_utc": "2026-11-27T22",
+        "events_per_second": 1.79,
+        "minutes": 18
+      },
+      {
+        "hour_utc": "2026-11-27T23",
+        "events_per_second": 5.65,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T00",
+        "events_per_second": 5.76,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T01",
+        "events_per_second": 5.78,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T02",
+        "events_per_second": 6.03,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T03",
+        "events_per_second": 6.03,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T04",
+        "events_per_second": 6.1,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T05",
+        "events_per_second": 6.1,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T06",
+        "events_per_second": 6.11,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T07",
+        "events_per_second": 6.11,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T08",
+        "events_per_second": 6.11,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T09",
+        "events_per_second": 6.11,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T10",
+        "events_per_second": 6.11,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T11",
+        "events_per_second": 6.11,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T12",
+        "events_per_second": 6.11,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T13",
+        "events_per_second": 6.11,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T14",
+        "events_per_second": 6.13,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T15",
+        "events_per_second": 6.13,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T16",
+        "events_per_second": 6.13,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T17",
+        "events_per_second": 6.13,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T18",
+        "events_per_second": 6.17,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T19",
+        "events_per_second": 6.23,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T20",
+        "events_per_second": 6.25,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T21",
+        "events_per_second": 6.25,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T22",
+        "events_per_second": 6.25,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-28T23",
+        "events_per_second": 6.25,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T00",
+        "events_per_second": 6.25,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T01",
+        "events_per_second": 6.25,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T02",
+        "events_per_second": 6.25,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T03",
+        "events_per_second": 6.25,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T04",
+        "events_per_second": 6.25,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T05",
+        "events_per_second": 6.25,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T06",
+        "events_per_second": 6.29,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T07",
+        "events_per_second": 6.29,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T08",
+        "events_per_second": 6.29,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T09",
+        "events_per_second": 6.29,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T10",
+        "events_per_second": 6.29,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T11",
+        "events_per_second": 6.29,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T12",
+        "events_per_second": 6.29,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T13",
+        "events_per_second": 6.29,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T14",
+        "events_per_second": 6.29,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T15",
+        "events_per_second": 6.29,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T16",
+        "events_per_second": 6.29,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T17",
+        "events_per_second": 6.32,
+        "minutes": 5
+      },
+      {
+        "hour_utc": "2026-11-29T18",
+        "events_per_second": 1.62,
+        "minutes": 20
+      },
+      {
+        "hour_utc": "2026-11-29T19",
+        "events_per_second": 1.13,
+        "minutes": 29
+      },
+      {
+        "hour_utc": "2026-11-29T20",
+        "events_per_second": 1.1,
+        "minutes": 30
+      },
+      {
+        "hour_utc": "2026-11-29T21",
+        "events_per_second": 1.04,
+        "minutes": 24
+      },
+      {
+        "hour_utc": "2026-11-29T22",
+        "events_per_second": 0.72,
+        "minutes": 21
+      },
+      {
+        "hour_utc": "2026-11-29T23",
+        "events_per_second": 0.62,
+        "minutes": 25
+      },
+      {
+        "hour_utc": "2026-11-30T00",
+        "events_per_second": 0.76,
+        "minutes": 19
+      },
+      {
+        "hour_utc": "2026-11-30T01",
+        "events_per_second": 0.77,
+        "minutes": 8
+      },
+      {
+        "hour_utc": "2026-11-30T02",
+        "events_per_second": 0.52,
+        "minutes": 12
+      },
+      {
+        "hour_utc": "2026-11-30T03",
+        "events_per_second": 0.45,
+        "minutes": 14
+      },
+      {
+        "hour_utc": "2026-11-30T04",
+        "events_per_second": 0.62,
+        "minutes": 10
+      },
+      {
+        "hour_utc": "2026-11-30T05",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T06",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T07",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T08",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T09",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T10",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T11",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T12",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T13",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T14",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T15",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T16",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T17",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T18",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T19",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T20",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T21",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T22",
+        "events_per_second": 1.4,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-11-30T23",
+        "events_per_second": 1.42,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-12-01T00",
+        "events_per_second": 1.42,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-12-01T01",
+        "events_per_second": 0.65,
+        "minutes": 9
+      },
+      {
+        "hour_utc": "2026-12-01T02",
+        "events_per_second": 0.43,
+        "minutes": 14
+      },
+      {
+        "hour_utc": "2026-12-01T03",
+        "events_per_second": 0.36,
+        "minutes": 17
+      },
+      {
+        "hour_utc": "2026-12-01T04",
+        "events_per_second": 0.51,
+        "minutes": 6
+      },
+      {
+        "hour_utc": "2026-12-01T05",
+        "events_per_second": 1.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T06",
+        "events_per_second": 1.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T07",
+        "events_per_second": 1.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T08",
+        "events_per_second": 1.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T09",
+        "events_per_second": 1.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T10",
+        "events_per_second": 1.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T11",
+        "events_per_second": 1.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T12",
+        "events_per_second": 1.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T13",
+        "events_per_second": 1.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T14",
+        "events_per_second": 1.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T15",
+        "events_per_second": 1.12,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T16",
+        "events_per_second": 1.17,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T17",
+        "events_per_second": 1.17,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T18",
+        "events_per_second": 2.36,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T19",
+        "events_per_second": 2.36,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T20",
+        "events_per_second": 2.9,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T21",
+        "events_per_second": 2.9,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T22",
+        "events_per_second": 2.9,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-01T23",
+        "events_per_second": 2.9,
+        "minutes": 3
+      },
+      {
+        "hour_utc": "2026-12-02T00",
+        "events_per_second": 3.17,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-12-02T01",
+        "events_per_second": 3.39,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-12-02T02",
+        "events_per_second": 4.06,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-12-02T03",
+        "events_per_second": 4.29,
+        "minutes": 4
+      },
+      {
+        "hour_utc": "2026-12-02T04",
+        "events_per_second": 5.1,
+        "minutes": 4
       }
     ]
   },
   "kalshi_quotes": {
-    "parts": 31,
-    "events": 166533,
-    "raw_gb": 0.05926048,
-    "gz_gb": 0.004552271,
+    "parts": 4177,
+    "events": 119767701,
+    "raw_gb": 42.871893738,
+    "gz_gb": 3.019579958,
     "first": "2026-11-17T17:24:59.955754+00:00",
-    "last": "2026-11-17T20:00:40.902923+00:00",
-    "minutes_covered": 156,
-    "mean_events_per_second": 17.79198717948718,
-    "peak_events_per_second": 20.0,
-    "peak_mb_per_minute": 0.427352,
-    "raw_gb_per_day_at_mean": 0.5470198153846154,
-    "gz_gb_per_day_at_mean": 0.04202096307692308,
+    "last": "2026-12-02T04:55:51.054133+00:00",
+    "minutes_covered": 20850,
+    "mean_events_per_second": 95.73757074340527,
+    "peak_events_per_second": 186.26666666666668,
+    "peak_mb_per_minute": 4.008027,
+    "raw_gb_per_day_at_mean": 2.960936545933813,
+    "gz_gb_per_day_at_mean": 0.2085465294733813,
     "hourly": [
       {
         "hour_utc": "2026-11-17T17",
@@ -133,8 +5298,1728 @@
       },
       {
         "hour_utc": "2026-11-17T20",
-        "events_per_second": 15.0,
-        "minutes": 1
+        "events_per_second": 39.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T21",
+        "events_per_second": 40.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T22",
+        "events_per_second": 33.96,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-17T23",
+        "events_per_second": 44.36,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T00",
+        "events_per_second": 48.79,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T01",
+        "events_per_second": 50.96,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T02",
+        "events_per_second": 59.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T03",
+        "events_per_second": 64.67,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T04",
+        "events_per_second": 72.77,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T05",
+        "events_per_second": 83.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T06",
+        "events_per_second": 88.2,
+        "minutes": 59
+      },
+      {
+        "hour_utc": "2026-11-18T07",
+        "events_per_second": 90.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T08",
+        "events_per_second": 90.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T09",
+        "events_per_second": 93.19,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T10",
+        "events_per_second": 94.63,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T11",
+        "events_per_second": 95.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T12",
+        "events_per_second": 96.82,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T13",
+        "events_per_second": 97.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T14",
+        "events_per_second": 97.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T15",
+        "events_per_second": 97.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T16",
+        "events_per_second": 97.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T17",
+        "events_per_second": 97.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T18",
+        "events_per_second": 97.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T19",
+        "events_per_second": 97.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T20",
+        "events_per_second": 97.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T21",
+        "events_per_second": 97.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T22",
+        "events_per_second": 98.28,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-18T23",
+        "events_per_second": 98.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T00",
+        "events_per_second": 98.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T01",
+        "events_per_second": 100.34,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T02",
+        "events_per_second": 107.7,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T03",
+        "events_per_second": 110.13,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T04",
+        "events_per_second": 110.13,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T05",
+        "events_per_second": 110.13,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T06",
+        "events_per_second": 110.13,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T07",
+        "events_per_second": 110.43,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T08",
+        "events_per_second": 110.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T09",
+        "events_per_second": 110.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T10",
+        "events_per_second": 110.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T11",
+        "events_per_second": 110.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T12",
+        "events_per_second": 110.83,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T13",
+        "events_per_second": 110.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T14",
+        "events_per_second": 110.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T15",
+        "events_per_second": 111.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T16",
+        "events_per_second": 112.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T17",
+        "events_per_second": 113.54,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T18",
+        "events_per_second": 113.9,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T19",
+        "events_per_second": 116.94,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T20",
+        "events_per_second": 118.92,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T21",
+        "events_per_second": 121.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T22",
+        "events_per_second": 121.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-19T23",
+        "events_per_second": 122.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T00",
+        "events_per_second": 124.86,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T01",
+        "events_per_second": 126.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T02",
+        "events_per_second": 127.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T03",
+        "events_per_second": 127.56,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T04",
+        "events_per_second": 116.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T05",
+        "events_per_second": 113.88,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T06",
+        "events_per_second": 116.97,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T07",
+        "events_per_second": 118.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T08",
+        "events_per_second": 118.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T09",
+        "events_per_second": 118.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T10",
+        "events_per_second": 119.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T11",
+        "events_per_second": 119.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T12",
+        "events_per_second": 119.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T13",
+        "events_per_second": 119.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T14",
+        "events_per_second": 119.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T15",
+        "events_per_second": 119.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T16",
+        "events_per_second": 120.83,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T17",
+        "events_per_second": 123.23,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T18",
+        "events_per_second": 124.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T19",
+        "events_per_second": 124.67,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T20",
+        "events_per_second": 125.78,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T21",
+        "events_per_second": 127.76,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T22",
+        "events_per_second": 129.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-20T23",
+        "events_per_second": 130.48,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T00",
+        "events_per_second": 130.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T01",
+        "events_per_second": 130.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T02",
+        "events_per_second": 130.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T03",
+        "events_per_second": 130.9,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T04",
+        "events_per_second": 131.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T05",
+        "events_per_second": 131.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T06",
+        "events_per_second": 131.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T07",
+        "events_per_second": 131.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T08",
+        "events_per_second": 131.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T09",
+        "events_per_second": 132.03,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T10",
+        "events_per_second": 132.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T11",
+        "events_per_second": 132.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T12",
+        "events_per_second": 132.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T13",
+        "events_per_second": 132.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T14",
+        "events_per_second": 131.66,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T15",
+        "events_per_second": 132.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T16",
+        "events_per_second": 132.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T17",
+        "events_per_second": 132.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T18",
+        "events_per_second": 132.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T19",
+        "events_per_second": 132.58,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T20",
+        "events_per_second": 133.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T21",
+        "events_per_second": 133.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T22",
+        "events_per_second": 133.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-21T23",
+        "events_per_second": 134.48,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T00",
+        "events_per_second": 136.45,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T01",
+        "events_per_second": 137.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T02",
+        "events_per_second": 137.3,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T03",
+        "events_per_second": 137.88,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T04",
+        "events_per_second": 138.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T05",
+        "events_per_second": 138.71,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T06",
+        "events_per_second": 138.54,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T07",
+        "events_per_second": 138.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T08",
+        "events_per_second": 138.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T09",
+        "events_per_second": 138.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T10",
+        "events_per_second": 138.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T11",
+        "events_per_second": 138.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T12",
+        "events_per_second": 138.37,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T13",
+        "events_per_second": 138.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T14",
+        "events_per_second": 139.28,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T15",
+        "events_per_second": 139.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T16",
+        "events_per_second": 139.68,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T17",
+        "events_per_second": 141.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T18",
+        "events_per_second": 144.89,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T19",
+        "events_per_second": 146.38,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T20",
+        "events_per_second": 149.01,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T21",
+        "events_per_second": 89.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T22",
+        "events_per_second": 64.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-22T23",
+        "events_per_second": 64.26,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T00",
+        "events_per_second": 50.29,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T01",
+        "events_per_second": 27.46,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T02",
+        "events_per_second": 35.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T03",
+        "events_per_second": 45.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T04",
+        "events_per_second": 49.48,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T05",
+        "events_per_second": 46.85,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T06",
+        "events_per_second": 48.92,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T07",
+        "events_per_second": 49.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T08",
+        "events_per_second": 49.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T09",
+        "events_per_second": 49.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T10",
+        "events_per_second": 49.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T11",
+        "events_per_second": 49.32,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T12",
+        "events_per_second": 49.41,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T13",
+        "events_per_second": 55.94,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T14",
+        "events_per_second": 59.29,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T15",
+        "events_per_second": 60.01,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T16",
+        "events_per_second": 60.13,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T17",
+        "events_per_second": 60.48,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T18",
+        "events_per_second": 63.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T19",
+        "events_per_second": 64.45,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T20",
+        "events_per_second": 64.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T21",
+        "events_per_second": 65.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T22",
+        "events_per_second": 65.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-23T23",
+        "events_per_second": 66.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T00",
+        "events_per_second": 70.49,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T01",
+        "events_per_second": 72.17,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T02",
+        "events_per_second": 72.74,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T03",
+        "events_per_second": 73.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T04",
+        "events_per_second": 64.91,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T05",
+        "events_per_second": 59.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T06",
+        "events_per_second": 60.16,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T07",
+        "events_per_second": 60.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T08",
+        "events_per_second": 60.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T09",
+        "events_per_second": 60.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T10",
+        "events_per_second": 60.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T11",
+        "events_per_second": 60.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T12",
+        "events_per_second": 60.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T13",
+        "events_per_second": 60.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T14",
+        "events_per_second": 60.33,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T15",
+        "events_per_second": 60.88,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T16",
+        "events_per_second": 61.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T17",
+        "events_per_second": 61.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T18",
+        "events_per_second": 61.22,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T19",
+        "events_per_second": 61.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T20",
+        "events_per_second": 61.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T21",
+        "events_per_second": 61.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T22",
+        "events_per_second": 69.74,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-24T23",
+        "events_per_second": 78.88,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T00",
+        "events_per_second": 84.82,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T01",
+        "events_per_second": 86.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T02",
+        "events_per_second": 86.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T03",
+        "events_per_second": 86.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T04",
+        "events_per_second": 85.84,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T05",
+        "events_per_second": 85.97,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T06",
+        "events_per_second": 88.41,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T07",
+        "events_per_second": 89.41,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T08",
+        "events_per_second": 89.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T09",
+        "events_per_second": 92.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T10",
+        "events_per_second": 93.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T11",
+        "events_per_second": 93.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T12",
+        "events_per_second": 93.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T13",
+        "events_per_second": 93.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T14",
+        "events_per_second": 93.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T15",
+        "events_per_second": 93.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T16",
+        "events_per_second": 93.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T17",
+        "events_per_second": 93.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T18",
+        "events_per_second": 102.18,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T19",
+        "events_per_second": 110.0,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T20",
+        "events_per_second": 114.41,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T21",
+        "events_per_second": 115.99,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T22",
+        "events_per_second": 121.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-25T23",
+        "events_per_second": 132.68,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T00",
+        "events_per_second": 141.76,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T01",
+        "events_per_second": 145.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T02",
+        "events_per_second": 158.85,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T03",
+        "events_per_second": 164.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T04",
+        "events_per_second": 159.67,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T05",
+        "events_per_second": 154.11,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T06",
+        "events_per_second": 156.42,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T07",
+        "events_per_second": 156.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T08",
+        "events_per_second": 148.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T09",
+        "events_per_second": 156.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T10",
+        "events_per_second": 156.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T11",
+        "events_per_second": 156.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T12",
+        "events_per_second": 156.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T13",
+        "events_per_second": 156.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T14",
+        "events_per_second": 156.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T15",
+        "events_per_second": 157.32,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T16",
+        "events_per_second": 157.95,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T17",
+        "events_per_second": 158.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T18",
+        "events_per_second": 158.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T19",
+        "events_per_second": 158.99,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T20",
+        "events_per_second": 159.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T21",
+        "events_per_second": 157.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T22",
+        "events_per_second": 146.45,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-26T23",
+        "events_per_second": 147.78,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T00",
+        "events_per_second": 148.84,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T01",
+        "events_per_second": 147.08,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T02",
+        "events_per_second": 135.72,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T03",
+        "events_per_second": 135.96,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T04",
+        "events_per_second": 129.52,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T05",
+        "events_per_second": 122.3,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T06",
+        "events_per_second": 122.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T07",
+        "events_per_second": 122.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T08",
+        "events_per_second": 122.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T09",
+        "events_per_second": 122.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T10",
+        "events_per_second": 122.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T11",
+        "events_per_second": 122.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T12",
+        "events_per_second": 122.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T13",
+        "events_per_second": 123.23,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T14",
+        "events_per_second": 123.98,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T15",
+        "events_per_second": 124.05,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T16",
+        "events_per_second": 123.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T17",
+        "events_per_second": 123.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T18",
+        "events_per_second": 123.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T19",
+        "events_per_second": 122.78,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T20",
+        "events_per_second": 123.56,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T21",
+        "events_per_second": 123.99,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T22",
+        "events_per_second": 127.01,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-27T23",
+        "events_per_second": 113.04,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T00",
+        "events_per_second": 114.68,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T01",
+        "events_per_second": 115.51,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T02",
+        "events_per_second": 119.26,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T03",
+        "events_per_second": 120.53,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T04",
+        "events_per_second": 121.55,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T05",
+        "events_per_second": 121.93,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T06",
+        "events_per_second": 122.13,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T07",
+        "events_per_second": 122.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T08",
+        "events_per_second": 122.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T09",
+        "events_per_second": 122.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T10",
+        "events_per_second": 122.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T11",
+        "events_per_second": 122.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T12",
+        "events_per_second": 122.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T13",
+        "events_per_second": 122.2,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T14",
+        "events_per_second": 122.5,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T15",
+        "events_per_second": 122.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T16",
+        "events_per_second": 122.26,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T17",
+        "events_per_second": 122.43,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T18",
+        "events_per_second": 123.23,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T19",
+        "events_per_second": 124.31,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T20",
+        "events_per_second": 124.94,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T21",
+        "events_per_second": 125.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T22",
+        "events_per_second": 125.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-28T23",
+        "events_per_second": 125.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T00",
+        "events_per_second": 125.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T01",
+        "events_per_second": 125.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T02",
+        "events_per_second": 125.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T03",
+        "events_per_second": 125.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T04",
+        "events_per_second": 125.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T05",
+        "events_per_second": 125.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T06",
+        "events_per_second": 125.66,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T07",
+        "events_per_second": 125.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T08",
+        "events_per_second": 125.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T09",
+        "events_per_second": 125.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T10",
+        "events_per_second": 125.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T11",
+        "events_per_second": 125.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T12",
+        "events_per_second": 125.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T13",
+        "events_per_second": 125.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T14",
+        "events_per_second": 125.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T15",
+        "events_per_second": 125.87,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T16",
+        "events_per_second": 125.6,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T17",
+        "events_per_second": 125.91,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T18",
+        "events_per_second": 128.68,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T19",
+        "events_per_second": 130.46,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T20",
+        "events_per_second": 131.72,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T21",
+        "events_per_second": 85.81,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T22",
+        "events_per_second": 60.54,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-29T23",
+        "events_per_second": 61.32,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T00",
+        "events_per_second": 44.75,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T01",
+        "events_per_second": 24.32,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T02",
+        "events_per_second": 24.91,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T03",
+        "events_per_second": 25.21,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T04",
+        "events_per_second": 19.77,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T05",
+        "events_per_second": 20.25,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T06",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T07",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T08",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T09",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T10",
+        "events_per_second": 22.32,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T11",
+        "events_per_second": 22.39,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T12",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T13",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T14",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T15",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T16",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T17",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T18",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T19",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T20",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T21",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T22",
+        "events_per_second": 22.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-11-30T23",
+        "events_per_second": 22.65,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T00",
+        "events_per_second": 22.73,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T01",
+        "events_per_second": 23.11,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T02",
+        "events_per_second": 23.67,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T03",
+        "events_per_second": 24.17,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T04",
+        "events_per_second": 15.43,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T05",
+        "events_per_second": 12.97,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T06",
+        "events_per_second": 13.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T07",
+        "events_per_second": 13.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T08",
+        "events_per_second": 13.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T09",
+        "events_per_second": 13.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T10",
+        "events_per_second": 13.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T11",
+        "events_per_second": 13.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T12",
+        "events_per_second": 13.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T13",
+        "events_per_second": 13.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T14",
+        "events_per_second": 13.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T15",
+        "events_per_second": 13.47,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T16",
+        "events_per_second": 13.91,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T17",
+        "events_per_second": 14.07,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T18",
+        "events_per_second": 24.66,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T19",
+        "events_per_second": 28.27,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T20",
+        "events_per_second": 33.17,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T21",
+        "events_per_second": 34.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T22",
+        "events_per_second": 34.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-01T23",
+        "events_per_second": 34.8,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T00",
+        "events_per_second": 46.4,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T01",
+        "events_per_second": 53.34,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T02",
+        "events_per_second": 62.09,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T03",
+        "events_per_second": 67.7,
+        "minutes": 60
+      },
+      {
+        "hour_utc": "2026-12-02T04",
+        "events_per_second": 77.67,
+        "minutes": 56
       }
     ]
   }
