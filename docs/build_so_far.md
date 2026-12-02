@@ -95,7 +95,7 @@ In words:
 | Source | What it gives us | Size |
 |---|---|---|
 | **Kalshi** | Prediction-market prices on NFL games and on player yardage ("Will he get 50+ receiving yards?") | 41,361 markets, 2.47 million hourly prices since July 2025, about 1 GB |
-| **Bluesky** | The full public social stream; we pick out posts that mention NFL teams | ~481 events per second, ~24.9 GB per day |
+| **Bluesky** | The full public social stream; we pick out posts that mention NFL teams | ~400 events per second; 504M events and 304 GB raw in the first 14.5 days |
 | **nflverse** | Free public NFL stats: box scores, rosters, injuries, schedules, 2015 to now | 86 files, 281 MB |
 | **The Odds API** | Sportsbook player props (DraftKings, FanDuel, etc.) | ~480 prices per game per pull; free plan, 500 credits a month |
 
@@ -112,9 +112,10 @@ In words:
   list). It's rough, since it reads "killed it" as negative, so it is for comparing teams and hours, not
   for judging single posts. Snowflake averages it per team per 15 minutes (`fact_team_buzz`).
 
-**Why this matters for the grade:** in its first hours it measured about 481 events per second (peaks
-over 1,100), or roughly 24.9 GB a day. By
-Dec 11 that is about **550 GB**, far more than a laptop can hold. Snowflake reads that full stream where it
+**Why this matters for the grade:** in its first 14.5 days (Nov 17 to Dec 1) it captured **504 million Bluesky
+events (304 GB raw)** and **120 million Kalshi quotes (43 GB)**: about 350 GB, heading for roughly 500 GB by
+Dec 11, far more than a laptop can hold. A scan of the whole stream for posts naming players ran as 8 Cloud
+Run tasks in parallel over 497 million events. Snowflake reads that full stream where it
 sits in Cloud Storage instead of copying it. Only the small NFL slice (team posts and Kalshi quotes) is
 copied into tables.
 

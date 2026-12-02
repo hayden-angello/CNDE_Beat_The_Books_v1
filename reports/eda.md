@@ -39,16 +39,17 @@ Raw files as landed, before parsing:
 
 ### The streaming sources
 
+
 The always-on capture on Cloud Run (`stream/`), measured from what landed in Cloud Storage (`python -m stream.profile gs://BUCKET/landing`). This is the project's big-data source: the full stream is far larger than one laptop can hold by the deadline.
 
 ![Stream rate](figures/eda_stream_rate.png)
 
 | Stream | Events | Raw GB | Compressed GB | Hours | Mean per second | Peak per second | Raw GB per day | From | To |
 |---|---|---|---|---|---|---|---|---|---|
-| Full Bluesky stream | 4,617,279 | 2.76 | 0.79 | 2.7 | 481.0 | 1,132.9 | 24.9 | 2026-11-17T17:24:59.954934+00:00 | 2026-11-17T20:05:31.233645+00:00 |
-| Bluesky posts naming a team | 22,297 | 0.00 | 0.00 | 2.6 | 2.4 | 23.2 | 0.0 | 2026-11-17T17:24:59.955400+00:00 | 2026-11-17T20:00:40.901604+00:00 |
-| kalshi_market_details | 799 | 0.00 | 0.00 | 0.1 | 2.7 | 3.3 | 0.6 | 2026-11-17T17:24:59.956038+00:00 | 2026-11-17T19:25:19.211556+00:00 |
-| Kalshi quotes, every 15 s | 166,533 | 0.06 | 0.00 | 2.6 | 17.8 | 20.0 | 0.5 | 2026-11-17T17:24:59.955754+00:00 | 2026-11-17T20:00:40.902923+00:00 |
+| Full Bluesky stream | 504,225,385 | 303.99 | 84.14 | 347.1 | 403.6 | 14,204.5 | 21.0 | 2026-11-17T17:24:59.954934+00:00 | 2026-12-02T04:54:20.510220+00:00 |
+| Bluesky posts naming a team | 3,713,358 | 0.53 | 0.11 | 347.0 | 3.0 | 86.0 | 0.0 | 2026-11-17T17:24:59.955400+00:00 | 2026-12-02T04:56:57.263202+00:00 |
+| kalshi_market_details | 506,386 | 1.22 | 0.04 | 31.1 | 4.5 | 38.2 | 0.9 | 2026-11-17T17:24:59.956038+00:00 | 2026-12-02T04:25:16.987076+00:00 |
+| Kalshi quotes, every 15 s | 119,767,701 | 42.87 | 3.02 | 347.5 | 95.7 | 186.3 | 3.0 | 2026-11-17T17:24:59.955754+00:00 | 2026-12-02T04:55:51.054133+00:00 |
 
 ## Distributions
 

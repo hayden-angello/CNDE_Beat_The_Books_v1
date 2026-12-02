@@ -44,11 +44,11 @@ ADSP 31011 Cloud Native Data Engineering. Aidan Long, Alex Beste, Nisshanth Peru
 | Source | What | Size |
 |---|---|---|
 | Kalshi | Prediction-market prices on games and player yards | 41,361 markets, 2.47M hourly prices, 1.0 GB |
-| Bluesky | The full public social stream, live | 481 events/s, ~24.9 GB/day raw |
+| Bluesky | The full public social stream, live | 504M events, 304 GB raw in 14.5 days (~400/s) |
 | nflverse | Box scores, rosters, injuries, schedules, 2015 on | 86 files, 281 MB |
 | The Odds API | Sportsbook player props | ~480 prices per game per pull, 500 free credits a month |
 
-- **Big data:** the Bluesky stream reaches roughly 550 GB by Dec 11, far past one laptop.
+- **Big data:** about 350 GB captured in the first two weeks (304 GB Bluesky + 43 GB Kalshi), heading for ~500 GB by Dec 11, far past one laptop.
   Snowflake reads it in place instead of copying it.
 - Source: `README.md`, "Data sources"; `reports/stream_profile.json`.
 
@@ -78,8 +78,9 @@ Show the "What the data told us to do" table, or the three best rows of it:
 
 ## 7. EDA: the stream
 - Figure: `reports/figures/eda_stream_rate.png`.
-- 4.6M events in the first 160 minutes; 481/s on average, 1,133/s at the busiest minute.
-- **To do:** replace with a full-Sunday measurement if it is done in time (`docs/handoff.md`, section 5).
+- 14.5 days, Nov 17 to Dec 1: 504M Bluesky events (304 GB raw, 84 GB compressed), ~400/s with a clear daily rhythm; 120M Kalshi quotes, rising through each week as markets open and falling after the games settle.
+- The one-hour spike on Nov 30 is the capture catching up after a reconnect (it resumes from its saved cursor), not real activity.
+- Distributed processing: the player scan read 497M events with 8 Cloud Run tasks in parallel (`reports/bluesky_player_scan.md`): 132k posts name a player, 729 accounts post about players 20+ times.
 
 ## 8. The warehouse: a star schema
 - Facts: `fact_market_price` (2.47M rows, a market in one hour), `fact_market_snapshot`,
