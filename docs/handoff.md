@@ -128,6 +128,8 @@ reads and writes it. For local work you can download it with
 
 ## 5. What's left, in priority order
 
+**The task list now lives in GitHub Issues** (milestone "Final submission (Dec 11)", issues #2-#11): assign yourself before starting and close the issue when done. The list below is background.
+
 1. **Refresh the Snowflake reports** (anyone with Google Cloud Editor). In Cloud Shell, copy
    `gs://cnde-btb-127429465661/reports/snowflake/*` into `reports/snowflake/`, commit, and run
    `bash cloud/deploy.sh app`. Until then, the committed reports and the dashboard's pipeline tab describe the
