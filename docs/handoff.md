@@ -328,4 +328,12 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     Theo Johnson, each pulled by 2-4 books), but 5 of its 7 players played. Those 5 were pulled by only one
     or two books, mostly BetMGM. Consider requiring 2+ books before flagging.
   - Open: Test 3 (watch Sunday Dec 6, 11:00 closing run) and Test 4 (Bluesky player scan).
+- **Dec 1 night (Hayden's Claude):** closed #3, #5 and #6.
+  - **#3 stream re-measure:** 14.5 days, 504M Bluesky events (304 GB raw), 120M Kalshi quotes (43 GB). EDA
+    and slides 7 and 10 are updated.
+  - **#5 player scan:** go. See the note on the issue about false-positive names.
+  - **#6:** the new account's reports are in `reports/snowflake/` (60 passed, 1 skipped = Cloud SQL), and
+    the dashboard is redeployed.
+  - **Cloud Shell's link to Cloud Storage is slow and times out.** Run heavy reads as a Cloud Run job, e.g.
+    `gcloud run jobs execute mvm-refresh --region us-east1 --wait --args=-m,<module>,...`.
 
