@@ -314,3 +314,16 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
 - **Dec 1, late (Alex's Claude):** added `stream/player_scan.py`, `cloud/deploy.sh scan` and tests (section 5,
   item 5b). Version B was chosen over grading pick text. X, other social sites and news sites stay out: their
   data costs money, and Bluesky's is free and already captured.
+- **Dec 1 (Hayden's Claude):**
+  - Reviewed and merged Alex's PR #1 after the full test suite passed on his branch (82 passed; the 5
+    skipped are the Postgres tests, as on main).
+  - Redeployed `mvm-refresh` with it, so Sunday's closing runs rebuild the board.
+  - Confirmed every Nov 29-30 scheduled run succeeded. Snowflake has 1,546 picks on 2 boards, 2,479 prop
+    quotes and 2.93M Kalshi hourly prices.
+  - Ran Test 2 in Cloud Shell: `reports/replay_20261129_1200.md`. Both boards came out ahead on one slate
+    (too few picks to mean anything).
+  - Finding for Alex: the "a book stopped pricing him" flag caught both players who sat (Tee Higgins,
+    Theo Johnson, each pulled by 2-4 books), but 5 of its 7 players played. Those 5 were pulled by only one
+    or two books, mostly BetMGM. Consider requiring 2+ books before flagging.
+  - Open: Test 3 (watch Sunday Dec 6, 11:00 closing run) and Test 4 (Bluesky player scan).
+

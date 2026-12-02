@@ -51,7 +51,7 @@ Target: duckdb. 60 checks passed, 0 failed, 1 skipped. Each row follows one coun
 | mart.fact_market_price: one row per market_key x period_end_utc | 0 | 0 | ok |
 | mart.fact_market_snapshot: one row per market_key | 0 | 0 | ok |
 | mart.fact_market_price keeps every row of raw.kalshi_candles: rows | 2474065.0 | 2474065.0 | ok |
-| mart.fact_market_price keeps every row of raw.kalshi_candles: total volume | 6955983100.5104 | 6955983100.5102 | ok |
+| mart.fact_market_price keeps every row of raw.kalshi_candles: total volume | 6955983100.5103 | 6955983100.5102 | ok |
 | mart.fact_player_game keeps every row of raw.nfl_player_stats: rows | 209998.0 | 209998.0 | ok |
 | mart.fact_player_game keeps every row of raw.nfl_player_stats: total receiving_yards | 1551557.0 | 1551557.0 | ok |
 | mart.fact_player_game keeps every row of raw.nfl_player_stats: rows | 209998.0 | 209998.0 | ok |
