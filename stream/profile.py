@@ -79,7 +79,7 @@ def profile(items) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("uri", help="gs://bucket/prefix or a local capture folder")
-    parser.add_argument("--json", type=Path, help="also write the profile to this file")
+    parser.add_argument("--json", help="also write the profile to this file, or to a gs:// path")
     args = parser.parse_args()
     result = profile(manifests(args.uri))
     print(f"{'stream':24s}{'events':>14s}{'raw GB':>9s}{'gz GB':>8s}{'mean ev/s':>11s}{'peak ev/s':>11s}"
@@ -87,9 +87,15 @@ def main() -> None:
     for name, r in result.items():
         print(f"{name:24s}{r['events']:>14,d}{r['raw_gb']:>9.3f}{r['gz_gb']:>8.3f}{r['mean_events_per_second']:>11.1f}"
               f"{r['peak_events_per_second']:>11.1f}{r['raw_gb_per_day_at_mean']:>12.1f}{r['minutes_covered']:>9d}")
-    if args.json:
-        args.json.parent.mkdir(parents=True, exist_ok=True)
-        args.json.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    if args.json and args.json.startswith("gs://"):  # e.g. from a Cloud Run job, which has no disk to keep
+        from google.cloud import storage
+
+        bucket_name, _, name = args.json[5:].partition("/")
+        storage.Client().bucket(bucket_name).blob(name).upload_from_string(json.dumps(result, indent=2),
+                                                                           content_type="application/json")
+    elif args.json:
+        Path(args.json).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.json).write_text(json.dumps(result, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":
