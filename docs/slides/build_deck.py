@@ -301,16 +301,20 @@ stat_card(s, 9.4, 4.4, 3.3, 2.3, "≈ flat", "Accuracy over the last three days"
 # ---------------------------------------------------------------- 7. Stream
 s = content_slide("The stream: every public Bluesky event, live", "EDA", 7,
                   "Speaker: Nisshanth.\n"
-                  "Measured from the five-minute part files the capture landed in Cloud Storage: 4.6 million "
-                  "events in the first 160 minutes. The NFL slice is small (about 2.4 posts a second name a team), "
-                  "which is why only that slice is copied into tables.\n"
-                  "TO DO: replace with a full-Sunday measurement if it is done in time (docs/handoff.md, section 5).\n"
-                  "Source: reports/eda.md (The streaming sources); reports/stream_profile.json.")
+                  "Measured from the five-minute part files the capture landed in Cloud Storage over 14.5 days "
+                  "(Nov 17 to Dec 1): 504 million Bluesky events, 304 GB of raw JSON, with a clear daily rhythm. "
+                  "Kalshi quotes climb through each week as markets open and drop when the games settle. The one-hour "
+                  "spike on Nov 30 is the capture catching up after a reconnect, not real traffic. The NFL slice is "
+                  "small (about 3 posts a second name a team), which is why only that slice is copied into tables. "
+                  "A one-time scan of the whole stream for posts naming players ran as 8 Cloud Run tasks in parallel "
+                  "over 497 million events.\n"
+                  "Source: reports/eda.md (The streaming sources); reports/stream_profile.json; "
+                  "reports/bluesky_player_scan.md.")
 pic = s.shapes.add_picture(str(FIG / "eda_stream_rate.png"), Inches(0.6), Inches(1.7), height=Inches(3.75))
 pic.left = int((prs.slide_width - pic.width) / 2)
 pic.name = "Stream rate chart"
-facts = [("4.6M", "events in the first 160 minutes"), ("481/s", "on average"),
-         ("1,133/s", "at the busiest minute"), ("24.9 GB", "a day, raw JSON")]
+facts = [("504M", "Bluesky events in 14.5 days"), ("304 GB", "raw JSON (84 GB compressed)"),
+         ("120M", "Kalshi quotes (43 GB)"), ("~400/s", "on average, around the clock")]
 cw = (W - 1.2 - 3 * 0.3) / 4
 for i, (big, lab) in enumerate(facts):
     x = 0.6 + i * (cw + 0.3)
@@ -396,17 +400,16 @@ text(s, 5.65, 2.55, 6.8, 4.0, sql.split("\n"), size=13, color=WHITE, font="Couri
 s = content_slide("Proving the numbers tie out", "Queries and technical work", 10,
                   "Speaker: Aidan.\n"
                   "Reconciliation follows every count and total from the raw files to the final tables. Locally 60 "
-                  "checks pass (1 skipped). On Snowflake 42 pass; 5 are skipped only because the raw files aren't "
-                  "on the machine that ran it. The Snowflake and local builds agree on model vs. market to four "
-                  "decimal places.\n"
+                  "checks pass (1 skipped). On Snowflake, run by the scheduled cloud job, 60 pass and 0 fail; the "
+                  "1 skip is the Cloud SQL comparison (issue #2). The Snowflake and local builds agree on model vs. "
+                  "market to four decimal places.\n"
                   "The leakage test rebuilds the features with the future cut off and fails if any feature changes: "
                   "that's how we know no feature looks ahead.\n"
-                  "BEFORE RECORDING: refresh reports/snowflake/ from the new Snowflake account (docs/handoff.md, "
-                  "section 5, item 1) and update the Snowflake number if it changed.\n"
+
                   "Source: reports/reconciliation.md; reports/snowflake/reconciliation.md; tests/test_features_leakage.py.")
 cards = [("60", "checks pass locally", "From landed files to marts, including the SQL build against the pandas "
           "pipeline, row for row", MODEL),
-         ("42", "checks pass on Snowflake", "5 skipped where the raw files weren't on that machine", MARKET),
+         ("60", "checks pass on Snowflake", "Run by the scheduled cloud job; 0 fail, 1 skipped (Cloud SQL)", MARKET),
          ("4", "decimal places", "Snowflake and local builds agree on every model-vs-market number", INK)]
 cw = (W - 1.2 - 2 * 0.3) / 3
 for i, (big, lab, sub, col) in enumerate(cards):

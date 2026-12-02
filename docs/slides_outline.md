@@ -99,11 +99,10 @@ Show the "What the data told us to do" table, or the three best rows of it:
 
 ## 10. Proving the numbers
 - Reconciliation follows every count and total from the raw files to the final tables:
-  60 checks pass locally; 42 pass on Snowflake (5 skipped where raw files aren't on that machine).
+  60 checks pass locally; 60 pass on Snowflake, run by the scheduled cloud job (0 fail; 1 skipped: the Cloud SQL comparison, issue #2).
 - The Snowflake and local builds agree on model vs. market to four decimals.
 - A leakage test rebuilds the features with the future cut off and fails if anything changes.
 - Source: `reports/reconciliation.md`, `reports/snowflake/reconciliation.md`, `tests/test_features_leakage.py`.
-- **Before recording:** refresh `reports/snowflake/` from the new Snowflake account (`docs/handoff.md`, section 5, item 1).
 
 ## 11. Architecture
 - Use the diagram from `docs/build_so_far.md` ("How the data moves"). It is simpler than the README's.
