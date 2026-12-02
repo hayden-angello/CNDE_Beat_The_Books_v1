@@ -1,20 +1,20 @@
 {
   "target": "snowflake",
   "raw": {
-    "board_picks": 781,
+    "board_picks": 1546,
     "calendar_dates": 4748,
-    "kalshi_candles": 2474065,
-    "kalshi_markets": 41361,
+    "kalshi_candles": 2931776,
+    "kalshi_markets": 47691,
     "model_game_predictions": 557,
-    "model_market_predictions": 35259,
-    "model_player_features": 117219,
+    "model_market_predictions": 42306,
+    "model_player_features": 118364,
     "nfl_games": 3300,
-    "nfl_injuries": 63956,
-    "nfl_player_stats": 209998,
-    "nfl_rosters_weekly": 522805,
-    "odds_quotes": 948,
-    "stream_bluesky_nfl": 4958,
-    "stream_kalshi_quotes": 28059
+    "nfl_injuries": 64622,
+    "nfl_player_stats": 212065,
+    "nfl_rosters_weekly": 527513,
+    "odds_quotes": 2499,
+    "stream_bluesky_nfl": 3461920,
+    "stream_kalshi_quotes": 117681036
   },
   "steps": [
     {
@@ -22,112 +22,112 @@
       "object": "stg.roster_week",
       "kind": "view",
       "rows": null,
-      "seconds": 0.97
+      "seconds": 1.6
     },
     {
       "file": "staging/01_staging.sql",
       "object": "stg.kalshi_candles",
       "kind": "view",
       "rows": null,
-      "seconds": 0.97
+      "seconds": 1.6
     },
     {
       "file": "staging/01_staging.sql",
       "object": "stg.player_game_status",
       "kind": "view",
       "rows": null,
-      "seconds": 0.97
+      "seconds": 1.6
     },
     {
       "file": "staging/02_stream.sql",
       "object": "stg.bluesky_nfl_posts",
       "kind": "view",
       "rows": null,
-      "seconds": 0.56
+      "seconds": 0.65
     },
     {
       "file": "staging/02_stream.sql",
       "object": "stg.kalshi_live_quotes",
       "kind": "view",
       "rows": null,
-      "seconds": 0.56
+      "seconds": 0.65
     },
     {
       "file": "mart/01_dim_team.sql",
       "object": "mart.dim_team",
       "kind": "table",
       "rows": 35,
-      "seconds": 0.91
+      "seconds": 1.32
     },
     {
       "file": "mart/02_dim_date.sql",
       "object": "mart.dim_date",
       "kind": "table",
       "rows": 4748,
-      "seconds": 0.72
+      "seconds": 0.98
     },
     {
       "file": "mart/03_dim_game.sql",
       "object": "mart.dim_game",
       "kind": "table",
       "rows": 3300,
-      "seconds": 1.03
+      "seconds": 0.98
     },
     {
       "file": "mart/04_dim_player.sql",
       "object": "mart.dim_player",
       "kind": "table",
-      "rows": 30122,
-      "seconds": 1.07
+      "rows": 30196,
+      "seconds": 1.85
     },
     {
       "file": "mart/05_dim_market.sql",
       "object": "mart.dim_market",
       "kind": "table",
-      "rows": 41361,
-      "seconds": 0.99
+      "rows": 47691,
+      "seconds": 1.31
     },
     {
       "file": "mart/06_dim_book.sql",
       "object": "mart.dim_book",
       "kind": "table",
       "rows": 4,
-      "seconds": 1.08
+      "seconds": 0.67
     },
     {
       "file": "mart/10_fact_player_game.sql",
       "object": "mart.fact_player_game",
       "kind": "table",
-      "rows": 209998,
-      "seconds": 1.5
+      "rows": 212065,
+      "seconds": 1.95
     },
     {
       "file": "mart/11_fact_market_price.sql",
       "object": "mart.fact_market_price",
       "kind": "table",
-      "rows": 2474065,
-      "seconds": 2.33
+      "rows": 2931776,
+      "seconds": 2.51
     },
     {
       "file": "mart/12_fact_market_snapshot.sql",
       "object": "mart.fact_market_snapshot",
       "kind": "table",
-      "rows": 35259,
-      "seconds": 1.79
+      "rows": 42306,
+      "seconds": 1.47
     },
     {
       "file": "mart/13_fact_prop_quote.sql",
       "object": "mart.fact_prop_quote",
       "kind": "table",
-      "rows": 948,
-      "seconds": 0.98
+      "rows": 2479,
+      "seconds": 1.01
     },
     {
       "file": "mart/14_fact_pick.sql",
       "object": "mart.fact_pick",
       "kind": "table",
-      "rows": 781,
-      "seconds": 2.2
+      "rows": 1546,
+      "seconds": 1.81
     },
     {
       "file": "mart/15_fact_team_mention.sql",
@@ -137,15 +137,15 @@
       "file": "mart/16_fact_team_buzz.sql",
       "object": "mart.fact_team_buzz",
       "kind": "table",
-      "rows": 71,
-      "seconds": 1.1
+      "rows": 36034,
+      "seconds": 2.15
     },
     {
       "file": "mart/17_fact_live_quote.sql",
       "object": "mart.fact_live_quote",
       "kind": "table",
-      "rows": 28059,
-      "seconds": 1.17
+      "rows": 117681036,
+      "seconds": 63.56
     }
   ]
 }
