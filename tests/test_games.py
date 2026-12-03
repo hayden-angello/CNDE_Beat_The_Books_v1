@@ -44,7 +44,7 @@ def test_team_availability_counts_only_recent_players_who_are_out():
 
 def test_american_odds_and_bet_settlement():
     profit = games_eval.american_profit(pd.Series([-110.0, 150.0, np.nan]))
-    assert profit.tolist() == pytest.approx([100 / 110, 1.5, 100 / 110])
+    assert profit.iloc[:2].tolist() == pytest.approx([100 / 110, 1.5]) and np.isnan(profit.iloc[2])  # never -110
     result = games_eval.settle(np.array([1.0, 1.0, 1.0, 1.0]), np.array([True, False, True, False]),
                                np.array([False, False, False, True]))
     assert result["bets"] == 4 and result["roi"] == pytest.approx(0.25)
@@ -63,6 +63,17 @@ def scored_games(n, model_knows_more, seed=0):
                          "vegas_home_prob": 0.5, "home_moneyline": -110.0, "away_moneyline": -110.0,
                          "home_spread_odds": -110.0, "away_spread_odds": -110.0, "over_odds": -110.0,
                          "under_odds": -110.0})
+
+
+def test_a_bet_without_a_closing_price_is_skipped_not_priced():
+    games = scored_games(400, model_knows_more=True)
+    priced = {row["min_disagreement"]: row for row in games_eval.simulate(games)["spread"]}
+    games[["home_spread_odds", "away_spread_odds", "over_odds", "under_odds", "home_moneyline"]] = np.nan
+    unpriced = games_eval.simulate(games)
+    spread = {row["min_disagreement"]: row for row in unpriced["spread"]}
+    assert all(row["bets"] == 0 and row["unpriced_skipped"] == priced[edge]["bets"] for edge, row in spread.items())
+    assert all(row["bets"] == 0 for row in unpriced["total"] + unpriced["moneyline"])
+    assert unpriced["moneyline"][0]["unpriced_skipped"] == 400
 
 
 def test_scoring_tells_a_model_with_real_information_from_one_without():
