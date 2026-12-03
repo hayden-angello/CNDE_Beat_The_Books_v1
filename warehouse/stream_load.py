@@ -16,6 +16,7 @@ from __future__ import annotations  # keeps `X | None` hints working on Python 3
 
 import argparse
 import logging
+import tempfile
 from pathlib import Path
 
 from ingest import REPO_ROOT
@@ -96,9 +97,13 @@ def load(wh: Warehouse, source: str) -> dict[str, int]:
         new = [key for key in list_parts(source, stream) if key not in done]
         exists = conn.execute("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'raw' "
                               "AND table_name = ?", [table]).fetchone()[0]
-        if not exists:
-            conn.execute(f"CREATE TABLE raw.{table} AS SELECT {select}, CAST(NULL AS VARCHAR) AS _part "
-                         f"FROM read_json('/dev/null', format='newline_delimited', columns={COLUMNS[stream]}) LIMIT 0")
+        if not exists:  # typed but empty: read an empty file, since /dev/null does not exist on Windows
+            with tempfile.TemporaryDirectory() as tmp:
+                empty = Path(tmp) / "empty.jsonl"
+                empty.touch()
+                conn.execute(f"CREATE TABLE raw.{table} AS SELECT {select}, CAST(NULL AS VARCHAR) AS _part "
+                             f"FROM read_json(?, format='newline_delimited', columns={COLUMNS[stream]}) LIMIT 0",
+                             [str(empty)])
         before = conn.execute(f"SELECT COUNT(*) FROM raw.{table}").fetchone()[0]
         for key in new:
             path = local_copy(source, key)
