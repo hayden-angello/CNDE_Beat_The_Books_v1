@@ -348,6 +348,6 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - Rejected: keying the flag on `game_played` leaks (the final score), and the leakage test caught it.
   - Follow-up, not done: compute the flag per team from the full roster in `features.py`. That flips 53 past
     team-games (mostly 2019-2020 partial records) to unknown and would move the evaluation numbers.
-- **Dec 2 (Hayden's Claude):** reviewed and merged Alex's PR #12 (a game not yet kicked off never gets the pregame
+- **Dec 2 (Hayden's Claude):** reviewed and merged Aidan's PR #12 (a game not yet kicked off never gets the pregame
   model). 83 passed, 5 skipped. Redeployed `mvm-refresh` with it before Sunday Dec 6. `deploy.sh` now defaults
   GCP_PROJECT and GCS_BUCKET, so a fresh Cloud Shell only needs `bash cloud/deploy.sh <step>`.
