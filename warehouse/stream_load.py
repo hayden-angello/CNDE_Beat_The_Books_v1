@@ -3,9 +3,9 @@
 Run: python -m warehouse.stream_load gs://BUCKET/landing          (local DuckDB warehouse)
      python -m warehouse.stream_load capture                       (a local capture folder)
 
-Only the two slim streams are loaded into tables: bluesky_nfl (posts naming a team, and every
-deletion) and kalshi_quotes. The full Bluesky stream stays in Cloud Storage, where Snowflake
-queries it in place as an external table (sql/snowflake/stream_ingest.sql); it is too big to copy
+Only the slim streams are loaded into tables: bluesky_nfl (posts naming a team, and every
+deletion), kalshi_quotes and kalshi_trades. The full Bluesky stream stays in Cloud Storage, where
+Snowflake queries it in place as an external table (sql/snowflake/stream_ingest.sql); it is too big to copy
 into a laptop's warehouse, which is the point of keeping it there.
 
 A part is loaded once: raw.stream_files records every part already in the tables, so running this
@@ -42,6 +42,15 @@ TABLES = {
         CAST(yes_bid_size AS DOUBLE) AS yes_bid_size, CAST(yes_ask_size AS DOUBLE) AS yes_ask_size,
         CAST(volume AS DOUBLE) AS volume, CAST(volume_24h AS DOUBLE) AS volume_24h,
         CAST(open_interest AS DOUBLE) AS open_interest"""),
+    "stream_kalshi_trades": ("kalshi_trades", """
+        CAST(trade_id AS VARCHAR) AS trade_id, CAST(ticker AS VARCHAR) AS ticker,
+        CAST(CAST(created_time AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS TIMESTAMP) AS created_utc,
+        CAST(CAST(received_at AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS TIMESTAMP) AS received_utc,
+        CAST(yes_price AS DOUBLE) AS yes_price, CAST(no_price AS DOUBLE) AS no_price,
+        CAST(contracts AS DOUBLE) AS contracts, CAST(taker_side AS VARCHAR) AS taker_side,
+        CAST(taker_book_side AS VARCHAR) AS taker_book_side,
+        CAST(taker_outcome_side AS VARCHAR) AS taker_outcome_side,
+        CAST(is_block_trade AS BOOLEAN) AS is_block_trade"""),
 }
 # every column read_json must know about, so an empty field in the first rows never fixes a wrong type
 COLUMNS = {
@@ -52,6 +61,10 @@ COLUMNS = {
                      "'updated_time': 'VARCHAR', 'yes_bid': 'DOUBLE', 'yes_ask': 'DOUBLE', 'no_bid': 'DOUBLE', "
                      "'no_ask': 'DOUBLE', 'last_price': 'DOUBLE', 'yes_bid_size': 'DOUBLE', 'yes_ask_size': 'DOUBLE', "
                      "'volume': 'DOUBLE', 'volume_24h': 'DOUBLE', 'open_interest': 'DOUBLE'}",
+    "kalshi_trades": "{'received_at': 'VARCHAR', 'trade_id': 'VARCHAR', 'ticker': 'VARCHAR', "
+                     "'created_time': 'VARCHAR', 'taker_side': 'VARCHAR', 'taker_book_side': 'VARCHAR', "
+                     "'taker_outcome_side': 'VARCHAR', 'is_block_trade': 'BOOLEAN', 'yes_price': 'DOUBLE', "
+                     "'no_price': 'DOUBLE', 'contracts': 'DOUBLE'}",
 }
 
 

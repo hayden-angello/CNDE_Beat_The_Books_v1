@@ -3,8 +3,9 @@
 -- Running since 17 Nov 2026 on gcs://cnde-btb-127429465661/landing/.
 --
 -- Two paths, chosen by size:
---   * bluesky_nfl and kalshi_quotes are small. COPY INTO loads each new part once (Snowflake keeps
---     the load history), and a task runs it every 30 minutes while the capture service writes.
+--   * bluesky_nfl, kalshi_quotes and kalshi_trades are slim, one short line per event. COPY INTO loads
+--     each new part once (Snowflake keeps the load history), and a task runs it every 30 minutes while
+--     the capture service writes.
 --   * bluesky, the whole public stream, is about 15 GB a day. It is not copied: an external table
 --     reads it in place from the bucket, partitioned by day and hour, so a query that names a day
 --     reads only that day's files.
@@ -23,8 +24,14 @@ CREATE TABLE IF NOT EXISTS STREAM_KALSHI_QUOTES (
     RECEIVED_UTC TIMESTAMP_NTZ, SERIES VARCHAR, TICKER VARCHAR, STATUS VARCHAR, YES_BID FLOAT, YES_ASK FLOAT,
     NO_BID FLOAT, NO_ASK FLOAT, LAST_PRICE FLOAT, YES_BID_SIZE FLOAT, YES_ASK_SIZE FLOAT, VOLUME FLOAT,
     VOLUME_24H FLOAT, OPEN_INTEREST FLOAT, _PART VARCHAR);
+-- Every trade on every Kalshi market, from the public trade tape (added Dec 4, 2026). On a setup that is
+-- already running, run this CREATE TABLE and the CREATE OR REPLACE PROCEDURE below; nothing else changes.
+CREATE TABLE IF NOT EXISTS STREAM_KALSHI_TRADES (
+    TRADE_ID VARCHAR, TICKER VARCHAR, CREATED_UTC TIMESTAMP_NTZ, RECEIVED_UTC TIMESTAMP_NTZ, YES_PRICE FLOAT,
+    NO_PRICE FLOAT, CONTRACTS FLOAT, TAKER_SIDE VARCHAR, TAKER_BOOK_SIDE VARCHAR, TAKER_OUTCOME_SIDE VARCHAR,
+    IS_BLOCK_TRADE BOOLEAN, _PART VARCHAR);
 
--- The two loads, as one procedure so the task and a person run the same thing.
+-- The three loads, as one procedure so the task and a person run the same thing.
 CREATE OR REPLACE PROCEDURE LOAD_STREAMS()
 RETURNS VARCHAR LANGUAGE SQL AS
 $$
@@ -42,6 +49,15 @@ BEGIN
                $1:no_ask::FLOAT, $1:last_price::FLOAT, $1:yes_bid_size::FLOAT, $1:yes_ask_size::FLOAT,
                $1:volume::FLOAT, $1:volume_24h::FLOAT, $1:open_interest::FLOAT, METADATA$FILENAME
         FROM @STREAM_STAGE/kalshi_quotes/)
+    PATTERN = '.*[.]jsonl[.]gz' ON_ERROR = CONTINUE;
+    COPY INTO STREAM_KALSHI_TRADES FROM (
+        SELECT $1:trade_id::VARCHAR, $1:ticker::VARCHAR,
+               CONVERT_TIMEZONE('UTC', $1:created_time::TIMESTAMP_TZ)::TIMESTAMP_NTZ,
+               CONVERT_TIMEZONE('UTC', $1:received_at::TIMESTAMP_TZ)::TIMESTAMP_NTZ,
+               $1:yes_price::FLOAT, $1:no_price::FLOAT, $1:contracts::FLOAT, $1:taker_side::VARCHAR,
+               $1:taker_book_side::VARCHAR, $1:taker_outcome_side::VARCHAR, $1:is_block_trade::BOOLEAN,
+               METADATA$FILENAME
+        FROM @STREAM_STAGE/kalshi_trades/)
     PATTERN = '.*[.]jsonl[.]gz' ON_ERROR = CONTINUE;
     RETURN 'loaded';
 END;

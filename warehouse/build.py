@@ -88,7 +88,7 @@ def build(target: str = "duckdb", skip_export: bool = False, path=None) -> dict:
         stream_source = setting("STREAM_SOURCE")  # gs://BUCKET/landing, or a local capture folder
         if stream_source and target == "duckdb":
             stream_load.load(wh, stream_source)
-        for table in ("stream_bluesky_nfl", "stream_kalshi_quotes"):  # on Snowflake, COPY INTO keeps these
+        for table in stream_load.TABLES:  # on Snowflake, COPY INTO keeps these
             if table not in loaded and int(wh.scalar(
                     f"SELECT COUNT(*) FROM information_schema.tables WHERE LOWER(table_schema) = 'raw' "
                     f"AND LOWER(table_name) = '{table}'")):

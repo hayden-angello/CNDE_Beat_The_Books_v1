@@ -63,8 +63,8 @@ This copies every stage file from the bucket into RAW, runs the same SQL as the 
 that Snowflake and the local engine agree.
 
 Then load the live streams: run `sql/snowflake/stream_ingest.sql` in a worksheet (replace `<BUCKET>`). It
-creates a task that copies new NFL posts and Kalshi quotes every 30 minutes, and an external table over
-the full Bluesky stream that is read in place.
+creates a task that copies new NFL posts, Kalshi quotes and Kalshi trades every 30 minutes, and an external
+table over the full Bluesky stream that is read in place.
 
 ## 4. Cloud Run: the dashboard
 

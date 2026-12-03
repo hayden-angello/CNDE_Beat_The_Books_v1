@@ -27,7 +27,7 @@ FIGURES = REPORTS / "figures"
 CAPTURE_STATS = REPO_ROOT / "capture" / "stats.csv"
 STREAM_PROFILE = "stream_profile.json"  # python -m stream.profile gs://BUCKET/landing --json reports/...
 STREAM_NAMES = {"bluesky": "Full Bluesky stream", "bluesky_nfl": "Bluesky posts naming a team",
-                "kalshi_quotes": "Kalshi quotes, every 15 s"}
+                "kalshi_quotes": "Kalshi quotes, every 15 s", "kalshi_trades": "Kalshi trades, every market"}
 FAMILY = {"rec_yds": "Receiving yards", "rush_yds": "Rushing yards", "game_winner": "Game winner"}
 # raw table -> (what it is, where it comes from, the expression that dates a row)
 SOURCES = {
