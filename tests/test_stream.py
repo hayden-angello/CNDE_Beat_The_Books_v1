@@ -1,5 +1,6 @@
 """The live capture service, run against stand-in Bluesky and Kalshi streams into a local folder."""
 import asyncio
+import threading
 
 import pytest
 import gzip
@@ -306,7 +307,11 @@ def test_kalshi_poll_stops_between_series():
 
         def fetch(path, params=None):  # runs in a worker thread, as in the service
             asked.append(params["series_ticker"])
-            loop.call_soon_threadsafe(stop.set)  # the stop arrives while the first series is being read
+            # the stop arrives while the first series is being read; wait until the loop has really set it,
+            # or the check can run before the callback does and the test fails about one run in three
+            stopped = threading.Event()
+            loop.call_soon_threadsafe(lambda: (stop.set(), stopped.set()))
+            stopped.wait(2)
             return {"markets": [], "cursor": ""}
 
         await kalshi.poll(None, None, ["A", "B", "C"], 15, stop, fetch=fetch)
