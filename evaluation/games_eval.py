@@ -9,7 +9,8 @@ with the closing line four ways:
   2. point error of its margin and total against the closing spread and total;
   3. simulated bets at the closing prices whenever the model disagrees with the line;
   4. whether the model's disagreement predicts the result once the line is known.
-Betting -110 both ways needs 52.4% winners to break even.
+Each bet is settled at its own closing price; a bet without one is skipped and counted, never priced
+(at -110, a bet needs 52.4% winners to break even).
 """
 from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
 
@@ -33,8 +34,8 @@ MONEYLINE_EDGES = [0.02, 0.05, 0.10]  # expected profit per dollar before bettin
 
 
 def american_profit(odds: pd.Series) -> pd.Series:
-    """Profit on a winning one-dollar bet at American odds; -110 where the odds are missing."""
-    odds = odds.fillna(-110.0)
+    """Profit on a winning one-dollar bet at American odds. Missing odds stay missing: no bet gets a price
+    it didn't have."""
     return pd.Series(np.where(odds > 0, odds / 100.0, 100.0 / odds.abs()), index=odds.index)
 
 
@@ -99,6 +100,16 @@ def settle(profit_if_win: pd.Series, won: pd.Series, push: pd.Series, draws: int
             "roi_ci95": [round(float(np.percentile(boot, 2.5)), 4), round(float(np.percentile(boot, 97.5)), 4)]}
 
 
+def priced_bets(market: str, odds: pd.Series, won: np.ndarray, push: np.ndarray) -> dict:
+    """settle() over the bets that have a closing price. A bet without one is skipped and counted."""
+    priced = odds.notna().to_numpy()
+    skipped = int((~priced).sum())
+    if skipped:
+        log.warning("%s: skipped %d of %d bets with no closing price", market, skipped, len(priced))
+    return {**settle(american_profit(odds[priced]).to_numpy(), won[priced], push[priced]),
+            "unpriced_skipped": skipped}
+
+
 def simulate(scored: pd.DataFrame) -> dict:
     out: dict = {"spread": [], "total": [], "moneyline": []}
     gap = scored["model_margin"] - scored["spread_line"]  # positive: model likes the home side more than the line
@@ -108,16 +119,18 @@ def simulate(scored: pd.DataFrame) -> dict:
     for edge in SPREAD_EDGES:
         bet = gap.abs() >= edge
         home = gap[bet] > 0
-        profit = american_profit(scored.loc[bet, "home_spread_odds"]).where(home, american_profit(
-            scored.loc[bet, "away_spread_odds"]))
-        out["spread"].append({"min_disagreement": edge, **settle(
-            profit.to_numpy(), np.where(home, covered[bet] > 0, covered[bet] < 0), (covered[bet] == 0).to_numpy())})
+        odds = scored.loc[bet, "home_spread_odds"].where(home, scored.loc[bet, "away_spread_odds"])
+        out["spread"].append({"min_disagreement": edge, **priced_bets(
+            "spread", odds, np.where(home, covered[bet] > 0, covered[bet] < 0), (covered[bet] == 0).to_numpy())})
         bet = total_gap.abs() >= edge
         over = total_gap[bet] > 0
-        profit = american_profit(scored.loc[bet, "over_odds"]).where(over, american_profit(scored.loc[bet, "under_odds"]))
-        out["total"].append({"min_disagreement": edge, **settle(
-            profit.to_numpy(), np.where(over, went[bet] > 0, went[bet] < 0), (went[bet] == 0).to_numpy())})
+        odds = scored.loc[bet, "over_odds"].where(over, scored.loc[bet, "under_odds"])
+        out["total"].append({"min_disagreement": edge, **priced_bets(
+            "total", odds, np.where(over, went[bet] > 0, went[bet] < 0), (went[bet] == 0).to_numpy())})
     money = scored.dropna(subset=["home_moneyline", "away_moneyline"])
+    unpriced_games = len(scored) - len(money)  # a moneyline bet needs both prices to pick a side
+    if unpriced_games:
+        log.warning("moneyline: skipped %d of %d games with no closing moneyline", unpriced_games, len(scored))
     profit_home, profit_away = american_profit(money["home_moneyline"]), american_profit(money["away_moneyline"])
     ev_home = money["model_home_prob"] * profit_home - (1 - money["model_home_prob"])
     ev_away = (1 - money["model_home_prob"]) * profit_away - money["model_home_prob"]
@@ -126,7 +139,8 @@ def simulate(scored: pd.DataFrame) -> dict:
         bet = np.where(home, ev_home, ev_away) >= edge
         won = np.where(home, money["result"] > 0, money["result"] < 0)[bet]
         out["moneyline"].append({"min_expected_profit": edge, **settle(
-            np.where(home, profit_home, profit_away)[bet], won, (money["result"] == 0).to_numpy()[bet])})
+            np.where(home, profit_home, profit_away)[bet], won, (money["result"] == 0).to_numpy()[bet]),
+            "unpriced_skipped": unpriced_games})
     return out
 
 
@@ -174,6 +188,11 @@ def write_markdown(out: dict) -> None:
                 size = f"{row[key]:g}+ {unit}" if unit == "pts" else f"{row[key]:.0%}+ {unit}"
                 lines.append(f"| {market.capitalize()} | {size} | {row['bets']:,} | {row['win_rate']:.1%} | "
                              f"{row['roi']:+.1%} | {row['roi_ci95'][0]:+.1%} to {row['roi_ci95'][1]:+.1%} |")
+    skipped = {market: max([row.get("unpriced_skipped", 0) for row in out["bets"][market]], default=0)
+               for market in ("spread", "total", "moneyline")}
+    if any(skipped.values()):
+        lines += ["", "Bets skipped for lack of a closing price, never priced at an assumed -110 (largest count over "
+                      "the thresholds): " + ", ".join(f"{market} {count:,}" for market, count in skipped.items()) + "."]
     lines += ["", "## Does the model know anything the line does not?", "",
               "Result regressed on the closing line and on the model's disagreement with it. A disagreement "
               "coefficient of zero means the line already contains what the model knows.", "",
