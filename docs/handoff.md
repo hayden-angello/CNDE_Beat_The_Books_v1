@@ -67,8 +67,9 @@ member speaks.
   - Write and run SQL in **Workspaces** → **+** → **SQL File**. Pick role `MVM_READER` (or `MVM_LOADER`)
     and warehouse `MVM_WH` at the top of the file.
   - `MVM_READER` reads everything and can change nothing. `MVM_LOADER` can rebuild the warehouse.
-    A user granted both has both in every session (Snowflake turns secondary roles on by default), so
-    picking `MVM_READER` does not stop a write.
+    A user granted both has both in every session (Snowflake turns secondary roles on by default).
+    Picking `MVM_READER` then still refuses a `CREATE`, which only the picked role authorizes, but not an
+    `INSERT`, `UPDATE`, `DELETE` or `COPY INTO` on an existing table.
   - Hayden adds a user like this, in a Workspaces SQL file as `ACCOUNTADMIN`. Don't save the file with
     the password in it:
     ```sql
