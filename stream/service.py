@@ -7,7 +7,9 @@ Settings can also come from the environment: STREAM_SINK, KALSHI_SERIES (space s
 BLUESKY_COLLECTIONS ("all" or a comma-separated list), PART_SECONDS, KALSHI_INTERVAL, PORT.
 
 On SIGTERM (a redeploy, a scale-down) the open parts are closed and uploaded before exit, and the
-stream position is saved, so stopping the service loses nothing that had been received.
+stream position is saved, so stopping the service loses nothing that had been received. Cloud Run
+kills the container 10 seconds after SIGTERM, so the readers get SHUTDOWN_WAIT_SECONDS to finish and
+are then cancelled: the final upload must not wait on a slow WebSocket close or a Kalshi backoff.
 """
 from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
 
@@ -23,6 +25,7 @@ from stream import bluesky, kalshi
 from stream.sink import PartWriter, open_sink
 
 log = logging.getLogger("stream")
+SHUTDOWN_WAIT_SECONDS = 3.0  # of Cloud Run's 10 s after SIGTERM; the final upload needs the rest
 
 # Kalshi's per-game NFL series. The model prices the first three (game winners, rushing and receiving yards);
 # the rest are spreads, totals, team totals, touchdown scorers, passing yards, receptions, passing touchdowns,
@@ -121,22 +124,41 @@ class Capture:
 
     # ---------- running ----------
     async def run(self, port: int | None = None) -> None:
-        tasks = [self.flusher(), self.report()]
+        jobs = [self.flusher(), self.report()]
         if self.bluesky_on:
-            tasks.append(bluesky.consume(self.writers["bluesky"], self.writers["bluesky_nfl"], self.sink,
-                                         self.collections, self.stop, connect=self.connect, hosts=self.hosts))
+            jobs.append(bluesky.consume(self.writers["bluesky"], self.writers["bluesky_nfl"], self.sink,
+                                        self.collections, self.stop, connect=self.connect, hosts=self.hosts))
         if self.series:
-            tasks.append(kalshi.poll(self.writers["kalshi_quotes"], self.writers["kalshi_market_details"],
-                                     self.series, self.interval, self.stop, fetch=self.fetch))
+            jobs.append(kalshi.poll(self.writers["kalshi_quotes"], self.writers["kalshi_market_details"],
+                                    self.series, self.interval, self.stop, fetch=self.fetch))
+        tasks = [asyncio.ensure_future(job) for job in jobs]
+        stopped = asyncio.ensure_future(self.stop.wait())
         server = await asyncio.start_server(self.health, "0.0.0.0", port) if port else None
         log.info("capturing %s into %s", ", ".join(self.writers), self.sink)
         try:
-            await asyncio.gather(*tasks)
+            # Until a stop is asked for (SIGTERM), or a task ends on its own, which means it failed.
+            await asyncio.wait([stopped, *tasks], return_when=asyncio.FIRST_COMPLETED)
+            self.stop.set()
+            await self.wind_down(tasks)
         finally:
+            stopped.cancel()
             if server:
                 server.close()
             await self.flush(everything=True)
             log.info("stopped; final state %s", json.dumps(self.status()["sources"]))
+        failures = [task.exception() for task in tasks if task.done() and not task.cancelled() and task.exception()]
+        if failures:  # end with the task's error, as before, so Cloud Run restarts the service
+            raise failures[0]
+
+    async def wind_down(self, tasks: list[asyncio.Future]) -> None:
+        """Give the tasks SHUTDOWN_WAIT_SECONDS to finish after a stop, then cancel the ones still running."""
+        _, pending = await asyncio.wait(tasks, timeout=SHUTDOWN_WAIT_SECONDS)
+        if pending:
+            log.warning("%d task(s) still running %.0f s after the stop; cancelling them", len(pending),
+                        SHUTDOWN_WAIT_SECONDS)
+            for task in pending:
+                task.cancel()
+            await asyncio.wait(pending, timeout=1)
 
 
 def collections_from(text: str) -> list[str]:

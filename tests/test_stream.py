@@ -219,3 +219,44 @@ def test_kept_posts_carry_a_sentiment_score():
         "record": {"text": "The Bears are great, what a win", "createdAt": "2026-11-17T00:00:00Z"}}})
     record = json.loads(nfl_record(line))
     assert record["teams"] == ["CHI"] and record["sentiment"] > 0.5
+
+
+class SocketThatWillNotClose(FakeSocket):
+    """A server that never answers the WebSocket close handshake."""
+
+    async def __aexit__(self, *exc):
+        await asyncio.sleep(30)
+        return False
+
+
+def test_a_stop_uploads_the_open_parts_even_when_the_socket_will_not_close(tmp_path, monkeypatch):
+    monkeypatch.setattr("stream.service.SHUTDOWN_WAIT_SECONDS", 0.2)
+    connect_settings = {}
+
+    async def run():
+        capture = Capture(str(tmp_path), ["KXNFLGAME"], [], part_seconds=3600, interval=0.05, fetch=fake_kalshi,
+                          hosts=["h"], connect=lambda url, **kw: (connect_settings.update(kw),
+                                                                   SocketThatWillNotClose(EVENTS, capture.stop))[1])
+        await asyncio.wait_for(capture.run(), timeout=5)  # before the fix it waited out the socket's 30 s
+
+    asyncio.run(run())
+    assert len(read_parts(tmp_path, "bluesky")) == len(EVENTS)  # the open parts were still uploaded
+    assert read_parts(tmp_path, "kalshi_quotes")
+    assert connect_settings["close_timeout"] <= 2  # and a real socket gets little time to close
+
+
+def test_kalshi_poll_stops_between_series():
+    asked = []
+
+    async def run():
+        stop, loop = asyncio.Event(), asyncio.get_running_loop()
+
+        def fetch(path, params=None):  # runs in a worker thread, as in the service
+            asked.append(params["series_ticker"])
+            loop.call_soon_threadsafe(stop.set)  # the stop arrives while the first series is being read
+            return {"markets": [], "cursor": ""}
+
+        await kalshi.poll(None, None, ["A", "B", "C"], 15, stop, fetch=fetch)
+
+    asyncio.run(run())
+    assert asked == ["A"]
