@@ -74,6 +74,8 @@ async def poll(quote_writer, details_writer, series: list[str], interval: float,
     while not stop.is_set():
         started = time.monotonic()
         for name in series:
+            if stop.is_set():  # a sweep of 30+ series takes seconds: stop between series, not after the sweep
+                break
             try:
                 markets = await asyncio.to_thread(open_markets, name, fetch)
             except Exception as error:

@@ -41,6 +41,9 @@ HOSTS = ["jetstream2.us-east.bsky.network", "jetstream1.us-east.bsky.network",
 POSTS = "app.bsky.feed.post"
 CURSOR_KEY = "_state/bluesky_cursor"
 REWIND_US = 5_000_000  # resume five seconds before the last event seen, as Jetstream's docs advise
+# websockets waits 10 s for the server's close reply by default: all of Cloud Run's shutdown window after
+# SIGTERM, which left no time to upload the open parts.
+CLOSE_TIMEOUT_SECONDS = 1
 TIME_US = re.compile(r'"time_us":\s*(\d+)')
 POST_MARK = re.compile(r'"collection":\s*"app\.bsky\.feed\.post"')
 DELETE_MARK = re.compile(r'"operation":\s*"delete"')
@@ -101,7 +104,8 @@ async def consume(raw_writer, nfl_writer, sink, collections: list[str], stop: as
     while not stop.is_set():
         host = hosts[attempt % len(hosts)]
         try:
-            async with connect(url(host, collections, cursor), max_size=2 ** 22) as socket:
+            async with connect(url(host, collections, cursor), max_size=2 ** 22,
+                               close_timeout=CLOSE_TIMEOUT_SECONDS) as socket:
                 log.info("connected to %s (%s)", host, ", ".join(collections) or "all collections")
                 attempt = 0
                 async for message in socket:
