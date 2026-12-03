@@ -127,9 +127,22 @@ JOBS
   run)      # run the refresh now: cloud/deploy.sh run board|close|full|grade
     gcloud run jobs execute mvm-refresh --project "$GCP_PROJECT" --region "$REGION" \
       --args "cloud/refresh.py,--mode,${2:-board}" ;;
-  status)
-    gcloud storage du -s "gs://${GCS_BUCKET}" || true
-    gcloud run services describe "$APP" --project "$GCP_PROJECT" --region "$REGION" --format 'value(status.url)' || true ;;
+  status)   # one look at everything that runs: bucket size, capture revision, recent refresh runs, timers, today's parts
+    echo "== bucket"; gcloud storage du -s "gs://${GCS_BUCKET}" || true
+    echo "== services (revision, deployed)"
+    for svc in mvm-capture "$APP"; do
+      gcloud run services describe "$svc" --project "$GCP_PROJECT" --region "$REGION" \
+        --format "value(metadata.name,status.latestReadyRevisionName,metadata.annotations.'serving.knative.dev/lastModifier',status.conditions[0].lastTransitionTime)" || true
+    done
+    echo "== last 6 refresh runs (name, succeeded, started)"
+    gcloud run jobs executions list --job mvm-refresh --project "$GCP_PROJECT" --region "$REGION" --limit 6 \
+      --format 'value(name,status.conditions[0].status,status.startTime)' || true
+    echo "== timers"
+    gcloud scheduler jobs list --project "$GCP_PROJECT" --location "$REGION" --format 'value(name.basename(),state,schedule)' || true
+    echo "== parts landed today (UTC) per stream"
+    for src in bluesky bluesky_nfl kalshi_quotes kalshi_market_details kalshi_trades; do
+      printf '%s ' "$src"; gcloud storage ls "gs://${GCS_BUCKET}/landing/${src}/dt=$(date -u +%F)/**" 2>/dev/null | wc -l
+    done ;;
   teardown) # remove what costs credits; the bucket is kept unless you delete it yourself
     for j in mvm-board mvm-close-night mvm-close-sunday mvm-full; do
       gcloud scheduler jobs delete "$j" --project "$GCP_PROJECT" --location "$REGION" --quiet || true; done
