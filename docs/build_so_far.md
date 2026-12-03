@@ -105,10 +105,12 @@ In words:
   is always on.
 - **What it does:** it listens to the entire Bluesky network (every post, like, follow and deletion) and
   saves Kalshi prices every 15 seconds for every open market in 32 per-game NFL series (until Dec 3, only
-  the 3 series the model prices).
+  the 3 series the model prices). Since December it also reads Kalshi's public trade tape: every trade on
+  every Kalshi market, 235 to 330 a second on the evening of Dec 3, about 2% of them NFL.
 - **How it saves:** every 5 minutes it writes a compressed file to Cloud Storage, with a small receipt
   file (a manifest) next to it recording how many events it holds.
-- **If it crashes or restarts:** it picks up where it left off, and retries any upload that failed.
+- **If it crashes or restarts:** it picks up where it left off, and retries any upload that failed. Trades
+  can be asked for again, so a restart re-reads the tape from the newest trade it saved and leaves no gap.
 - **Tone:** since the evening of Nov 17, every NFL post gets a positive/negative score (VADER, a free word
   list). It's rough, since it reads "killed it" as negative, so it is for comparing teams and hours, not
   for judging single posts. Snowflake averages it per team per 15 minutes (`fact_team_buzz`).
@@ -117,8 +119,8 @@ In words:
 events (304 GB raw)** and **120 million Kalshi quotes (43 GB)**: about 350 GB, heading for roughly 500 GB by
 Dec 11, far more than a laptop can hold. A scan of the whole stream for posts naming players ran as 8 Cloud
 Run tasks in parallel over 497 million events. Snowflake reads that full stream where it
-sits in Cloud Storage instead of copying it. Only the small NFL slice (team posts and Kalshi quotes) is
-copied into tables.
+sits in Cloud Storage instead of copying it. Only the slim streams (team posts, Kalshi quotes and Kalshi
+trades) are copied into tables.
 
 ### 3. Cloud Storage (the landing zone)
 

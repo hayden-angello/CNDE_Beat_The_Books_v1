@@ -4,9 +4,12 @@ import asyncio
 import pytest
 import gzip
 import json
+import time
+from collections import Counter
+from datetime import datetime, timezone
 
 from ingest import kalshi_backfill
-from stream import bluesky, kalshi
+from stream import bluesky, kalshi, kalshi_trades
 from stream.service import DEFAULT_SERIES, Capture, collections_from
 from stream.sink import LocalSink, PartWriter
 
@@ -52,10 +55,44 @@ class FakeSocket:
 
 
 def fake_kalshi(path, params=None):
+    if path == "/markets/trades":
+        return {"trades": [], "cursor": ""}                  # a quiet tape; Tape below serves trades
     market = {"ticker": f"{params['series_ticker']}-1", "status": "active", "yes_bid_dollars": "0.4100",
               "yes_ask_dollars": "0.4400", "no_bid_dollars": "0.5600", "no_ask_dollars": "0.5900",
               "volume_fp": "120.00", "open_interest_fp": "80.00", "title": "long text"}
     return {"markets": [market], "cursor": ""}
+
+
+def trade(trade_id, created_s, ticker="KXNFLGAME-26DEC07BUFKC-BUF"):
+    created = datetime.fromtimestamp(created_s, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    return {"trade_id": trade_id, "ticker": ticker, "created_time": created, "yes_price_dollars": "0.4100",
+            "no_price_dollars": "0.5900", "count_fp": "10.00", "taker_side": "yes", "taker_book_side": "bid",
+            "taker_outcome_side": "yes", "is_block_trade": False}
+
+
+class Tape:
+    """Kalshi's trade tape over a fixed list of trades: by window, newest first, two trades to a page."""
+
+    def __init__(self, trades, failures=0):
+        self.trades, self.failures = trades, failures
+        self.asked, self.pages, self.served = [], 0, Counter()  # windows asked for, pages, times each trade was served
+
+    def __call__(self, path, params=None):
+        if path != "/markets/trades":
+            return fake_kalshi(path, params)
+        if not params.get("cursor"):
+            self.asked.append((params["min_ts"], params["max_ts"]))
+        if self.failures:
+            self.failures -= 1
+            raise RuntimeError("rate limited on /markets/trades")
+        self.pages += 1
+        inside = sorted((t for t in self.trades
+                         if params["min_ts"] <= kalshi_trades.created_us(t) / 1e6 <= params["max_ts"]),
+                        key=kalshi_trades.created_us, reverse=True)
+        start = int(params.get("cursor") or 0)
+        page = inside[start:start + 2]
+        self.served.update(t["trade_id"] for t in page)
+        return {"trades": page, "cursor": str(start + 2) if start + 2 < len(inside) else ""}
 
 
 def read_parts(root, source):
@@ -178,16 +215,26 @@ def test_landed_parts_load_once_and_build_the_stream_facts(tmp_path):
     from warehouse import stream_load
     from warehouse.engine import Warehouse
 
+    now, landing = int(time.time()), tmp_path / "landing"
+    LocalSink(landing).put_text(kalshi_trades.POSITION_KEY, str((now - 5) * 1_000_000))
+    tape = Tape([trade("a", now - 4.5), trade("b", now - 3.5, ticker="KXBTC15M-26DEC031745-45")])
+
     async def run():
-        capture = Capture(str(tmp_path / "landing"), ["KXNFLGAME"], [], part_seconds=3600, interval=0.05,
-                          connect=lambda url, **kw: FakeSocket(EVENTS, capture.stop), fetch=fake_kalshi, hosts=["h"])
+        capture = Capture(str(landing), ["KXNFLGAME"], [], part_seconds=3600, interval=0.05, trades_interval=0.05,
+                          connect=lambda url, **kw: FakeSocket(EVENTS, capture.stop), fetch=tape, hosts=["h"])
         await capture.run()
 
     asyncio.run(run())
+    again = landing / "kalshi_trades" / "dt=2026-12-04" / "hr=00" / "kalshi_trades-again.jsonl.gz"
+    again.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(again, "wt", encoding="utf-8") as handle:     # trade "a" lands again, as around a restart
+        handle.write(kalshi_trades.trade_line(trade("a", now - 4.5), "2026-12-04T00:00:01+00:00") + "\n")
     wh = Warehouse("duckdb", tmp_path / "w.duckdb")
-    first = stream_load.load(wh, str(tmp_path / "landing"))
+    first = stream_load.load(wh, str(landing))
     assert first["stream_bluesky_nfl"] == 3 and first["stream_kalshi_quotes"] >= 2
-    assert stream_load.load(wh, str(tmp_path / "landing")) == {"stream_bluesky_nfl": 0, "stream_kalshi_quotes": 0}
+    assert first["stream_kalshi_trades"] == 3
+    assert stream_load.load(wh, str(landing)) == {"stream_bluesky_nfl": 0, "stream_kalshi_quotes": 0,
+                                                  "stream_kalshi_trades": 0}
     for statement in ("CREATE SCHEMA IF NOT EXISTS stg", "CREATE SCHEMA IF NOT EXISTS mart",
                       "CREATE TABLE mart.dim_team AS SELECT * FROM (VALUES (1, 'BAL', 'BAL'), (2, 'LAC', 'LAC')) "
                       "t(team_key, team_abbr, franchise_abbr)",
@@ -196,7 +243,8 @@ def test_landed_parts_load_once_and_build_the_stream_facts(tmp_path):
                       "CREATE TABLE mart.dim_game (game_key INT, game_id VARCHAR, kickoff_utc TIMESTAMP)"):
         wh.conn.execute(statement)
     from warehouse import SQL_DIR
-    for name in ("staging/02_stream.sql", "mart/16_fact_team_buzz.sql", "mart/17_fact_live_quote.sql"):
+    for name in ("staging/02_stream.sql", "staging/03_stream_trades.sql", "mart/16_fact_team_buzz.sql",
+                 "mart/17_fact_live_quote.sql"):
         wh.run((SQL_DIR / name).read_text(encoding="utf-8"))
     posts = wh.query("SELECT rkey, teams FROM stg.bluesky_nfl_posts")
     assert posts["rkey"].tolist() == ["d"]                     # post "a" was deleted after it was made
@@ -208,6 +256,11 @@ def test_landed_parts_load_once_and_build_the_stream_facts(tmp_path):
     rate = queries.run(wh, "stream_throughput")
     assert set(rate["stream"]) == {"bluesky_nfl", "kalshi_quotes"} and (rate["peak_per_second"] > 0).all()
     assert queries.run(wh, "buzz_vs_price").empty                     # no game-winner market in this stand-in
+    trades = wh.query("SELECT trade_id, series, is_nfl FROM stg.kalshi_trades ORDER BY trade_id")
+    assert trades.to_dict("list") == {"trade_id": ["a", "b"], "series": ["KXNFLGAME", "KXBTC15M"],
+                                      "is_nfl": [True, False]}       # "a" landed twice and is kept once
+    flow = queries.run(wh, "kalshi_trade_flow")
+    assert flow["trades"].sum() == 2 and flow["nfl_trades"].sum() == 1 and (flow["peak_trades_per_second"] > 0).all()
     wh.close()
 
 
@@ -260,3 +313,80 @@ def test_kalshi_poll_stops_between_series():
 
     asyncio.run(run())
     assert asked == ["A"]
+
+
+def follow_for_a_moment(tmp_path, tape, position_s, seconds=0.4):
+    """Run the trade reader against a stand-in tape, starting from a saved position; return what it landed."""
+    sink = LocalSink(tmp_path)
+    sink.put_text(kalshi_trades.POSITION_KEY, str(int(position_s * 1_000_000)))
+
+    async def run():
+        stop = asyncio.Event()
+        writer = PartWriter("kalshi_trades", sink, 3600, tmp_dir=str(tmp_path))
+        task = asyncio.ensure_future(kalshi_trades.follow(writer, sink, stop, interval=0.02, fetch=tape))
+        await asyncio.sleep(seconds)
+        stop.set()
+        await asyncio.wait_for(task, timeout=5)
+        part = writer.close_part()
+        if part:
+            writer.upload(part)
+
+    asyncio.run(run())
+    return read_parts(tmp_path, "kalshi_trades")
+
+
+def test_kalshi_trade_keeps_prices_and_sizes_as_numbers():
+    line = json.loads(kalshi_trades.trade_line(trade("t", 1_796_338_000.25), "now"))
+    assert line["yes_price"] == 0.41 and line["no_price"] == 0.59 and line["contracts"] == 10.0
+    assert line["trade_id"] == "t" and line["taker_side"] == "yes" and line["is_block_trade"] is False
+    assert kalshi_trades.created_us(trade("t", 1_796_338_000.25)) == 1_796_338_000_250_000
+
+
+def test_trades_between_follows_the_pages():
+    now = int(time.time())
+    tape = Tape([trade(f"t{i}", now - 10 + i) for i in range(5)])
+    found = kalshi_trades.trades_between(now - 20, now, fetch=tape)
+    assert sorted(t["trade_id"] for t in found) == ["t0", "t1", "t2", "t3", "t4"] and tape.pages == 3
+
+
+def test_each_trade_lands_once_and_oldest_first_across_overlapping_reads(tmp_path):
+    now = int(time.time())
+    tape = Tape([trade("t3", now - 0.5), trade("t1", now - 4.5), trade("t2", now - 3.5)])
+    landed = follow_for_a_moment(tmp_path, tape, position_s=now - 5)
+    assert [line["trade_id"] for line in landed] == ["t1", "t2", "t3"]
+    assert tape.served["t3"] >= 2                                   # read again by each overlapping read, written once
+
+
+def test_trades_resume_from_the_saved_position_a_window_at_a_time(tmp_path):
+    position = int(time.time()) - 150
+    tape = Tape([trade("a", position + 10), trade("b", position + 70), trade("c", position + 130)])
+    landed = follow_for_a_moment(tmp_path, tape, position_s=position)
+    assert [line["trade_id"] for line in landed] == ["a", "b", "c"]
+    first, second = tape.asked[:2]
+    assert first[0] == position - kalshi_trades.OVERLAP_SECONDS         # a little before the saved position
+    assert second[0] == first[1] - kalshi_trades.OVERLAP_SECONDS        # each read overlaps the one before
+    assert all(end - start <= kalshi_trades.WINDOW_SECONDS for start, end in tape.asked)
+
+
+def test_a_failed_trade_read_is_retried_from_the_same_point(tmp_path):
+    now = int(time.time())
+    tape = Tape([trade("a", now - 3.5)], failures=1)
+    landed = follow_for_a_moment(tmp_path, tape, position_s=now - 5)
+    assert [line["trade_id"] for line in landed] == ["a"]
+    assert tape.asked[1][0] == tape.asked[0][0]                     # the failed window is asked for again
+
+
+def test_service_lands_trades_and_saves_where_to_resume(tmp_path):
+    now = int(time.time())
+    LocalSink(tmp_path).put_text(kalshi_trades.POSITION_KEY, str((now - 5) * 1_000_000))
+    tape = Tape([trade("a", now - 4.5), trade("b", now - 2.5)])
+
+    async def run():
+        capture = Capture(str(tmp_path), ["KXNFLGAME"], [], part_seconds=3600, interval=0.05, trades_interval=0.05,
+                          connect=lambda url, **kw: FakeSocket(EVENTS, capture.stop), fetch=tape, hosts=["h"])
+        await capture.run()
+
+    asyncio.run(run())
+    assert [line["trade_id"] for line in read_parts(tmp_path, "kalshi_trades")] == ["a", "b"]
+    newest = kalshi_trades.created_us(trade("b", now - 2.5))
+    assert (tmp_path / kalshi_trades.POSITION_KEY).read_text() == str(newest)

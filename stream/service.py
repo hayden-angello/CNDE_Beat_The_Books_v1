@@ -1,10 +1,12 @@
-"""Run the live capture: Bluesky and Kalshi into parts, parts into the sink, a health page on $PORT.
+"""Run the live capture: Bluesky, Kalshi quotes and Kalshi's trade tape into parts, parts into the sink, a
+health page on $PORT.
 
 Run: python -m stream.service --sink gs://BUCKET/landing          (Cloud Run; see cloud/deploy.sh capture)
      python -m stream.service --sink capture --series KXNFLGAME   (a laptop, into ./capture)
 
 Settings can also come from the environment: STREAM_SINK, KALSHI_SERIES (space separated),
-BLUESKY_COLLECTIONS ("all" or a comma-separated list), PART_SECONDS, KALSHI_INTERVAL, PORT.
+BLUESKY_COLLECTIONS ("all" or a comma-separated list), PART_SECONDS, KALSHI_INTERVAL,
+KALSHI_TRADES_INTERVAL, PORT.
 
 On SIGTERM (a redeploy, a scale-down) the open parts are closed and uploaded before exit, and the
 stream position is saved, so stopping the service loses nothing that had been received. Cloud Run
@@ -21,11 +23,13 @@ import os
 import signal
 import time
 
-from stream import bluesky, kalshi
+from stream import bluesky, kalshi, kalshi_trades
 from stream.sink import PartWriter, open_sink
 
 log = logging.getLogger("stream")
 SHUTDOWN_WAIT_SECONDS = 3.0  # of Cloud Run's 10 s after SIGTERM; the final upload needs the rest
+# stream -> where the position to resume from is saved, once a part of that stream has landed
+POSITION_KEYS = {"bluesky": bluesky.CURSOR_KEY, "kalshi_trades": kalshi_trades.POSITION_KEY}
 
 # Kalshi's per-game NFL series. The model prices the first three (game winners, rushing and receiving yards);
 # the rest are spreads, totals, team totals, touchdown scorers, passing yards, receptions, passing touchdowns,
@@ -40,10 +44,12 @@ DEFAULT_SERIES = ["KXNFLGAME", "KXNFLRSHYDS", "KXNFLRECYDS", "KXNFLSPREAD", "KXN
 
 class Capture:
     def __init__(self, sink_uri: str, series: list[str], collections: list[str], part_seconds: float,
-                 interval: float, bluesky_on: bool = True, connect=None, fetch=kalshi.get, hosts=None):
+                 interval: float, bluesky_on: bool = True, trades_on: bool = True,
+                 trades_interval: float = kalshi_trades.POLL_SECONDS, connect=None, fetch=kalshi.get, hosts=None):
         self.sink = open_sink(sink_uri)
         self.series, self.collections, self.interval = series, collections, interval
         self.bluesky_on, self.connect, self.fetch, self.hosts = bluesky_on, connect, fetch, hosts
+        self.trades_on, self.trades_interval = trades_on, trades_interval
         self.stop = asyncio.Event()
         self.started = time.time()
         self.writers = {name: PartWriter(name, self.sink, part_seconds) for name in self.sources()}
@@ -52,7 +58,8 @@ class Capture:
 
     def sources(self) -> list[str]:
         names = ["bluesky", "bluesky_nfl"] if self.bluesky_on else []
-        return names + (["kalshi_quotes", "kalshi_market_details"] if self.series else [])
+        names += ["kalshi_quotes", "kalshi_market_details"] if self.series else []
+        return names + (["kalshi_trades"] if self.trades_on else [])
 
     # ---------- uploading ----------
     async def flush(self, everything: bool = False) -> None:
@@ -73,8 +80,9 @@ class Capture:
                 continue
             log.info("landed %s: %d events, %.1f MB raw, %.1f MB gz", manifest["key"], manifest["events"],
                      manifest["raw_bytes"] / 1e6, manifest["gz_bytes"] / 1e6)
-            if writer.source == "bluesky" and manifest["last_event_us"]:
-                await asyncio.to_thread(self.sink.put_text, bluesky.CURSOR_KEY, str(manifest["last_event_us"]))
+            position_key = POSITION_KEYS.get(writer.source)
+            if position_key and manifest["last_event_us"]:
+                await asyncio.to_thread(self.sink.put_text, position_key, str(manifest["last_event_us"]))
         self.pending = still_pending
 
     async def flusher(self) -> None:
@@ -131,6 +139,9 @@ class Capture:
         if self.series:
             jobs.append(kalshi.poll(self.writers["kalshi_quotes"], self.writers["kalshi_market_details"],
                                     self.series, self.interval, self.stop, fetch=self.fetch))
+        if self.trades_on:
+            jobs.append(kalshi_trades.follow(self.writers["kalshi_trades"], self.sink, self.stop,
+                                             self.trades_interval, fetch=self.fetch))
         tasks = [asyncio.ensure_future(job) for job in jobs]
         stopped = asyncio.ensure_future(self.stop.wait())
         server = await asyncio.start_server(self.health, "0.0.0.0", port) if port else None
@@ -174,15 +185,19 @@ def main() -> None:
     parser.add_argument("--collections", default=env.get("BLUESKY_COLLECTIONS", "all"),
                         help='"all" for every Bluesky collection, or a comma-separated list')
     parser.add_argument("--no-bluesky", action="store_true")
+    parser.add_argument("--no-trades", action="store_true", help="skip Kalshi's trade tape")
     parser.add_argument("--part-seconds", type=float, default=float(env.get("PART_SECONDS", 300)))
     parser.add_argument("--interval", type=float, default=float(env.get("KALSHI_INTERVAL", 15)))
+    parser.add_argument("--trades-interval", type=float,
+                        default=float(env.get("KALSHI_TRADES_INTERVAL", kalshi_trades.POLL_SECONDS)))
     parser.add_argument("--port", type=int, default=int(env["PORT"]) if env.get("PORT") else None)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
     async def serve() -> None:
         capture = Capture(args.sink, args.series, collections_from(args.collections), args.part_seconds,
-                          args.interval, bluesky_on=not args.no_bluesky)
+                          args.interval, bluesky_on=not args.no_bluesky, trades_on=not args.no_trades,
+                          trades_interval=args.trades_interval)
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(sig, capture.stop.set)
