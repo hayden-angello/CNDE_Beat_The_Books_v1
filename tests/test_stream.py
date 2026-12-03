@@ -5,8 +5,9 @@ import pytest
 import gzip
 import json
 
+from ingest import kalshi_backfill
 from stream import bluesky, kalshi
-from stream.service import Capture, collections_from
+from stream.service import DEFAULT_SERIES, Capture, collections_from
 from stream.sink import LocalSink, PartWriter
 
 
@@ -147,6 +148,13 @@ def test_a_failed_upload_is_kept_and_retried(tmp_path):
 
     asyncio.run(run())
     assert read_parts(tmp_path, "bluesky") == [{"x": 1}]
+
+
+def test_live_series_cover_every_backfilled_series_once():
+    """fact_live_quote joins live quotes to the backfilled markets, so the capture must keep polling every series
+    the backfill lists (the ones the model prices), and poll each series only once."""
+    assert set(kalshi_backfill.SERIES) <= set(DEFAULT_SERIES)
+    assert len(DEFAULT_SERIES) == len(set(DEFAULT_SERIES))
 
 
 def test_kalshi_quote_keeps_prices_as_numbers():

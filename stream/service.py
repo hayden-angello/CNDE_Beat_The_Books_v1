@@ -24,7 +24,15 @@ from stream.sink import PartWriter, open_sink
 
 log = logging.getLogger("stream")
 
-DEFAULT_SERIES = ["KXNFLGAME", "KXNFLRSHYDS", "KXNFLRECYDS"]
+# Kalshi's per-game NFL series. The model prices the first three (game winners, rushing and receiving yards);
+# the rest are spreads, totals, team totals, touchdown scorers, passing yards, receptions, passing touchdowns,
+# and half and quarter lines. Season-long markets (awards, playoffs, the draft) are not polled.
+DEFAULT_SERIES = ["KXNFLGAME", "KXNFLRSHYDS", "KXNFLRECYDS", "KXNFLSPREAD", "KXNFLTOTAL", "KXNFLTEAMTOTAL",
+                  "KXNFLTD", "KXNFLFIRSTTD", "KXNFLPASSYDS", "KXNFLREC", "KXNFLPASSTDS", "KXNFL1HSPREAD",
+                  "KXNFL1HTOTAL", "KXNFL2HSPREAD", "KXNFL2HTOTAL", "KXNFL1HTEAMTOTAL", "KXNFL1QSPREAD",
+                  "KXNFL2QSPREAD", "KXNFL3QSPREAD", "KXNFL4QSPREAD", "KXNFL1QTOTAL", "KXNFL2QTOTAL", "KXNFL3QTOTAL",
+                  "KXNFL4QTOTAL", "KXNFL1H", "KXNFL2H", "KXNFL1Q", "KXNFL2Q", "KXNFL3Q", "KXNFL4Q",
+                  "KXNFLTEAMFIRSTTD", "KXNFLTOTALPRECISE"]
 
 
 class Capture:
