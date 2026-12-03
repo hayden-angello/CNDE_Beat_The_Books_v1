@@ -85,7 +85,7 @@ anything longer into a script in the repo, then run that.
 
 | Piece | What it does | Check it |
 |---|---|---|
-| `mvm-capture` (Cloud Run service, always on) | Full Bluesky stream + Kalshi quotes every 15 s → `gs://cnde-btb-127429465661/landing/`; scores the tone of NFL posts | `bash cloud/deploy.sh capture-status`; `python3 -m stream.profile gs://cnde-btb-127429465661/landing` |
+| `mvm-capture` (Cloud Run service, always on) | Full Bluesky stream + Kalshi quotes every 15 s for 32 per-game NFL series → `gs://cnde-btb-127429465661/landing/`; scores the tone of NFL posts | `bash cloud/deploy.sh capture-status`; `python3 -m stream.profile gs://cnde-btb-127429465661/landing` |
 | Snowflake tasks | Load the NFL stream tables every 30 min; refresh the full-stream external table hourly | Snowsight → `MARKET_VS_MODEL.RAW` → Tasks |
 | `mvm-refresh` (Cloud Run job) + 4 Cloud Scheduler timers | Board Thu/Sun 9:00; closing prices before kickoffs; Kalshi + Silver/Gold + grading Tue/Fri 6:00 (Chicago time). Rebuilds Snowflake and its checks every run. | Cloud Run → Jobs → mvm-refresh → Executions; or `gcloud logging read 'resource.labels.job_name=mvm-refresh' --freshness 2h --limit 20 --format='value(textPayload)'` |
 | `mvm-oltp` (Cloud SQL Postgres) | The operational store (boards, quotes, tracked picks) | `bash cloud/cloudsql_up.sh` is safe to rerun |
@@ -351,3 +351,25 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
 - **Dec 2 (Hayden's Claude):** reviewed and merged Aidan's PR #12 (a game not yet kicked off never gets the pregame
   model). 83 passed, 5 skipped. Redeployed `mvm-refresh` with it before Sunday Dec 6. `deploy.sh` now defaults
   GCP_PROJECT and GCS_BUCKET, so a fresh Cloud Shell only needs `bash cloud/deploy.sh <step>`.
+- **Dec 3 (Aidan's Claude): the capture now quotes 32 Kalshi NFL series instead of 3.**
+  - Aidan's UChicago Google account is Owner since Dec 2. A read-only permission test confirmed `deploy.sh`
+    can run as him.
+  - Aidan set `KALSHI_SERIES` on `mvm-capture` (revision `mvm-capture-00003-txr`, 22:00 UTC). It now polls the
+    3 modeled series plus spreads, totals, team totals, touchdown scorers, passing yards, receptions, passing
+    TDs, and half and quarter lines.
+    - Quotes went from 117 to 599 a second (8,986 markets a poll). A five-minute part is now ~65 MB raw,
+      3.8 MB gzipped.
+    - Rollback: `gcloud run services update-traffic mvm-capture --region us-east1 --to-revisions mvm-capture-00002-rf4=100`.
+  - The same list is now `DEFAULT_SERIES` in `stream/service.py`. Otherwise the next `deploy.sh capture` would
+    drop back to 3 series, because it replaces every env var.
+  - Snowflake needs no change: the 30-minute COPY task loads every part. Quotes from the new series get
+    `market_key` -1 in `fact_live_quote` until the hourly backfill (`ingest/kalshi_backfill.SERIES`) lists them.
+  - **Found: a restart loses the open five-minute parts.** The old revision got SIGTERM at 22:00:54 and
+    never uploaded them.
+    - Missing: Kalshi quotes from 21:56:28 to 22:00:50, and NFL posts from 21:56:28 to about 22:00:29. The full
+      Bluesky stream has no gap, because it resumes from its saved position.
+    - Likely cause: closing the Bluesky WebSocket can take up to 10 s, which is all of Cloud Run's shutdown
+      window, so the final flush never runs.
+    - Not fixed yet. Fix it before the next capture deploy, since each restart loses a few minutes.
+  - The README and `build_so_far.md` said the capture quoted every open Kalshi NFL market. It was 3 of the
+    179 NFL series with open markets. Fixed.

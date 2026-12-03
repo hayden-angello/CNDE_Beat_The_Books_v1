@@ -104,7 +104,8 @@ In words:
 - **Where:** a small program in `stream/`, running on **Cloud Run** as the service `mvm-capture`. It
   is always on.
 - **What it does:** it listens to the entire Bluesky network (every post, like, follow and deletion) and
-  saves Kalshi prices for every open NFL market every 15 seconds.
+  saves Kalshi prices every 15 seconds for every open market in 32 per-game NFL series (until Dec 3, only
+  the 3 series the model prices).
 - **How it saves:** every 5 minutes it writes a compressed file to Cloud Storage, with a small receipt
   file (a manifest) next to it recording how many events it holds.
 - **If it crashes or restarts:** it picks up where it left off, and retries any upload that failed.
