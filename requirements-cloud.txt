@@ -1,4 +1,5 @@
-# Extra packages for the cloud targets and the MCP server (Python 3.10+). The Dockerfile installs these.
-snowflake-connector-python[pandas]>=3.12
-mcp>=1.2
-google-cloud-storage>=2.14
+# Extra packages for the cloud targets and the MCP server, at exact versions like requirements.txt (Python 3.12+).
+# The Dockerfile installs these.
+snowflake-connector-python[pandas]==5.2.0
+mcp==2.3.0
+google-cloud-storage==3.17.2

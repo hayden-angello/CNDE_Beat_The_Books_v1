@@ -1,4 +1,4 @@
-websockets>=12
-requests>=2.31
-google-cloud-storage>=2.14
-vaderSentiment>=3.3
+websockets==17.4
+requests==2.34.2
+google-cloud-storage==3.17.2
+vaderSentiment==3.3.2
