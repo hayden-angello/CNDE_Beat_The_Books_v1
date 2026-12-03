@@ -51,8 +51,9 @@ member speaks.
 - **Snowflake as the service user:** jobs sign in as `MVM_SERVICE` with a key pair stored in Secret
   Manager. To run a Snowflake build from your Cloud Shell, fetch the key and point the build at it:
   - `gcloud secrets versions access latest --secret snowflake-key > ~/.mvm_sf_key.p8 && chmod 600 ~/.mvm_sf_key.p8`
-  - Then in `.env`: `WAREHOUSE_TARGET=snowflake`, `SNOWFLAKE_PRIVATE_KEY_FILE=$HOME/.mvm_sf_key.p8`,
-    `SNOWFLAKE_ROLE=MVM_LOADER`, and leave `SNOWFLAKE_STAGE` empty.
+  - Then in `.env`: `WAREHOUSE_TARGET=snowflake`, `SNOWFLAKE_PRIVATE_KEY_FILE=/home/<you>/.mvm_sf_key.p8`,
+    `SNOWFLAKE_ROLE=MVM_LOADER`, and leave `SNOWFLAKE_STAGE` empty. Use the full path: `.env` values are read
+    as written, so `$HOME` there is never expanded (`echo $HOME` prints yours).
 - **Snowflake by hand (Snowsight):**
   - Snowflake has no "projects". The project is the database `MARKET_VS_MODEL` in Hayden's account
     (`PSBXEVH-YD10556`), run on the warehouse `MVM_WH`.
@@ -66,6 +67,9 @@ member speaks.
   - Write and run SQL in **Workspaces** → **+** → **SQL File**. Pick role `MVM_READER` (or `MVM_LOADER`)
     and warehouse `MVM_WH` at the top of the file.
   - `MVM_READER` reads everything and can change nothing. `MVM_LOADER` can rebuild the warehouse.
+    A user granted both has both in every session (Snowflake turns secondary roles on by default).
+    Picking `MVM_READER` then still refuses a `CREATE`, which only the picked role authorizes, but not an
+    `INSERT`, `UPDATE`, `DELETE` or `COPY INTO` on an existing table.
   - Hayden adds a user like this, in a Workspaces SQL file as `ACCOUNTADMIN`. Don't save the file with
     the password in it:
     ```sql
@@ -102,23 +106,23 @@ reads and writes it. For local work you can download it with
 
 ## 4. Known issues and gotchas
 
-- **Kalshi rate-limits Google Cloud addresses** on its history endpoints (HTTP 429), so the job can't
-  download Kalshi history itself.
-  - The history in the lake was seeded from a laptop download; the live capture still records current
-    Kalshi prices fine.
-  - To add newly settled markets: run `python -m ingest.kalshi_backfill markets`, then
-    `... candles --tier historical` and `... candles --tier live`, **on a laptop**.
-  - Then copy the result up with
-    `gcloud storage rsync -r landing/kalshi gs://cnde-btb-127429465661/lake/landing/kalshi`.
-  - The next Tuesday/Friday refresh rebuilds from it.
+- **Kalshi rate-limits Google Cloud addresses** on its history endpoints (HTTP 429), but the Tuesday/Friday
+  `full` run gets through by retrying.
+  - The Dec 1 run added 352,156 hourly prices: `raw.kalshi_candles` went from 2,579,620 to 2,931,776 rows.
+  - The history was first seeded from a laptop download. Only if a run's log shows the candles step failing,
+    run `python -m ingest.kalshi_backfill markets`, then `... candles --tier historical` and
+    `... candles --tier live` on a laptop.
+  - Copy the result up with
+    `gcloud storage rsync -r landing/kalshi gs://cnde-btb-127429465661/lake/landing/kalshi`; the next
+    Tuesday/Friday refresh rebuilds from it.
 - **The sportsbook key is in Secret Manager** (`odds-api-key`, confirmed Nov 28) and attached to the refresh job.
   The Editor role can't read secret values, so to an Editor it can look missing.
 - **Tone scores** exist only for posts captured after the evening of Nov 17. VADER is a general word
   list: fine for comparing teams and hours, not for judging one post.
 - **The dashboard's "Data and pipeline" tab** shows the reconciliation report baked in at deploy time
   (`reports/snowflake/`). The job writes fresh reports to `gs://.../reports/snowflake/`. Copy them into the
-  repo and redeploy (`bash cloud/deploy.sh app`) when you want the tab current.
-  **As of Dec 1, the committed copy is still from the Nov 17 run on the first (expired) Snowflake account.**
+  repo and redeploy (`bash cloud/deploy.sh app`) when you want the tab current. The committed copy is from
+  the current account (Dec 1, #6).
 - **The Snowflake reconciliation run from Cloud Shell skips 5 checks** that compare against the pandas
   files; the refresh job has those files, so its run includes them.
 - **Full-stream queries in Snowflake cost cloud egress** (~$0.12/GB). Always filter `BLUESKY_FIREHOSE` by
@@ -130,15 +134,13 @@ reads and writes it. For local work you can download it with
 
 **The task list now lives in GitHub Issues** (milestone "Final submission (Dec 11)", issues #2-#11): assign yourself before starting and close the issue when done. The list below is background.
 
-1. **Refresh the Snowflake reports** (anyone with Google Cloud Editor). In Cloud Shell, copy
-   `gs://cnde-btb-127429465661/reports/snowflake/*` into `reports/snowflake/`, commit, and run
-   `bash cloud/deploy.sh app`. Until then, the committed reports and the dashboard's pipeline tab describe the
-   first Snowflake account. Also confirm the Thursday 9:00 board run and the 18:15 closing run finish green.
-2. **Test the closing-run board rebuild on Sunday, Dec 6** (built Dec 1, not yet deployed; see "Testing the
-   closing-run board" below).
+1. **Refresh the Snowflake reports.** Done Dec 1 (#6). Copy them again before the final numbers (#11).
+2. **Test the closing-run board rebuild on Sunday, Dec 6** (#8). Deployed Dec 1, with #12's fix since Dec 2;
+   see "Testing the closing-run board" below.
 3. **Grade the board weekly.** The scorecard tab and `sql/analysis/pick_scorecard.sql` do it from
    `fact_pick`. Watch the record and closing line value build up through Dec 11.
-3. **Sunday stream re-measure.** After a full Sunday:
+3. **Sunday stream re-measure.** Done Dec 1 (#3). Run it again for the final numbers, since the capture
+   quotes 32 series from Dec 3. After a full Sunday:
    - in Cloud Shell, run
      `python3 -m stream.profile gs://cnde-btb-127429465661/landing --json reports/stream_profile.json`;
    - then run `python -m eda.profile` locally;
@@ -154,7 +156,7 @@ reads and writes it. For local work you can download it with
    - If Alex's `games.csv` holds game spreads and moneylines only, it may be the same data as nflverse's
      `games.csv` (`spread_line`, `total_line`, moneylines), which `ingest.nflverse` already downloads
      and `evaluation.games_eval` already uses. Check that before building a loader for it.
-5b. **Bluesky accounts, step 1: the player-mention scan** (built Dec 1, not run yet). In Cloud Shell, from the
+5b. **Bluesky accounts, step 1: the player-mention scan** (ran Dec 1; #5 closed as a go). In Cloud Shell, from the
    repo: `bash cloud/deploy.sh scan`. It deploys a Cloud Run job (`mvm-player-scan`, 8 tasks), scans the full
    Bluesky stream from Nov 17 to yesterday for posts that name a 2026 skill player, then prints
    `reports/bluesky_player_scan.md`. Copy that file into the repo and commit it.
@@ -181,7 +183,15 @@ reads and writes it. For local work you can download it with
 
 Who is picking up what. Replace an entry when it is done; the history goes in the turn log.
 
-### Aidan (from Nov 25)
+### Aidan (from Dec 3)
+
+Owner on the Google Cloud project since Dec 2, so he deploys his own merged changes. Picking up:
+
+1. Deploy the capture shutdown fix (#15) outside a game window. That deploy still loses the open parts once.
+2. More live data: a stream of every Kalshi trade (public API, no login) and processing for the new series.
+3. The timed full-stream query (#4), then Cloud SQL to Snowflake (#2).
+
+Done from the Nov 25 list: getting in, the Nov 25 rebuild check, the Dec 1 report refresh. Kept for reference:
 
 1. **Get in:**
    - Accept the GitHub invite, then `git clone https://github.com/hayden-angello/CNDE_Beat_The_Books_v1`.
@@ -214,16 +224,17 @@ Who is picking up what. Replace an entry when it is done; the history goes in th
 
 ### Testing the closing-run board (Sunday, Dec 6)
 
-0. **First, replay last Sunday** (needs Cloud Storage, not Snowflake). Download the lake's `landing/nflverse`
-   and `landing/odds_api` folders (section 3), then run `python -m pipeline.board_replay`. It rebuilds the
+0. **First, replay last Sunday.** Done Dec 1 (Hayden's Test 2). It needs Cloud Storage, not Snowflake. Download
+   the lake's `landing/nflverse` and `landing/odds_api` folders (section 3), then run
+   `python -m pipeline.board_replay`. It rebuilds the
    Nov 29 noon board at 10:00 and at 11:59 Chicago time from only the prices saved by then, hides who was
    inactive, grades both, and writes `reports/replay_20261129_1200.md`: what changed, and whether players
    flagged "a book stopped pricing him" actually sat. It needs the same memory as the board (a laptop, or the
    refresh job's 8 GiB), and it changes nothing in `data/board/`. If it says there are no closing pulls,
    the Nov 29 closing runs didn't save any; check with
    `gcloud storage ls -r gs://cnde-btb-127429465661/lake/landing/odds_api/props/ | grep -c 20261129`.
-1. **Before Sunday:** merge this work into `main`, pull it in Cloud Shell, run `pytest -q`, then
-   `bash cloud/deploy.sh refresh` to deploy the job. The timers don't need changing.
+1. **Done Dec 1, and again Dec 2 with #12.** **Before Sunday:** merge this work into `main`, pull it in Cloud
+   Shell, run `pytest -q`, then `bash cloud/deploy.sh refresh` to deploy the job. The timers don't need changing.
 2. **Optional dry run on Thursday, Dec 3:** watch the 18:15 `close` run before the Thursday game.
 3. **Sunday 9:00 board run:** as before. Note its execution in Cloud Run → Jobs → `mvm-refresh`.
 4. **Sunday 11:00 close run** (inactives for noon games are out by 10:30). Check that:
@@ -231,6 +242,9 @@ Who is picking up what. Replace an entry when it is done; the history goes in th
    - the dashboard's Edge board tab shows a new board id with prices from about 11:00;
    - any player declared inactive that morning who still appears carries the "a book stopped pricing
      him" flag, or is gone;
+   - every pick on the new boards says `friday`; a `pregame` pick means #12's fix failed. Before Dec 6 all
+     three boards are `friday` (Nov 16, Nov 29, and Dec 3 with 90 picks):
+     `SELECT board_id, information, COUNT(*) FROM MARKET_VS_MODEL.MART.FACT_PICK GROUP BY 1, 2 ORDER BY 1 DESC`;
    - **timing:** how long the run took, end to end. If the board reaches Snowflake after the noon
      kickoffs, move the Sunday close timer earlier (`cloud/deploy.sh schedule`).
 5. **Monday:** after grading, the Scorecard tab should count each player once per game, not once per board.
@@ -373,3 +387,20 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     - Not fixed yet. Fix it before the next capture deploy, since each restart loses a few minutes.
   - The README and `build_so_far.md` said the capture quoted every open Kalshi NFL market. It was 3 of the
     179 NFL series with open markets. Fixed.
+- **Dec 3, evening (Aidan's Claude):**
+  - Aidan merged #13-#16:
+    - #13: the 32 series;
+    - #14: the Windows `/dev/null` fix;
+    - #15: the capture shutdown fix;
+    - #16: no assumed -110 price in `games_eval`. No reported number changes, since none of the 2,395 scored
+      games lacks a price.
+  - The test suite passes on Windows: 86 passed, 5 skipped (Postgres), with the slow real-build test deselected.
+  - **#15 is merged but not deployed.** The capture still runs `mvm-capture-00003-txr`. Deploying #15 loses the
+    open parts once more, because the running code has the bug. After that, a restart loses nothing.
+  - Today's 9:00 board (`board_20261203T1504Z`, 90 picks) is all `friday`, as expected before any game of the
+    week has kicked off. Sunday is the real test of #12.
+  - Cleaned up sections 2, 4, 5 and 6:
+    - done items are marked;
+    - the Kalshi-history gotcha is corrected: the cloud job does download history;
+    - the `$HOME` key path is fixed;
+    - added a note that a user with both Snowflake roles can write even with `MVM_READER` selected.
