@@ -89,7 +89,7 @@ anything longer into a script in the repo, then run that.
 
 | Piece | What it does | Check it |
 |---|---|---|
-| `mvm-capture` (Cloud Run service, always on) | Full Bluesky stream + Kalshi quotes every 15 s for 32 per-game NFL series → `gs://cnde-btb-127429465661/landing/`; scores the tone of NFL posts | `bash cloud/deploy.sh capture-status`; `python3 -m stream.profile gs://cnde-btb-127429465661/landing` |
+| `mvm-capture` (Cloud Run service, always on) | Full Bluesky stream + Kalshi quotes every 15 s for 32 per-game NFL series + every Kalshi trade on every market (the public trade tape, read every 2 s; since Dec 3) → `gs://cnde-btb-127429465661/landing/`; scores the tone of NFL posts | `bash cloud/deploy.sh capture-status`; `python3 -m stream.profile gs://cnde-btb-127429465661/landing` |
 | Snowflake tasks | Load the NFL stream tables every 30 min; refresh the full-stream external table hourly | Snowsight → `MARKET_VS_MODEL.RAW` → Tasks |
 | `mvm-refresh` (Cloud Run job) + 4 Cloud Scheduler timers | Board Thu/Sun 9:00; closing prices before kickoffs; Kalshi + Silver/Gold + grading Tue/Fri 6:00 (Chicago time). Rebuilds Snowflake and its checks every run. | Cloud Run → Jobs → mvm-refresh → Executions; or `gcloud logging read 'resource.labels.job_name=mvm-refresh' --freshness 2h --limit 20 --format='value(textPayload)'` |
 | `mvm-oltp` (Cloud SQL Postgres) | The operational store (boards, quotes, tracked picks) | `bash cloud/cloudsql_up.sh` is safe to rerun |
@@ -404,3 +404,25 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     - the Kalshi-history gotcha is corrected: the cloud job does download history;
     - the `$HOME` key path is fixed;
     - added a note that a user with both Snowflake roles can write even with `MVM_READER` selected.
+- **Dec 3, night (Aidan's Claude):**
+  - **#15 deployed** at 23:00Z (`mvm-capture-00004-mv5`, by Aidan's UChicago account from a clean copy of
+    `main`). The old revision lost its open parts one last time: Kalshi quotes and NFL posts from 22:56 to
+    23:01. The NFL posts are still in the full Bluesky stream.
+  - Merged #17 (this file's cleanup) and #18. #18: with `WAREHOUSE_TARGET=snowflake` in `.env`, the app and MCP
+    tests had been running against the team's Snowflake. One sent `CREATE TABLE mart.should_not_exist`, refused
+    only because the primary role was `MVM_READER`. Every test now uses the local DuckDB.
+  - **#19, every Kalshi trade, merged and deployed** at 23:23Z (`mvm-capture-00005-n89`).
+    - The outgoing revision uploaded all its open parts within 2 s of the shutdown signal. #15 works, so a
+      restart now loses nothing.
+    - 265 trades/s in the first minute from Cloud Run, with no failed reads; quotes unchanged at 615/s.
+  - **Snowflake,** as `MVM_LOADER`: created `RAW.STREAM_KALSHI_TRADES` and replaced `LOAD_STREAMS` (now three
+    `COPY INTO`s). Before replacing it, I checked that the live procedure matched the repo. `MVM_READER` got
+    SELECT on the new table through the future grants.
+    - The first scheduled load (23:41Z) brought in 227,496 trades from 3 parts (23:23 to 23:38), matching the
+      manifests part by part.
+    - 0 `COPY` errors, every `trade_id` distinct, and the parts run back to back.
+    - 252 trades/s; 3.5% NFL before kickoff.
+    - Check it: `SELECT COUNT(*), COUNT(DISTINCT trade_id) FROM RAW.STREAM_KALSHI_TRADES`.
+  - **To do: redeploy the refresh job** (`bash cloud/deploy.sh refresh`). Its image is from Dec 2, so the
+    Snowflake build doesn't yet create `stg.kalshi_trades` or know the `kalshi_trade_flow` query. Planned right
+    after the version pins.
