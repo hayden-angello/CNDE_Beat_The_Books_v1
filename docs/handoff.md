@@ -440,3 +440,12 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     `grant-snowflake`. The refresh redeploy confirmed it: no `Updated IAM policy` lines.
   - Fixed the flaky `test_kalshi_poll_stops_between_series` (it failed about 1 run in 3).
   - `deploy.sh status` is now a quick health check.
+- **Dec 3 night (Hayden's Claude): raw Bluesky firehose live** (`mvm-firehose-00001`, deployed 04:00Z Dec 4).
+  - First 7 minutes: a 68 MB part every ~40 s, ~340 events/s, **~1.7 MB/s, about 147 GB a day raw**
+    (94 GB compressed; CBOR barely compresses).
+  - Projection to Dec 11: about 1.2 TB from the firehose plus about 0.8 TB from the other streams, so roughly
+    **2 TB raw in total**, or about 0.9 TB compressed in the bucket (around $18 a month of storage).
+  - To check it: `bash cloud/deploy.sh status` (files today), or
+    `gcloud run services logs read mvm-firehose --region us-east1 --limit 5`.
+  - For the final number: run the stream profile as a job (handoff section 5, item 7); it counts the firehose
+    automatically.
