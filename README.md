@@ -136,7 +136,7 @@ and compares the SQL build with the pandas pipeline row for row.
 
 ## Run it locally
 
-Python 3.10 or newer (the MCP server needs 3.10). From the repo root:
+Python 3.12 or newer (the pinned numpy 2.5 needs it; the Docker images use 3.12). From the repo root:
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt

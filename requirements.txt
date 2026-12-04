@@ -1,13 +1,15 @@
-requests>=2.31
-websockets>=12
-pandas>=2.2
-pyarrow>=15
-numpy>=1.26
-scikit-learn>=1.4
-matplotlib>=3.8
-pytest>=8
-duckdb>=1.1
-sqlglot>=25
-psycopg[binary]>=3.1
-streamlit>=1.40
-vaderSentiment>=3.3  # sentiment of Bluesky posts (stream/bluesky.py)
+# Exact versions, the ones the production images run. To change one: edit it here, run the tests, redeploy.
+# Needs Python 3.12 or newer (numpy 2.5).
+requests==2.34.2
+websockets==17.4
+pandas==3.1.2
+pyarrow==26.0.1
+numpy==2.5.5
+scikit-learn==1.9.1
+matplotlib==3.11.2
+pytest==9.2.0
+duckdb==2.0.1
+sqlglot==30.37.0
+psycopg[binary]==3.3.9
+streamlit==1.68.0
+vaderSentiment==3.3.2  # sentiment of Bluesky posts (stream/bluesky.py)
