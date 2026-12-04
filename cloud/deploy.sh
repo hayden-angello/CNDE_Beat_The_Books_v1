@@ -127,8 +127,7 @@ JOBS
   run)      # run the refresh now: cloud/deploy.sh run board|close|full|grade
     gcloud run jobs execute mvm-refresh --project "$GCP_PROJECT" --region "$REGION" \
       --args "cloud/refresh.py,--mode,${2:-board}" ;;
-  status)   # one look at everything that runs: bucket size, capture revision, recent refresh runs, timers, today's parts
-    echo "== bucket"; gcloud storage du -s "gs://${GCS_BUCKET}" || true
+  status)   # one look at everything that runs (no bucket size: listing 100k+ objects takes minutes): capture revision, recent refresh runs, timers, today's parts
     echo "== services (revision, deployed)"
     for svc in mvm-capture "$APP"; do
       gcloud run services describe "$svc" --project "$GCP_PROJECT" --region "$REGION" \
