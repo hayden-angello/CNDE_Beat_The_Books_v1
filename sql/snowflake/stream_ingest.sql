@@ -39,7 +39,9 @@ BEGIN
     COPY INTO STREAM_BLUESKY_NFL (TIME_US, DID, RKEY, OPERATION, CREATED_AT, TEXT, TEAMS, LANGS, IS_REPLY,
                                   _PART, SENTIMENT) FROM (
         SELECT $1:time_us::NUMBER, $1:did::VARCHAR, $1:rkey::VARCHAR, $1:operation::VARCHAR,
-               $1:created_at::VARCHAR, $1:text::VARCHAR, ARRAY_TO_STRING($1:teams, ','), ARRAY_TO_STRING($1:langs, ','),
+               $1:created_at::VARCHAR, $1:text::VARCHAR, ARRAY_TO_STRING($1:teams, ','),
+               -- a post with no language set arrives as "langs": null, and ARRAY_TO_STRING rejects a JSON null
+               ARRAY_TO_STRING(STRIP_NULL_VALUE($1:langs), ','),
                $1:is_reply::BOOLEAN, METADATA$FILENAME, $1:sentiment::FLOAT
         FROM @STREAM_STAGE/bluesky_nfl/)
     PATTERN = '.*[.]jsonl[.]gz' ON_ERROR = CONTINUE;
@@ -67,6 +69,21 @@ CREATE TASK IF NOT EXISTS LOAD_STREAMS_EVERY_30_MIN
     WAREHOUSE = MVM_WH SCHEDULE = '30 MINUTE'
     AS CALL LOAD_STREAMS();
 ALTER TASK LOAD_STREAMS_EVERY_30_MIN RESUME;
+
+-- One-time repair, for a setup that loaded NFL posts before December 4, 2026. Until then the load rejected every
+-- post with no language set (ON_ERROR = CONTINUE skipped the row): 49,458 of the 4,244,950 events landed from
+-- November 17 to December 3, about one team-naming post in ten. COPY never re-reads a file it has loaded, so
+-- insert the skipped rows from the parts already in the table. Run it between suspending and resuming the task,
+-- after replacing the procedure above, then check each day's rows against the manifests' events.
+-- ALTER TASK LOAD_STREAMS_EVERY_30_MIN SUSPEND;
+-- INSERT INTO STREAM_BLUESKY_NFL (TIME_US, DID, RKEY, OPERATION, CREATED_AT, TEXT, TEAMS, LANGS, IS_REPLY, _PART, SENTIMENT)
+-- SELECT $1:time_us::NUMBER, $1:did::VARCHAR, $1:rkey::VARCHAR, $1:operation::VARCHAR, $1:created_at::VARCHAR,
+--        $1:text::VARCHAR, ARRAY_TO_STRING($1:teams, ','), NULL, $1:is_reply::BOOLEAN, METADATA$FILENAME,
+--        $1:sentiment::FLOAT
+-- FROM @STREAM_STAGE/bluesky_nfl/ (FILE_FORMAT => 'JSONL_GZ', PATTERN => '.*[.]jsonl[.]gz')
+-- WHERE IS_NULL_VALUE($1:langs) AND METADATA$FILENAME IN (SELECT DISTINCT _PART FROM STREAM_BLUESKY_NFL);
+-- CALL LOAD_STREAMS();
+-- ALTER TASK LOAD_STREAMS_EVERY_30_MIN RESUME;
 
 -- The full stream, in place. dt and hr come from the file path (bluesky/dt=YYYY-MM-DD/hr=HH/...).
 CREATE OR REPLACE EXTERNAL TABLE BLUESKY_FIREHOSE (
