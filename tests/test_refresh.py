@@ -1,10 +1,18 @@
 """The scheduled refresh: which steps run, and that a failed odds pull never replaces the last board."""
 import importlib.util
+import os
 from pathlib import Path
+
+import pytest
 
 SPEC = importlib.util.spec_from_file_location("refresh", Path(__file__).resolve().parent.parent / "cloud" / "refresh.py")
 refresh = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(refresh)
+
+
+@pytest.fixture(autouse=True)
+def no_operational_store(monkeypatch):
+    monkeypatch.delenv("OLTP_URL", raising=False)  # a test that wants a store sets it itself
 
 
 def fake_run(calls, failing=()):
@@ -74,3 +82,37 @@ def test_a_rate_limited_kalshi_update_still_rebuilds_from_the_history_it_has(mon
     monkeypatch.setattr(refresh, "run", fake_run(calls, failing={"ingest.kalshi_backfill"}))
     assert refresh.main("full", sync=False) == 1
     assert "pipeline.silver" in calls and "pipeline.gold" in calls
+
+
+def test_without_an_operational_store_nothing_is_loaded_into_one(monkeypatch):
+    calls = []
+    monkeypatch.setattr(refresh, "run", fake_run(calls))
+    assert refresh.main("grade", sync=False) == 0
+    assert "oltp.load" not in calls and calls[-1] == "warehouse.build"
+
+
+def test_with_an_operational_store_every_mode_loads_it_just_before_the_build(monkeypatch):
+    monkeypatch.setenv("ODDS_API_KEY", "test")
+    monkeypatch.setenv("OLTP_URL", "postgresql://scratch")
+    for mode in refresh.STEPS:
+        calls = []
+        monkeypatch.setattr(refresh, "run", fake_run(calls))
+        assert refresh.main(mode, sync=False) == 0
+        assert calls[-2:] == ["oltp.load", "warehouse.build"]
+        assert os.environ["OLTP_URL"] == "postgresql://scratch"  # still set, so the build reads the store
+
+
+def test_a_store_that_cannot_be_loaded_fails_the_run_but_the_warehouse_still_builds_from_files(monkeypatch):
+    calls, store_at_build = [], []
+
+    def run(args):
+        calls.append(args[1])
+        if args[1] == "warehouse.build":
+            store_at_build.append(os.environ.get("OLTP_URL"))
+        return args[1] != "oltp.load"
+
+    monkeypatch.setenv("OLTP_URL", "postgresql://unreachable")
+    monkeypatch.setattr(refresh, "run", run)
+    assert refresh.main("grade", sync=False) == 1
+    assert calls[-2:] == ["oltp.load", "warehouse.build"]
+    assert store_at_build == [None]  # the build was told there is no store, so it exports from the lake files

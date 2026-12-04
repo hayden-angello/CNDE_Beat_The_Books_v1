@@ -14,9 +14,13 @@ The container starts empty, so the lake lives in Cloud Storage under gs://$GCS_B
 downloads it, runs the steps, and uploads only the files it created or changed. Stage files are also
 copied to gs://$GCS_BUCKET/stage/ and the build reports to gs://$GCS_BUCKET/reports/snowflake/.
 
+With OLTP_URL set, every run first writes the lake's new sportsbook quotes and boards into the operational
+store (Cloud SQL), and the Snowflake build then reads quotes, picks and tracked picks from it.
+
 A step that fails is logged and the run carries on where that is safe: a failed odds pull skips the
-board (an empty board must never replace the last good one), but the warehouse still rebuilds.
-Settings: GCS_BUCKET, ODDS_API_KEY (Secret Manager, optional), SNOWFLAKE_* as in .env.example.
+board (an empty board must never replace the last good one), but the warehouse still rebuilds. If the
+operational store cannot be loaded, the build reads quotes and picks from the lake files instead.
+Settings: GCS_BUCKET, ODDS_API_KEY and OLTP_URL (Secret Manager, both optional), SNOWFLAKE_* as in .env.example.
 """
 from __future__ import annotations
 
@@ -142,6 +146,11 @@ def main(mode: str, sync: bool) -> int:
             step_done = time.time()
             upload(changed_since(since), "lake/")
             since = step_done
+    if os.environ.get("OLTP_URL") and not run(["-m", "oltp.load"]):
+        failures.append("oltp.load")
+        log.warning("the operational store did not load: this build reads quotes and picks from the lake files, "
+                    "and no pick shows as tracked until a run that reaches the store")
+        del os.environ["OLTP_URL"]  # the build is a child process, so it now finds no store configured
     if not run(["-m", "warehouse.build", "--target", "snowflake"]):
         failures.append("warehouse.build")
     if sync:
