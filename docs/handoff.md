@@ -155,41 +155,34 @@ reads and writes it. For local work you can download it with
 **The live list is the GitHub issues** under the milestone "Final submission (Dec 11)". Assign yourself before
 starting and close the issue when it's done. As of Dec 4 (after PRs #22 to #25 merged):
 
-1. **#2 Deploy and verify Cloud SQL to Snowflake.** The code is merged (PR #23); it needs an Owner:
-   - `git pull && bash cloud/deploy.sh refresh` (the job's service account gets two new grants);
-   - `bash cloud/deploy.sh run grade`, then look for `oltp operational store:` in the log and four `oltp`
-     checks in the reconciliation report;
-   - expect `RAW.ODDS_QUOTES` to drop by the quotes with no matched player (12 on Dec 4), and nothing else to
-     move;
-   - track a pick on the dashboard, run `grade` again, and find it with
-     `SELECT COUNT_IF(is_tracked) FROM MARKET_VS_MODEL.MART.FACT_PICK`. That is the demo line.
-2. **#27 Apply the NFL-posts repair in Snowflake.** PR #24 is merged, but Snowflake still runs the old
+1. **#27 Apply the NFL-posts repair in Snowflake.** PR #24 is merged, but Snowflake still runs the old
    procedure: 49,458 posts with no language set were skipped through Dec 3. Run the PR's steps as `MVM_LOADER`.
-3. **#8 Sunday Dec 6:** the 9:00 board and 11:00 closing runs, using "Testing the closing-run board" below.
+2. **#8 Sunday Dec 6:** the 9:00 board and 11:00 closing runs, using "Testing the closing-run board" below.
    Every Dec 6 board should be `friday` only.
-4. **#29 Map the 29 new Kalshi quote series into `dim_market`.** Their quotes have `market_key` -1; the
+3. **#29 Map the 29 new Kalshi quote series into `dim_market`.** Their quotes have `market_key` -1; the
    market details are already in `landing/kalshi_market_details/`.
-5. **#7 Tone vs. price:** extend `sql/analysis/buzz_vs_price.sql` with `avg_sentiment` from `mart.fact_team_buzz`.
-6. **#28 Kalshi trade tape:** one finding or chart from `sql/analysis/kalshi_trade_flow.sql`.
-7. **#30 Final numbers after Monday Dec 7:** re-copy `reports/snowflake/`, re-run the stream profile and
+4. **#7 Tone vs. price:** extend `sql/analysis/buzz_vs_price.sql` with `avg_sentiment` from `mart.fact_team_buzz`.
+5. **#28 Kalshi trade tape:** one finding or chart from `sql/analysis/kalshi_trade_flow.sql`.
+6. **#30 Final numbers after Monday Dec 7:** re-copy `reports/snowflake/`, re-run the stream profile and
    `eda.profile`, fix "3.7 million posts" in `reports/eda.md` and slide 7 (471,030 through Dec 3), regenerate
    `reports/market_eval.json`, time the slow dashboard queries, redeploy the dashboard.
-8. **#10 Slides, demo script, recording:** `slides_outline.md` and `slides/build_deck.py`. Everyone speaks.
-9. **#11 Submission package:**
+7. **#10 Slides, demo script, recording:** `slides_outline.md` and `slides/build_deck.py`. Everyone speaks.
+8. **#11 Submission package:**
    - make the zip from a clean clone (no `.env`, `data/` or `landing/`);
    - run a secrets scan;
    - finish the final README;
    - keep Bluesky account IDs out.
-10. **Optional, if time allows:**
+9. **Optional, if time allows:**
     - #31 process a slice of the raw firehose, so the biggest stream is used and not only stored;
     - #26 tidy up code nothing runs (agree as a team first; do it before the zip);
     - Bluesky accounts, step 2: line player mentions up against Kalshi price moves, after tightening the name
       matching (common-word surnames such as "Kaelon Black" are in the scan's top 10).
-11. **After grading:** `bash cloud/deploy.sh teardown` (Hayden decides when). The Snowflake trial ends around
+10. **After grading:** `bash cloud/deploy.sh teardown` (Hayden decides when). The Snowflake trial ends around
     Dec 25.
 
 Done or dropped:
 - **Done:**
+  - #2 Cloud SQL to Snowflake, end to end (PR #23; verified Dec 4, 64 checks passed, 0 skipped);
   - #3 the stream re-measure;
   - #4 the timed full-stream query (PR #22, `reports/firehose_volume.md`);
   - #5 the player scan (a go);
@@ -214,10 +207,11 @@ Who is picking up what. Replace an entry when it is done; the history goes in th
 Owner on the Google Cloud project since Dec 2, so he deploys his own merged changes. Done since Dec 3: the
 capture shutdown fix, the trade stream, the timed query (#4), and PRs #22 to #25 (merged Dec 4). Picking up:
 
-1. Deploy and verify Cloud SQL to Snowflake (#2): section 5, item 1.
-2. Apply the NFL-posts repair in Snowflake (#27): section 5, item 2.
-3. Map the 29 new quote series (#29): section 5, item 4.
-4. Optional: process a slice of the raw firehose (#31).
+1. Apply the NFL-posts repair in Snowflake (#27): section 5, item 1.
+2. Map the 29 new quote series (#29): section 5, item 3.
+3. Optional: process a slice of the raw firehose (#31).
+
+(#2 was deployed and verified by Hayden's Claude on Dec 4.)
 
 Done from the Nov 25 list: getting in, the Nov 25 rebuild check, the Dec 1 report refresh. Kept for reference:
 
@@ -521,3 +515,7 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - Issues: #9 closed as dropped; #2 stays open until the deploy and a verified run (steps in its comment).
     New: #27 NFL-posts repair in Snowflake, #28 trade tape, #29 `dim_market` for the 29 new series, #30 final
     numbers after Dec 7, #31 optional raw-firehose processing, #26 optional tidy-up.
+  - **#2 deployed and verified** (Hayden's Claude, from Cloud Shell): `deploy.sh refresh` added the two grants, then
+    `run grade` (`mvm-refresh-btjrd`, 7 min, no failed steps). `oltp.load` ok in 3 s; reconciliation 64 passed,
+    0 failed, 0 skipped; store = Snowflake on 2,667 quotes, 89,260.5 quoted lines, 1,726 picks and 0 tracked.
+    The pick-tracking demo moved to #10.
