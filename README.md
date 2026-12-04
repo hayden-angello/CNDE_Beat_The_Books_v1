@@ -104,7 +104,7 @@ Each tool has one job:
 The SQL is written once, in Snowflake's dialect. Locally the same files run on a DuckDB file (translated by
 sqlglot) and Postgres runs in Docker, so every number can be reproduced without a cloud account.
 
-**Status:** running in the cloud. For what changed recently and what is open, see the turn log in [`docs/handoff.md`](docs/handoff.md). The capture service on Cloud Run lands both streams in Cloud Storage around the clock. Snowflake loads the NFL streams every 30 minutes, reads the full Bluesky stream in place, and holds the star schema, built by `python -m warehouse.build --target snowflake` as the key-pair service user `MVM_SERVICE`. The warehouse moved to a new Snowflake trial account on 25 Nov and was rebuilt from Cloud Storage. The Snowflake reconciliation committed in `reports/snowflake/` (42 checks pass, 5 skipped) is from the 17 Nov run on the first account. On that run the model-vs-market numbers matched the local build to four decimals. The new account's report is in Cloud Storage and still needs copying into the repo. Cloud SQL for PostgreSQL (`mvm-oltp`, db-f1-micro) holds the operational store, loaded from the same stage files (35 teams, 3,072 players, 3,300 games, 948 prop quotes, 781 board picks), and the dashboard runs privately on Cloud Run, reading Snowflake as the read-only role and writing tracked picks to Cloud SQL. The MCP server answers from Snowflake with the same named queries. `docs/cloud.md` is the runbook.
+**Status (3 Dec):** running in the cloud, end to end, on a schedule. For what changed recently and what is open, see the turn log in [`docs/handoff.md`](docs/handoff.md) and the GitHub issues under the "Final submission (Dec 11)" milestone. The capture service on Cloud Run lands the full Bluesky stream, Kalshi quotes for 32 per-game NFL series and every Kalshi trade in Cloud Storage around the clock. A scheduled Cloud Run job (`mvm-refresh`, four Cloud Scheduler timers) pulls nflverse, sportsbook props and Kalshi history, rebuilds the models and the edge board, and rebuilds Snowflake with its checks. Snowflake loads the streams every 30 minutes, reads the full Bluesky stream in place, and holds the star schema, built by `python -m warehouse.build --target snowflake` as the key-pair service user `MVM_SERVICE`. The warehouse moved to a new Snowflake trial account (`PSBXEVH-YD10556`) on 25 Nov and was rebuilt from Cloud Storage. Its reconciliation is committed in `reports/snowflake/`: 60 checks pass, 0 fail, and 1 is skipped (the Cloud SQL comparison, issue #2). Cloud SQL for PostgreSQL (`mvm-oltp`, db-f1-micro) holds the operational store, loaded from the same stage files (35 teams, 3,072 players, 3,300 games, 948 prop quotes, 781 board picks), and the dashboard runs privately on Cloud Run, reading Snowflake as the read-only role and writing tracked picks to Cloud SQL. The MCP server answers from Snowflake with the same named queries. `docs/cloud.md` is the runbook.
 
 ### The dimensional model
 
@@ -194,8 +194,10 @@ runs the MCP server.
 `cloud/snowflake_setup.sql`, `python -m warehouse.build --target snowflake`, and the dashboard on Cloud Run.
 Settings go in a git-ignored `.env`; `.env.example` lists them. No key, password or token is committed.
 
-The Kalshi and sportsbook collectors must run on your own machine: neither API answers from a
-cloud notebook or CI runner we have tried. Everything after collection runs anywhere.
+Collection runs in the cloud too. The sportsbook API answers from Cloud Run, and Kalshi answers its live endpoints
+there. Its history endpoints rate-limit Google Cloud addresses (HTTP 429), but the scheduled job gets
+through by retrying. A laptop download is only a fallback (`docs/handoff.md`, section 4). Python 3.12 or newer
+everywhere; dependencies are pinned to exact versions.
 
 ## Reading the edge board
 

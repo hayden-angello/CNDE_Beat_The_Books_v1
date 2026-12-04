@@ -52,7 +52,7 @@ A Brier score measures how far a predicted probability was from what happened (0
 flowchart LR
     sources["4 data sources<br/>Kalshi, Bluesky, nflverse, sportsbooks"]
     capture["Live capture<br/>(Cloud Run, always on)"]
-    mac["Collectors + models<br/>(Python, on a laptop)"]
+    mac["Scheduled refresh: collectors + models<br/>(Cloud Run job, 4 timers)"]
     gcs[("Cloud Storage<br/>the landing zone")]
     pg[("Cloud SQL<br/>live store")]
     sf[("Snowflake<br/>warehouse")]
@@ -71,10 +71,10 @@ flowchart LR
 
 In words:
 
-1. **Collect.** Data comes in two ways. The live capture service runs in the cloud nonstop and writes
-   Bluesky posts and Kalshi prices to Cloud Storage every 5 minutes. The historical collectors (Kalshi
-   history, nflverse stats, sportsbook odds) run from a laptop, because the Kalshi and sportsbook APIs
-   don't answer from the cloud machines we tried.
+1. **Collect.** Data comes in two ways, both in the cloud. The live capture service runs nonstop and writes
+   Bluesky posts, Kalshi prices and Kalshi trades to Cloud Storage every 5 minutes. The scheduled refresh job
+   pulls the rest (nflverse stats, sportsbook odds, Kalshi history) on timers. Kalshi rate-limits its history
+   from Google Cloud, so that step retries; a laptop download is only the fallback.
 2. **Clean and model.** Python cleans the raw files, matches players across sources (Kalshi's
    "player ticker" names, the sportsbooks' names and nflverse IDs are all different), builds features,
    runs the models and builds the edge board.
@@ -83,7 +83,7 @@ In words:
 5. **Warehouse.** Snowflake loads the staged files and the stream data, then builds the star schema
    with SQL. Every analysis question is a SQL query here.
 6. **Serve.** The dashboard and Claude (over MCP) both read from Snowflake.
-7. **Prove it.** After every build, automatic reconciliation checks (60 locally, 42 on Snowflake) confirm that the counts and totals match from the
+7. **Prove it.** After every build, automatic reconciliation checks (60 pass locally and 60 on Snowflake) confirm that the counts and totals match from the
    raw files all the way to the final tables.
 
 ---
@@ -96,6 +96,7 @@ In words:
 |---|---|---|
 | **Kalshi** | Prediction-market prices on NFL games and on player yardage ("Will he get 50+ receiving yards?") | 41,361 markets, 2.47 million hourly prices since July 2025, about 1 GB |
 | **Bluesky** | The full public social stream; we pick out posts that mention NFL teams | ~400 events per second; 504M events and 304 GB raw in the first 14.5 days |
+| **Kalshi trades** | Every trade on every Kalshi market (the public trade tape), since Dec 3 | ~250 trades a second, a few percent of them NFL |
 | **nflverse** | Free public NFL stats: box scores, rosters, injuries, schedules, 2015 to now | 86 files, 281 MB |
 | **The Odds API** | Sportsbook player props (DraftKings, FanDuel, etc.) | ~480 prices per game per pull; free plan, 500 credits a month |
 
@@ -290,19 +291,22 @@ All of it is on free trial credit or university credits. No account has been upg
 
 ## What is not done yet
 
-1. **Refresh the Snowflake reports.** Copy the new account's reconciliation from Cloud Storage into
-   `reports/snowflake/` and redeploy the dashboard (steps in `docs/handoff.md`). Needs Google Cloud access.
-2. **Kalshi history top-ups run from a laptop.** Kalshi blocks Google Cloud from its history download, so
-   newly settled markets are added by running the Kalshi collector on a laptop and syncing it to the lake
-   (see `docs/handoff.md`). Live Kalshi prices keep flowing through the capture service either way.
-3. **A Sunday capture.** Not done yet. Re-measure the stream during a full Sunday slate and add a game-window chart
-   to the EDA.
-4. **Sportsbook backtest.** Alex has a historical odds file; to be checked against what the backtest
-   needs (see `docs/handoff.md`, section 5).
-5. **Use the tone data.** Scores started Nov 17, so there are now two Sundays of them. Compare tone vs. Kalshi price moves
-   (`sql/analysis/buzz_vs_price.sql`).
-6. **Slides, demo script, the ~15-minute recording (everyone speaks), and the zip.** Make sure no keys,
-   passwords or connection strings appear in any of them.
+The live list is the GitHub issues under the "Final submission (Dec 11)" milestone. As of Dec 3:
+
+1. **Connect Cloud SQL to Snowflake end to end (#2).** The refresh job should write each board and its
+   prices into Cloud SQL, and the Snowflake build should read them back, with a check that the counts match.
+   This is the biggest rubric gap left.
+2. **Watch Sunday Dec 6's runs (#8).** Both runs should be green and every board should show "friday" only.
+3. **A timed Snowflake query over the full Bluesky stream (#4):** run time, data scanned and partitions
+   skipped.
+4. **Tone vs. price (#7):** does Bluesky mood move before or after the Kalshi price?
+5. **Use the new Kalshi trade tape** (since Dec 3) in a finding or a chart.
+6. **Slides, demo script and the ~15-minute recording (#10)**, everyone speaking, and **the submission
+   package (#11):** zip from a clean clone, secrets scan, final README. No keys, passwords or connection
+   strings in any of it.
+
+Dropped: building Kalshi prices from the capture (#9), since the scheduled job gets the history after all;
+the sportsbook backtest, since there's no free archive of past prop prices.
 
 ---
 

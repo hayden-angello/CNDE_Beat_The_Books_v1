@@ -2,7 +2,7 @@
 
 For a teammate, or a teammate's Claude, taking a turn on the project. Read this first, then
 [`build_so_far.md`](build_so_far.md) (what exists and how it fits together), then `README.md` and
-[`cloud.md`](cloud.md) (the details and the runbook). Last updated Tuesday, December 1, 2026, by Alex's Claude.
+[`cloud.md`](cloud.md) (the details and the runbook). Last updated Thursday, December 3, 2026, by Hayden's Claude.
 
 **Deadline:** Friday, December 11, 11:59 PM CT.
 **What gets handed in:** the GitHub link, a zip of all materials, and a ~15-minute recording in which every
@@ -40,7 +40,7 @@ member speaks.
 | What | Why | How Hayden grants it |
 |---|---|---|
 | GitHub `hayden-angello/CNDE_Beat_The_Books_v1` | read and push code | Repo → Settings → Collaborators → add GitHub username (Write) |
-| Google Cloud project `project-6ce17250-dd85-46ca-858` | Cloud Shell, logs, deploys | IAM → Grant access → their Google email. **Viewer** to look around; **Editor** to deploy. Don't grant Owner or billing roles. |
+| Google Cloud project `project-6ce17250-dd85-46ca-858` | Cloud Shell, logs, deploys | IAM → Grant access → their Google email. **Viewer** to look around; **Editor** to deploy (since Dec 3 every `deploy.sh` step works for an Editor, except `grant-snowflake`). Don't grant Owner or billing roles. |
 | Snowflake account `PSBXEVH-YD10556` | query and build the warehouse | Admin → Users → create a user for them, then `GRANT ROLE MVM_READER TO USER <name>;` (add `MVM_LOADER` for anyone rebuilding the warehouse) |
 
 **Signing in:**
@@ -95,6 +95,9 @@ anything longer into a script in the repo, then run that.
 | `mvm-oltp` (Cloud SQL Postgres) | The operational store (boards, quotes, tracked picks) | `bash cloud/cloudsql_up.sh` is safe to rerun |
 | `mvm-app` (Cloud Run, private) | Dashboard on Snowflake | `gcloud run services proxy mvm-app --region us-east1 --port 8080`, then Web Preview → 8080 |
 
+**One-command health check:** `bash cloud/deploy.sh status` (from `~/btb`). It shows the capture and dashboard
+revisions, the last 6 refresh runs, the timers, and how many files each stream landed today.
+
 **Where the data lake lives:** `gs://cnde-btb-127429465661/lake/` (`landing/` and `data/`). The refresh job
 reads and writes it. For local work you can download it with
 `gcloud storage rsync -r gs://cnde-btb-127429465661/lake/landing landing` (and the same for `data`).
@@ -127,55 +130,58 @@ reads and writes it. For local work you can download it with
   files; the refresh job has those files, so its run includes them.
 - **Full-stream queries in Snowflake cost cloud egress** (~$0.12/GB). Always filter `BLUESKY_FIREHOSE` by
   `DT` and `HR`.
+- **Cloud Shell's link to Cloud Storage is slow** and times out on big reads. Run heavy reads as a Cloud Run
+  job instead, e.g.
+  `gcloud run jobs execute mvm-refresh --region us-east1 --wait --args=-m,<module>,<args...>`. Write `--args`
+  with `=`, or gcloud reads a leading `-m` as one of its own options.
+- **Claude driving Cloud Shell through the desktop app's built-in browser** can't paste into the terminal;
+  it types each key. Keep commands short (`deploy.sh` defaults the project and bucket for this reason).
 
 ---
 
 ## 5. What's left, in priority order
 
-**The task list now lives in GitHub Issues** (milestone "Final submission (Dec 11)", issues #2-#11): assign yourself before starting and close the issue when done. The list below is background.
+**The live list is the GitHub issues** under the milestone "Final submission (Dec 11)". Assign yourself before
+starting and close the issue when it's done. As of Dec 3:
 
-1. **Refresh the Snowflake reports.** Done Dec 1 (#6). Copy them again before the final numbers (#11).
-2. **Test the closing-run board rebuild on Sunday, Dec 6** (#8). Deployed Dec 1, with #12's fix since Dec 2;
-   see "Testing the closing-run board" below.
-3. **Grade the board weekly.** The scorecard tab and `sql/analysis/pick_scorecard.sql` do it from
-   `fact_pick`. Watch the record and closing line value build up through Dec 11.
-3. **Sunday stream re-measure.** Done Dec 1 (#3). Run it again for the final numbers, since the capture
-   quotes 32 series from Dec 3. After a full Sunday:
-   - in Cloud Shell, run
-     `python3 -m stream.profile gs://cnde-btb-127429465661/landing --json reports/stream_profile.json`;
-   - then run `python -m eda.profile` locally;
-   - commit the updated `reports/eda.md` and the game-day chart.
-4. **Tone vs. price analysis.** Extend `sql/analysis/buzz_vs_price.sql` with `avg_sentiment` from
-   `mart.fact_team_buzz`. Question: does a swing in fan tone lead or lag the Kalshi price?
-5. **Sportsbook backtest: skipped for now (Dec 1).** Alex's files (a season roster and a game-lines
-   `games.csv`) don't hold player-prop prices, and no free public archive of past NFL prop lines was found;
-   The Odds API sells them (from May 2023) on paid plans only, which needs Hayden's OK. Original plan, if
-   it comes back: start from a historical odds file. Load it into `landing/odds_api/` in the same
-   shape, then rerun `evaluation.market_eval`.
-   - The backtest grades **player props**, so it needs player-level lines and prices per book.
-   - If Alex's `games.csv` holds game spreads and moneylines only, it may be the same data as nflverse's
-     `games.csv` (`spread_line`, `total_line`, moneylines), which `ingest.nflverse` already downloads
-     and `evaluation.games_eval` already uses. Check that before building a loader for it.
-5b. **Bluesky accounts, step 1: the player-mention scan** (ran Dec 1; #5 closed as a go). In Cloud Shell, from the
-   repo: `bash cloud/deploy.sh scan`. It deploys a Cloud Run job (`mvm-player-scan`, 8 tasks), scans the full
-   Bluesky stream from Nov 17 to yesterday for posts that name a 2026 skill player, then prints
-   `reports/bluesky_player_scan.md`. Copy that file into the repo and commit it.
-   - **It's the go/no-go:** version B (grading accounts on whether their posts come before Kalshi price
-     moves) needs about 30 accounts with 20+ posts naming players. The report says whether we cleared it.
-   - **Cost:** the job runs in the bucket's region, so no data crosses clouds. Expect well under an hour and
-     around a dollar of trial credit.
-   - **Privacy:** the report holds totals only. The per-account table (by Bluesky ID) stays in
-     `gs://.../lake/data/bluesky_player_scan/summary/`, out of the repo and the zip. Deleted posts are dropped.
-   - **Step 2** (not built): line the mentions up against each player's Kalshi price moves, both before (news
-     breakers) and after (accounts reacting to the market).
-6. **Slides + demo script + recording + zip.** Draft outline, timing and speaker split:
-   [`slides_outline.md`](slides_outline.md).
-   - Map the slides to the rubric: problem 20, data 20, EDA 40, queries 40, architecture 40, findings 40.
-   - `docs/build_so_far.md` has the background for each slide.
-   - Everyone speaks.
-   - Make the zip from a clean clone (no `.env`, no `data/`, no `landing/`).
-7. **When the course ends:** `bash cloud/deploy.sh teardown` stops everything that costs credits (Hayden
-   decides when).
+1. **#2 Connect Cloud SQL to Snowflake end to end.** This is the biggest rubric gap. The refresh job writes each
+   board, its prop quotes and the odds pull into Cloud SQL (`oltp/store.py`, from `cloud/refresh.py`). The
+   Snowflake build reads from Cloud SQL (at least the dashboard's tracked picks), and a reconciliation check
+   compares the counts. Today that check is the 1 skipped on Snowflake.
+2. **#8 Sunday Dec 6:** the 9:00 board and 11:00 closing runs, using the steps in "Testing the closing-run
+   board" below. Every Dec 6 board should be `friday` only.
+3. **#4 Timed Snowflake query over the full Bluesky stream:** run time, data scanned, partitions skipped.
+   Test on one day first (egress cost).
+4. **#7 Tone vs. price:** extend `sql/analysis/buzz_vs_price.sql` with `avg_sentiment` from `mart.fact_team_buzz`.
+5. **The Kalshi trade tape (since Dec 3):** use `sql/analysis/kalshi_trade_flow.sql` for a finding or chart.
+6. **Bluesky accounts, step 2** (optional): line player mentions up against Kalshi price moves. First tighten
+   the name matching: common-word surnames ("Kaelon Black", "Squirrel White") are in the scan's top 10.
+7. **Final numbers after Monday Dec 7:**
+   - re-copy `reports/snowflake/` from `gs://.../reports/snowflake/`;
+   - re-run the stream profile as a job (`--json gs://...`), then `python -m eda.profile`;
+   - regenerate `reports/market_eval.json` (the committed copy predates the current lake);
+   - redeploy the dashboard (`bash cloud/deploy.sh app`).
+8. **#10 Slides, demo script, recording:** `slides_outline.md` and `slides/build_deck.py`. Everyone speaks.
+9. **#11 Submission package:**
+   - make the zip from a clean clone (no `.env`, `data/` or `landing/`);
+   - run a secrets scan;
+   - finish the final README;
+   - keep Bluesky account IDs out.
+10. **After grading:** `bash cloud/deploy.sh teardown` (Hayden decides when). The Snowflake trial ends around
+    Dec 25.
+
+Done or dropped:
+- **Done:**
+  - #3 the stream re-measure;
+  - #5 the player scan (a go);
+  - #6 the Snowflake reports;
+  - the capture of all 32 series and of trades;
+  - the board-before-kickoff fix;
+  - exact package versions;
+  - deploys an Editor can run.
+- **Dropped:**
+  - #9 Kalshi prices from the capture: the job gets the history;
+  - the sportsbook backtest: no free archive of past prop prices.
 
 ---
 

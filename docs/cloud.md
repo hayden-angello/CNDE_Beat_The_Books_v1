@@ -127,9 +127,15 @@ read -rs KEY && printf '%s' "$KEY" | gcloud secrets create odds-api-key --data-f
 bash cloud/deploy.sh refresh
 ```
 
-Kalshi answers Google Cloud addresses with HTTP 429 on its history endpoints, so the job keeps the Kalshi
-history it finds in the lake and cannot download older markets itself. Run `ingest.kalshi_backfill` on a
-laptop and `gcloud storage rsync -r landing/kalshi gs://BUCKET/lake/landing/kalshi` to top it up.
+Kalshi answers Google Cloud addresses with HTTP 429 on its history endpoints, but the Tuesday/Friday `full`
+run gets through by retrying (the Dec 1 run added 352,156 hourly prices). Only if its log shows the candles
+step failing, run `ingest.kalshi_backfill` on a laptop and
+`gcloud storage rsync -r landing/kalshi gs://BUCKET/lake/landing/kalshi` to top it up.
+
+**Who can deploy:** every `deploy.sh` step adds an IAM binding only when it's missing, so an Editor can run
+`capture`, `app`, `refresh`, `schedule` and `scan` once the bindings exist. Only the first setup and
+`grant-snowflake` need the project Owner. `bash cloud/deploy.sh status` is a quick health check: capture and
+dashboard revisions, the last refresh runs, the timers, and today's files per stream.
 
 Without that secret the job still runs and simply skips the sportsbook steps. A failed odds pull never
 replaces the last good board. Each odds run refuses to spend more than 80 credits (40 for a closing pull).
