@@ -2,7 +2,7 @@
 
 For a teammate, or a teammate's Claude, taking a turn on the project. Read this first, then
 [`build_so_far.md`](build_so_far.md) (what exists and how it fits together), then `README.md` and
-[`cloud.md`](cloud.md) (the details and the runbook). Last updated Thursday, December 3, 2026, by Hayden's Claude.
+[`cloud.md`](cloud.md) (the details and the runbook). Last updated Friday, December 4, 2026, by Aidan's Claude.
 
 **Deadline:** Friday, December 11, 11:59 PM CT.
 **What gets handed in:** the GitHub link, a zip of all materials, and a ~15-minute recording in which every
@@ -91,7 +91,7 @@ anything longer into a script in the repo, then run that.
 |---|---|---|
 | `mvm-capture` (Cloud Run service, always on) | Full Bluesky stream + Kalshi quotes every 15 s for 32 per-game NFL series + every Kalshi trade on every market (the public trade tape, read every 2 s; since Dec 3) → `gs://cnde-btb-127429465661/landing/`; scores the tone of NFL posts | `bash cloud/deploy.sh capture-status`; `python3 -m stream.profile gs://cnde-btb-127429465661/landing` |
 | `mvm-firehose` (Cloud Run service, always on, since Dec 4) | Bluesky's raw firehose (the relay's CBOR stream, several times Jetstream's bytes), landed untouched for volume → `landing/bluesky_firehose/`. Nothing downstream parses it; `stream.profile` counts it from the manifests. | `bash cloud/deploy.sh status` (files today) |
-| Snowflake tasks | Load the NFL stream tables every 30 min; refresh the full-stream external table hourly | Snowsight → `MARKET_VS_MODEL.RAW` → Tasks |
+| Snowflake tasks | Load the three stream tables (NFL posts, Kalshi quotes, every Kalshi trade) every 30 min; refresh the full-stream external table hourly | Snowsight → `MARKET_VS_MODEL.RAW` → Tasks |
 | `mvm-refresh` (Cloud Run job) + 4 Cloud Scheduler timers | Board Thu/Sun 9:00; closing prices before kickoffs; Kalshi + Silver/Gold + grading Tue/Fri 6:00 (Chicago time). Rebuilds Snowflake and its checks every run. | Cloud Run → Jobs → mvm-refresh → Executions; or `gcloud logging read 'resource.labels.job_name=mvm-refresh' --freshness 2h --limit 20 --format='value(textPayload)'` |
 | `mvm-oltp` (Cloud SQL Postgres) | The operational store (boards, quotes, tracked picks) | `bash cloud/cloudsql_up.sh` is safe to rerun |
 | `mvm-app` (Cloud Run, private) | Dashboard on Snowflake | `gcloud run services proxy mvm-app --region us-east1 --port 8080`, then Web Preview → 8080 |
@@ -131,6 +131,16 @@ reads and writes it. For local work you can download it with
   files; the refresh job has those files, so its run includes them.
 - **Full-stream queries in Snowflake cost cloud egress** (~$0.12/GB). Always filter `BLUESKY_FIREHOSE` by
   `DT` and `HR`.
+  - The dashboard question "Firehose volume" (`sql/analysis/firehose_volume.sql`) reads one fixed day: about
+    a minute and about $0.70 on every uncached click.
+- **Two things are called "firehose".** The Snowflake table `RAW.BLUESKY_FIREHOSE` reads the Jetstream stream
+  in `landing/bluesky/` (JSON). The raw relay firehose that `mvm-firehose` lands in `landing/bluesky_firehose/`
+  (CBOR) is not in Snowflake and nothing parses it.
+  - The raw firehose re-reads its open part after a dropped connection: 8 times in its first 14.5 hours, so at
+    most about 0.6% of its bytes are repeats.
+- **The stream loads skip a row that fails to parse** (`ON_ERROR = CONTINUE`), without a word. Check a stream
+  table against the manifests: for each complete day, its rows should equal the manifests' events. Kalshi
+  quotes and trades do; NFL posts did not until the #24 repair (below).
 - **Cloud Shell's link to Cloud Storage is slow** and times out on big reads. Run heavy reads as a Cloud Run
   job instead, e.g.
   `gcloud run jobs execute mvm-refresh --region us-east1 --wait --args=-m,<module>,<args...>`. Write `--args`
@@ -145,14 +155,21 @@ reads and writes it. For local work you can download it with
 **The live list is the GitHub issues** under the milestone "Final submission (Dec 11)". Assign yourself before
 starting and close the issue when it's done. As of Dec 3:
 
-1. **#2 Connect Cloud SQL to Snowflake end to end.** This is the biggest rubric gap. The refresh job writes each
-   board, its prop quotes and the odds pull into Cloud SQL (`oltp/store.py`, from `cloud/refresh.py`). The
-   Snowflake build reads from Cloud SQL (at least the dashboard's tracked picks), and a reconciliation check
-   compares the counts. Today that check is the 1 skipped on Snowflake.
+1. **#2 Connect Cloud SQL to Snowflake end to end.** This is the biggest rubric gap. The code is in PR #23
+   (Dec 4). Until it is deployed, only the dashboard reaches Cloud SQL: the refresh job has no `OLTP_URL`, Cloud
+   SQL holds one board from Nov 17, Snowflake is built from files, and the store check is the 1 skipped.
+   To finish it:
+   - merge #23, then `bash cloud/deploy.sh refresh` as an Owner (the job's service account gets two new grants);
+   - `bash cloud/deploy.sh run grade`, then look for `oltp operational store:` in the log and four `oltp`
+     checks in the reconciliation report;
+   - expect `RAW.ODDS_QUOTES` to drop by the quotes with no matched player (12 on Dec 4), and nothing else to
+     move;
+   - track a pick on the dashboard, run `grade` again, and find it with
+     `SELECT COUNT_IF(is_tracked) FROM MARKET_VS_MODEL.MART.FACT_PICK`. That is the demo line.
 2. **#8 Sunday Dec 6:** the 9:00 board and 11:00 closing runs, using the steps in "Testing the closing-run
    board" below. Every Dec 6 board should be `friday` only.
-3. **#4 Timed Snowflake query over the full Bluesky stream:** run time, data scanned, partitions skipped.
-   Test on one day first (egress cost).
+3. **Repair the NFL posts in Snowflake (PR #24).** The load skipped every team-naming post with no language
+   set: 49,458 through Dec 3, about one in ten. After merging, run the five steps in the PR as `MVM_LOADER`.
 4. **#7 Tone vs. price:** extend `sql/analysis/buzz_vs_price.sql` with `avg_sentiment` from `mart.fact_team_buzz`.
 5. **The Kalshi trade tape (since Dec 3):** use `sql/analysis/kalshi_trade_flow.sql` for a finding or chart.
 6. **Bluesky accounts, step 2** (optional): line player mentions up against Kalshi price moves. First tighten
@@ -177,6 +194,7 @@ Done or dropped:
   - #5 the player scan (a go);
   - #6 the Snowflake reports;
   - the capture of all 32 series and of trades;
+  - #4 the timed full-stream query (PR #22, `reports/firehose_volume.md`);
   - the board-before-kickoff fix;
   - exact package versions;
   - deploys an Editor can run.
@@ -190,13 +208,16 @@ Done or dropped:
 
 Who is picking up what. Replace an entry when it is done; the history goes in the turn log.
 
-### Aidan (from Dec 3)
+### Aidan (from Dec 4)
 
-Owner on the Google Cloud project since Dec 2, so he deploys his own merged changes. Picking up:
+Owner on the Google Cloud project since Dec 2, so he deploys his own merged changes. Done since Dec 3: the
+capture shutdown fix, the trade stream, the timed query (#4). Picking up:
 
-1. Deploy the capture shutdown fix (#15) outside a game window. That deploy still loses the open parts once.
-2. More live data: a stream of every Kalshi trade (public API, no login) and processing for the new series.
-3. The timed full-stream query (#4), then Cloud SQL to Snowflake (#2).
+1. Deploy and verify Cloud SQL to Snowflake (#2, PR #23): section 5, item 1.
+2. Repair the NFL posts in Snowflake (PR #24): section 5, item 3.
+3. Processing for the 29 new quote series: their quotes have `market_key` -1 because `dim_market` only knows
+   the 3 backfilled series. The capture already lands each market's details in `landing/kalshi_market_details/`.
+4. More data that is also processed: nothing reads the raw firehose yet (see the Dec 4 log entry).
 
 Done from the Nov 25 list: getting in, the Nov 25 rebuild check, the Dec 1 report refresh. Kept for reference:
 
@@ -449,3 +470,47 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     `gcloud run services logs read mvm-firehose --region us-east1 --limit 5`.
   - For the final number: run the stream profile as a job (handoff section 5, item 7); it counts the firehose
     automatically.
+- **Dec 4 (Aidan's Claude): what has landed, three PRs, and a check of code against cloud.**
+  - **Landed by 18:10 UTC, from the part manifests** (`python -m stream.profile`'s own totals):
+
+    | Stream | Since | Events | Raw | Stored (gzip) | Raw a day now |
+    |---|---|---|---|---|---|
+    | `bluesky` (Jetstream, the whole network) | Nov 17 | 591,963,612 | 354.4 GB | 98.4 GB | 20 GB |
+    | `bluesky_firehose` (the raw relay stream) | Dec 4 | 17,817,982 | 90.4 GB | 57.8 GB | 153 GB |
+    | `kalshi_quotes` | Nov 17 | 178,634,515 | 63.7 GB | 4.2 GB | 18 GB |
+    | `kalshi_trades` | Dec 3 | 15,133,301 | 5.0 GB | 0.5 GB | 6 GB |
+    | `kalshi_market_details` | Nov 17 | 766,270 | 1.8 GB | 0.1 GB | 0.5 GB |
+    | `bluesky_nfl` | Nov 17 | 4,651,802 | 0.7 GB | 0.1 GB | 0.05 GB |
+    | **All live streams** | | | **515.9 GB** | **161.1 GB** | **about 199 GB** |
+
+    - The batch lake (`lake/`) is 1.7 GB stored: Kalshi history 1.2 GB, nflverse 0.3 GB, built tables 0.2 GB,
+      sportsbook pulls under 1 MB. So 99.7% of the bytes are live streams.
+    - At today's rate the total passes 1 TB raw on the night of Sunday Dec 6 and reaches about 2 TB by the
+      deadline. About 60% of that will be the raw firehose, which nothing processes.
+    - In Snowflake: `RAW.STREAM_KALSHI_QUOTES` 177.6M rows, `MART.FACT_LIVE_QUOTE` 164.6M, `RAW.STREAM_KALSHI_TRADES`
+      14.6M, `RAW.STREAM_BLUESKY_NFL` 4.6M, and 98 GB of the full stream behind the external table.
+  - **#4 done (PR #22).** One full day of the stream (Dec 3) through the external table, X-Small warehouse:
+    35,251,991 events, 5.71 GB compressed (20.26 GB of JSON), 59.2 s, 325 of 5,652 files read. Files, events
+    and bytes equal the manifests exactly. `reports/firehose_volume.md`.
+  - **#2 (PR #23), not deployed yet.** Found why the store check was always skipped: `deploy.sh refresh` never
+    connected the job to Cloud SQL. The PR connects it and loads the store on every run; if the load fails, the
+    run goes red and the build reads the lake files. Tested against a local Postgres: the 5 store tests that
+    are normally skipped pass, a second load adds nothing, and the export from the store equals the files
+    (2,123 quotes and 1,546 picks on the local lake).
+  - **NFL posts (PR #24), not applied yet.** Comparing each stream table with the manifests, day by day: Kalshi
+    quotes (139,481,515) and trades (662,247) match exactly; NFL posts were 49,458 short. Cause and repair are
+    in the PR.
+  - **"3.7 million posts naming a team" was wrong.** The `bluesky_nfl` stream also keeps every post deletion on
+    the network. Through Dec 3 it held 471,030 posts naming a team and 3,773,920 deletions. Fixed in the
+    README and the EDA label; `reports/eda.md` and slide 7 ("about 3 posts a second name a team") still say
+    it, until they are regenerated.
+  - **Everything else checked out:** the Dec 4 06:00 `full` run was green and built `stg.kalshi_trades` (the
+    trade-flow query now runs); both Snowflake tasks succeeded on all 90 runs in 30 hours;
+    Cloud SQL is running; the three services are on the revisions this file names.
+  - **Dashboard speed, for the demo:** `stream_throughput` takes 13 s and `kalshi_trade_flow` 2.5 s uncached
+    today. Both read a whole stream table, so they slow as it grows; time them again before recording.
+  - **Tidy-up candidates** (about 1,400 tracked lines, none run in the cloud; agree before deleting, some are
+    teammates' files): `capture.py`, `pipeline/bluesky.py` and `sql/mart/15_fact_team_mention.sql` (the first
+    capture, replaced by `stream/`); `README_alex_update.md`; `notebooks/lakehouse_pipeline.py` and
+    `scripts/upload_to_databricks.sh`; `pipeline/validate.py`; the `upload` and `capture-status` steps of
+    `deploy.sh`.
