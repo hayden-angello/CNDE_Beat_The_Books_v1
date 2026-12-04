@@ -283,6 +283,25 @@ class SocketThatWillNotClose(FakeSocket):
         return False
 
 
+def test_a_post_with_no_language_set_is_kept_by_the_load(tmp_path):
+    """A client may leave langs out. The capture then writes "langs": null, and the load must keep the row:
+    Snowflake's COPY skipped every such post until December 4 (sql/snowflake/stream_ingest.sql)."""
+    from warehouse import stream_load
+    from warehouse.engine import Warehouse
+
+    message = json.loads(post(1_000_000, "n", "Ravens by a touchdown"))
+    del message["commit"]["record"]["langs"]
+    no_language = bluesky.nfl_record(json.dumps(message))
+    assert json.loads(no_language)["langs"] is None
+    part = tmp_path / "landing" / "bluesky_nfl" / "dt=2026-12-04" / "hr=00" / "bluesky_nfl-20261204T000000-0000.jsonl.gz"
+    part.parent.mkdir(parents=True)
+    with gzip.open(part, "wt", encoding="utf-8") as handle:
+        handle.write(no_language + "\n" + bluesky.nfl_record(post(1_000_100, "m", "Chargers and RAVENS, what a game")) + "\n")
+    wh = Warehouse("duckdb", tmp_path / "w.duckdb")
+    assert stream_load.load(wh, str(tmp_path / "landing"))["stream_bluesky_nfl"] == 2
+    assert wh.query("SELECT rkey FROM raw.stream_bluesky_nfl WHERE langs IS NULL")["rkey"].tolist() == ["n"]
+
+
 def test_a_stop_uploads_the_open_parts_even_when_the_socket_will_not_close(tmp_path, monkeypatch):
     monkeypatch.setattr("stream.service.SHUTDOWN_WAIT_SECONDS", 0.2)
     connect_settings = {}
