@@ -426,3 +426,10 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - **To do: redeploy the refresh job** (`bash cloud/deploy.sh refresh`). Its image is from Dec 2, so the
     Snowflake build doesn't yet create `stg.kalshi_trades` or know the `kalshi_trade_flow` query. Planned right
     after the version pins.
+- **Dec 3, late (Hayden's Claude):**
+  - Merged #21 (exact versions; Cloud Shell runs Python 3.12.3).
+  - Redeployed `mvm-refresh`, which now builds the #19 trade views, and `mvm-app` (`mvm-app-00006-zdm`).
+  - **`deploy.sh` now adds an IAM binding only when it's missing**, so Editors can deploy every step except
+    `grant-snowflake`. The refresh redeploy confirmed it: no `Updated IAM policy` lines.
+  - Fixed the flaky `test_kalshi_poll_stops_between_series` (it failed about 1 run in 3).
+  - `deploy.sh status` is now a quick health check.
