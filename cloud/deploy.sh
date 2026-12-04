@@ -13,6 +13,21 @@ GCS_BUCKET="${GCS_BUCKET:-cnde-btb-127429465661}"
 REGION="${GCP_REGION:-us-east1}"  # next to Bluesky's us-east relays
 APP="mvm-app"
 
+# grant MEMBER ROLE GROUP NAME [FLAGS...]: add an IAM binding only when it is missing. Reading a policy needs only
+# Editor; changing one needs Owner (or an admin role), so with the bindings already in place an Editor can deploy.
+grant() {
+  local member=$1 role=$2 group=$3 name=$4; shift 4
+  local flags=() extra=()
+  for arg in "$@"; do [ "$arg" = "--condition=None" ] && extra+=("$arg") || flags+=("$arg"); done
+  # shellcheck disable=SC2086
+  if gcloud $group get-iam-policy "$name" "${flags[@]}" --flatten='bindings[].members' \
+       --format='csv[no-heading](bindings.role,bindings.members)' 2>/dev/null | grep -qxF "${role},${member}"; then
+    return 0
+  fi
+  # shellcheck disable=SC2086
+  gcloud $group add-iam-policy-binding "$name" "${flags[@]}" "${extra[@]}" --member "$member" --role "$role" >/dev/null
+}
+
 case "${1:-help}" in
   bucket)   # the landing zone: raw files and the warehouse stage files
     gcloud storage buckets create "gs://${GCS_BUCKET}" --project "$GCP_PROJECT" --location "$REGION" \
@@ -21,8 +36,7 @@ case "${1:-help}" in
     SA="mvm-capture@${GCP_PROJECT}.iam.gserviceaccount.com"
     gcloud iam service-accounts describe "$SA" --project "$GCP_PROJECT" >/dev/null 2>&1 || \
       gcloud iam service-accounts create mvm-capture --project "$GCP_PROJECT" --display-name "Market vs. Model capture"
-    gcloud storage buckets add-iam-policy-binding "gs://${GCS_BUCKET}" --member "serviceAccount:${SA}" \
-      --role roles/storage.objectAdmin >/dev/null
+    grant "serviceAccount:${SA}" roles/storage.objectAdmin "storage buckets" "gs://${GCS_BUCKET}"
     BUILD=$(mktemp -d) && cp -r stream "$BUILD/" && cp stream/Dockerfile "$BUILD/Dockerfile"
     gcloud run deploy mvm-capture --project "$GCP_PROJECT" --region "$REGION" --source "$BUILD" \
       --service-account "$SA" --no-allow-unauthenticated --min-instances 1 --max-instances 1 \
@@ -43,15 +57,12 @@ case "${1:-help}" in
     SA="mvm-app@${GCP_PROJECT}.iam.gserviceaccount.com"
     gcloud iam service-accounts describe "$SA" --project "$GCP_PROJECT" >/dev/null 2>&1 || \
       gcloud iam service-accounts create mvm-app --project "$GCP_PROJECT" --display-name "Market vs. Model dashboard"
-    gcloud secrets add-iam-policy-binding snowflake-key --project "$GCP_PROJECT" --member "serviceAccount:${SA}" \
-      --role roles/secretmanager.secretAccessor >/dev/null
+    grant "serviceAccount:${SA}" roles/secretmanager.secretAccessor secrets snowflake-key --project "$GCP_PROJECT"
     # the operational store (cloud/cloudsql_up.sh), when it exists: the pick tracker writes there
     OLTP_FLAGS=() SECRETS="/secrets/snowflake.p8=snowflake-key:latest"
     if gcloud secrets describe cloudsql-oltp-url --project "$GCP_PROJECT" >/dev/null 2>&1; then
-      gcloud secrets add-iam-policy-binding cloudsql-oltp-url --project "$GCP_PROJECT" \
-        --member "serviceAccount:${SA}" --role roles/secretmanager.secretAccessor >/dev/null
-      gcloud projects add-iam-policy-binding "$GCP_PROJECT" --member "serviceAccount:${SA}" \
-        --role roles/cloudsql.client --condition None >/dev/null
+      grant "serviceAccount:${SA}" roles/secretmanager.secretAccessor secrets cloudsql-oltp-url --project "$GCP_PROJECT"
+      grant "serviceAccount:${SA}" roles/cloudsql.client projects "$GCP_PROJECT" --condition=None
       OLTP_FLAGS=(--add-cloudsql-instances "$(gcloud sql instances describe mvm-oltp --project "$GCP_PROJECT" \
         --format 'value(connectionName)')")
       SECRETS="${SECRETS},OLTP_URL=cloudsql-oltp-url:latest"
@@ -64,13 +75,11 @@ case "${1:-help}" in
     SA="mvm-refresh@${GCP_PROJECT}.iam.gserviceaccount.com"
     gcloud iam service-accounts describe "$SA" --project "$GCP_PROJECT" >/dev/null 2>&1 || \
       gcloud iam service-accounts create mvm-refresh --project "$GCP_PROJECT" --display-name "Market vs. Model refresh"
-    gcloud storage buckets add-iam-policy-binding "gs://${GCS_BUCKET}" --member "serviceAccount:${SA}" \
-      --role roles/storage.objectAdmin >/dev/null
+    grant "serviceAccount:${SA}" roles/storage.objectAdmin "storage buckets" "gs://${GCS_BUCKET}"
     SECRETS="/secrets/snowflake.p8=snowflake-key:latest"
     for secret in snowflake-key odds-api-key; do
       gcloud secrets describe "$secret" --project "$GCP_PROJECT" >/dev/null 2>&1 || continue
-      gcloud secrets add-iam-policy-binding "$secret" --project "$GCP_PROJECT" --member "serviceAccount:${SA}" \
-        --role roles/secretmanager.secretAccessor >/dev/null
+      grant "serviceAccount:${SA}" roles/secretmanager.secretAccessor secrets "$secret" --project "$GCP_PROJECT"
     done
     # the sportsbook key is optional: without it the job skips the odds steps (create it with docs/cloud.md)
     gcloud secrets describe odds-api-key --project "$GCP_PROJECT" >/dev/null 2>&1 && \
@@ -83,8 +92,8 @@ case "${1:-help}" in
             # Kalshi + grading Tuesday and Friday mornings. Four Cloud Scheduler jobs, a few cents a month.
     SA="mvm-refresh@${GCP_PROJECT}.iam.gserviceaccount.com"
     gcloud services enable cloudscheduler.googleapis.com --project "$GCP_PROJECT"
-    gcloud run jobs add-iam-policy-binding mvm-refresh --project "$GCP_PROJECT" --region "$REGION" \
-      --member "serviceAccount:${SA}" --role roles/run.jobsExecutorWithOverrides >/dev/null  # timers pass --mode
+    grant "serviceAccount:${SA}" roles/run.jobsExecutorWithOverrides "run jobs" mvm-refresh \
+      --project "$GCP_PROJECT" --region "$REGION"  # the timers pass --mode
     URI="https://run.googleapis.com/v2/projects/${GCP_PROJECT}/locations/${REGION}/jobs/mvm-refresh:run"
     while IFS='|' read -r name cron mode; do
       body="{\"overrides\":{\"containerOverrides\":[{\"args\":[\"cloud/refresh.py\",\"--mode\",\"${mode}\"]}]}}"
