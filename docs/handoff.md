@@ -540,3 +540,20 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     17,000 deletions). They are in the files too; see section 4.
   - Still open: nothing checks on a schedule that a load skipped no rows. `ON_ERROR = CONTINUE` stays, so the
     next malformed field would be skipped the same quiet way.
+- **Dec 4 (Alex's Claude): #29, every live Kalshi quote joins a market** (branch `claude/charming-carson-m3lfo0`,
+  not merged or deployed). Since the capture went to 32 series, quotes of the 29 new ones had `market_key = -1`.
+  - The capture's `kalshi_market_details` stream is now loaded too: `RAW.STREAM_KALSHI_MARKET_DETAILS` (a few
+    fields of each market: ticker, event, title, strike, open and close, result, volume).
+  - `stg.kalshi_live_markets` keeps each market's latest details. `sql/mart/05b_dim_market_live.sql` adds the
+    markets the backfill doesn't list to `dim_market`, after the backfilled keys, with `source = 'live_capture'`.
+    Each is matched to its game by the event code (`26DEC06NYJMIA`: date and teams; Kalshi spells JAC and LAR).
+    Their family is the series name (`spread`, `total`, `td`, ...). `mart.dim_market_live` lists just these.
+  - Player markets added this way have no `gsis_id`: player matching stays in Python, for the 3 backfilled series.
+  - The reconciliation now compares `raw.kalshi_markets` with the backfilled rows only (`source = 'backfill'`).
+  - The DuckDB tests couldn't run in that session (no DuckDB there). **Run `pytest -q tests/test_stream.py
+    tests/test_warehouse.py` before merging.**
+  - **To deploy:** in Snowflake as `MVM_LOADER`, run the new `CREATE TABLE STREAM_KALSHI_MARKET_DETAILS` and the
+    `CREATE OR REPLACE PROCEDURE LOAD_STREAMS` from `sql/snowflake/stream_ingest.sql` (check the live procedure
+    matches the repo first, as for the trades). The first load reads every details part since Nov 17. Then
+    `bash cloud/deploy.sh refresh`. Check after the next build:
+    `SELECT COUNT_IF(market_key = -1), COUNT(*) FROM MART.FACT_LIVE_QUOTE` (the first number should be near 0).

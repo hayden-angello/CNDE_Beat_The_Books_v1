@@ -4,7 +4,8 @@ Run: python -m warehouse.stream_load gs://BUCKET/landing          (local DuckDB 
      python -m warehouse.stream_load capture                       (a local capture folder)
 
 Only the slim streams are loaded into tables: bluesky_nfl (posts naming a team, and every
-deletion), kalshi_quotes and kalshi_trades. The full Bluesky stream stays in Cloud Storage, where
+deletion), kalshi_quotes, kalshi_trades and kalshi_market_details (a few fields of each market the quote
+capture saw, so dim_market can name markets the hourly backfill has not listed). The full Bluesky stream stays in Cloud Storage, where
 Snowflake queries it in place as an external table (sql/snowflake/stream_ingest.sql); it is too big to copy
 into a laptop's warehouse, which is the point of keeping it there.
 
@@ -51,6 +52,14 @@ TABLES = {
         CAST(taker_book_side AS VARCHAR) AS taker_book_side,
         CAST(taker_outcome_side AS VARCHAR) AS taker_outcome_side,
         CAST(is_block_trade AS BOOLEAN) AS is_block_trade"""),
+    "stream_kalshi_market_details": ("kalshi_market_details", """
+        CAST(CAST(received_at AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS TIMESTAMP) AS received_utc,
+        CAST(series AS VARCHAR) AS series, market.ticker AS ticker, market.event_ticker AS event_ticker,
+        market.title AS title, market.yes_sub_title AS subtitle, market.status AS status, market.result AS result,
+        market.strike_type AS strike_type, market.floor_strike AS floor_strike,
+        CAST(TRY_CAST(market.open_time AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS TIMESTAMP) AS open_utc,
+        CAST(TRY_CAST(market.close_time AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS TIMESTAMP) AS close_utc,
+        TRY_CAST(market.volume_fp AS DOUBLE) AS volume"""),
 }
 # every column read_json must know about, so an empty field in the first rows never fixes a wrong type
 COLUMNS = {
@@ -65,6 +74,11 @@ COLUMNS = {
                      "'created_time': 'VARCHAR', 'taker_side': 'VARCHAR', 'taker_book_side': 'VARCHAR', "
                      "'taker_outcome_side': 'VARCHAR', 'is_block_trade': 'BOOLEAN', 'yes_price': 'DOUBLE', "
                      "'no_price': 'DOUBLE', 'contracts': 'DOUBLE'}",
+    # the full market object has dozens of fields (rules text among them); only these are read
+    "kalshi_market_details": "{'received_at': 'VARCHAR', 'series': 'VARCHAR', 'market': 'STRUCT(ticker VARCHAR, "
+                             "event_ticker VARCHAR, title VARCHAR, yes_sub_title VARCHAR, status VARCHAR, "
+                             "result VARCHAR, strike_type VARCHAR, floor_strike DOUBLE, open_time VARCHAR, "
+                             "close_time VARCHAR, volume_fp VARCHAR)'}",
 }
 
 
