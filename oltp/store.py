@@ -101,7 +101,11 @@ def upsert_reference(conn, games: pd.DataFrame, rosters: pd.DataFrame) -> None:
 
 def load_quotes(conn, props: pd.DataFrame) -> int:
     """Insert sportsbook quotes that are not stored yet and return how many were new."""
-    props = props[props["gsis_id"].notna() & props["game_id"].notna()]
+    matched = props["gsis_id"].notna() & props["game_id"].notna()
+    if not matched.all():
+        log.info("%d of %d sportsbook quotes left out of the store: not matched to a player or a game",
+                 int((~matched).sum()), len(props))
+    props = props[matched]
     with conn.cursor() as cur:
         before = cur.execute("SELECT COUNT(*) FROM prop_quote").fetchone()[0]
         cur.executemany("INSERT INTO sportsbook (book_key) VALUES (%s) ON CONFLICT DO NOTHING",

@@ -28,6 +28,17 @@ grant() {
   gcloud $group add-iam-policy-binding "$name" "${flags[@]}" "${extra[@]}" --member "$member" --role "$role" >/dev/null
 }
 
+# oltp_access SA: when the operational store exists (cloud/cloudsql_up.sh), let SA connect to it, add its URL to
+# SECRETS as OLTP_URL, and set OLTP_INSTANCE to the Cloud SQL instance to attach (empty when there is no store).
+oltp_access() {
+  OLTP_INSTANCE=""
+  gcloud secrets describe cloudsql-oltp-url --project "$GCP_PROJECT" >/dev/null 2>&1 || return 0
+  grant "serviceAccount:$1" roles/secretmanager.secretAccessor secrets cloudsql-oltp-url --project "$GCP_PROJECT"
+  grant "serviceAccount:$1" roles/cloudsql.client projects "$GCP_PROJECT" --condition=None
+  OLTP_INSTANCE=$(gcloud sql instances describe mvm-oltp --project "$GCP_PROJECT" --format 'value(connectionName)')
+  SECRETS="${SECRETS},OLTP_URL=cloudsql-oltp-url:latest"
+}
+
 case "${1:-help}" in
   bucket)   # the landing zone: raw files and the warehouse stage files
     gcloud storage buckets create "gs://${GCS_BUCKET}" --project "$GCP_PROJECT" --location "$REGION" \
@@ -66,18 +77,11 @@ case "${1:-help}" in
     gcloud iam service-accounts describe "$SA" --project "$GCP_PROJECT" >/dev/null 2>&1 || \
       gcloud iam service-accounts create mvm-app --project "$GCP_PROJECT" --display-name "Market vs. Model dashboard"
     grant "serviceAccount:${SA}" roles/secretmanager.secretAccessor secrets snowflake-key --project "$GCP_PROJECT"
-    # the operational store (cloud/cloudsql_up.sh), when it exists: the pick tracker writes there
-    OLTP_FLAGS=() SECRETS="/secrets/snowflake.p8=snowflake-key:latest"
-    if gcloud secrets describe cloudsql-oltp-url --project "$GCP_PROJECT" >/dev/null 2>&1; then
-      grant "serviceAccount:${SA}" roles/secretmanager.secretAccessor secrets cloudsql-oltp-url --project "$GCP_PROJECT"
-      grant "serviceAccount:${SA}" roles/cloudsql.client projects "$GCP_PROJECT" --condition=None
-      OLTP_FLAGS=(--add-cloudsql-instances "$(gcloud sql instances describe mvm-oltp --project "$GCP_PROJECT" \
-        --format 'value(connectionName)')")
-      SECRETS="${SECRETS},OLTP_URL=cloudsql-oltp-url:latest"
-    fi
+    SECRETS="/secrets/snowflake.p8=snowflake-key:latest"
+    oltp_access "$SA"  # the pick tracker writes to the operational store
     gcloud run deploy "$APP" --project "$GCP_PROJECT" --region "$REGION" --source . --service-account "$SA" \
-      --no-allow-unauthenticated --memory 2Gi --cpu 1 --max-instances 1 --timeout 300 "${OLTP_FLAGS[@]}" \
-      --set-secrets "$SECRETS" \
+      --no-allow-unauthenticated --memory 2Gi --cpu 1 --max-instances 1 --timeout 300 \
+      ${OLTP_INSTANCE:+--add-cloudsql-instances "$OLTP_INSTANCE"} --set-secrets "$SECRETS" \
       --set-env-vars "WAREHOUSE_TARGET=snowflake,SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT:-PSBXEVH-YD10556},SNOWFLAKE_USER=MVM_SERVICE,SNOWFLAKE_ROLE=MVM_READER,SNOWFLAKE_WAREHOUSE=MVM_WH,SNOWFLAKE_DATABASE=MARKET_VS_MODEL,SNOWFLAKE_PRIVATE_KEY_FILE=/secrets/snowflake.p8" ;;
   refresh)  # the scheduled refresh as a Cloud Run job (cloud/refresh.py); the lake lives in gs://BUCKET/lake/
     SA="mvm-refresh@${GCP_PROJECT}.iam.gserviceaccount.com"
@@ -92,8 +96,10 @@ case "${1:-help}" in
     # the sportsbook key is optional: without it the job skips the odds steps (create it with docs/cloud.md)
     gcloud secrets describe odds-api-key --project "$GCP_PROJECT" >/dev/null 2>&1 && \
       SECRETS="${SECRETS},ODDS_API_KEY=odds-api-key:latest"
+    oltp_access "$SA"  # each run writes its quotes and boards to the operational store; Snowflake is built from it
     gcloud run jobs deploy mvm-refresh --project "$GCP_PROJECT" --region "$REGION" --source . \
       --service-account "$SA" --cpu 2 --memory 8Gi --task-timeout 4h --max-retries 0 \
+      ${OLTP_INSTANCE:+--set-cloudsql-instances "$OLTP_INSTANCE"} \
       --command python --args cloud/refresh.py,--mode,board --set-secrets "$SECRETS" \
       --set-env-vars "GCS_BUCKET=${GCS_BUCKET},SNOWFLAKE_ACCOUNT=${SNOWFLAKE_ACCOUNT:-PSBXEVH-YD10556},SNOWFLAKE_USER=MVM_SERVICE,SNOWFLAKE_ROLE=MVM_LOADER,SNOWFLAKE_WAREHOUSE=MVM_WH,SNOWFLAKE_DATABASE=MARKET_VS_MODEL,SNOWFLAKE_PRIVATE_KEY_FILE=/secrets/snowflake.p8" ;;
   schedule) # when the refresh runs (Chicago time). Board before each slate, closing prices before kickoff,
