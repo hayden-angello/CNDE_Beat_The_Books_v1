@@ -132,6 +132,11 @@ run gets through by retrying (the Dec 1 run added 352,156 hourly prices). Only i
 step failing, run `ingest.kalshi_backfill` on a laptop and
 `gcloud storage rsync -r landing/kalshi gs://BUCKET/lake/landing/kalshi` to top it up.
 
+**The raw firehose:** `bash cloud/deploy.sh firehose` runs `stream/firehose.py` as its own always-on service,
+`mvm-firehose`, landing Bluesky's raw relay stream (CBOR, several times Jetstream's size) in
+`landing/bluesky_firehose/`. It is there for volume. Parts are length-prefixed binary frames (`.frames.gz`),
+and nothing downstream parses them. A restart resumes from the last landed sequence number.
+
 **Who can deploy:** every `deploy.sh` step adds an IAM binding only when it's missing, so an Editor can run
 `capture`, `app`, `refresh`, `schedule` and `scan` once the bindings exist. Only the first setup and
 `grant-snowflake` need the project Owner. `bash cloud/deploy.sh status` is a quick health check: capture and

@@ -90,8 +90,13 @@ class PartWriter:
     """
 
     def __init__(self, source: str, sink, part_seconds: float = 300, part_bytes: int = 64 * 2 ** 20,
-                 tmp_dir: str | None = None):
-        self.source, self.sink = source, sink
+                 tmp_dir: str | None = None, framing: str = "lines"):
+        """framing "lines": one JSON document per line (.jsonl.gz). "length": binary messages, each after a
+        4-byte big-endian length (.frames.gz), for streams whose messages are not text (the raw firehose)."""
+        if framing not in ("lines", "length"):
+            raise ValueError(f"unknown framing {framing!r}")
+        self.source, self.sink, self.framing = source, sink, framing
+        self.suffix = ".jsonl.gz" if framing == "lines" else ".frames.gz"
         self.part_seconds, self.part_bytes = part_seconds, part_bytes
         self.tmp_dir = tmp_dir or tempfile.gettempdir()
         self.sequence = 0
@@ -102,7 +107,7 @@ class PartWriter:
         self.opened_at = utc_now()
         self.opened_clock = time.monotonic()
         self.name = f"{self.source}-{self.opened_at:%Y%m%dT%H%M%S}-{self.sequence:04d}"
-        self.path = Path(self.tmp_dir) / f"{self.name}.jsonl.gz"
+        self.path = Path(self.tmp_dir) / f"{self.name}{self.suffix}"
         self.file = gzip.open(self.path, "wb", compresslevel=6)
         self.events = self.raw_bytes = 0
         self.first_event_us = self.last_event_us = None
@@ -110,17 +115,23 @@ class PartWriter:
 
     def write(self, line: str | bytes, event_time_us: int | None = None) -> None:
         data = line.encode("utf-8") if isinstance(line, str) else line
-        self.file.write(data)
-        self.file.write(b"\n")
+        if self.framing == "length":
+            self.file.write(len(data).to_bytes(4, "big"))
+            self.file.write(data)
+            size = len(data)  # the bytes the stream sent; the 4-byte frame header is ours, not counted
+        else:
+            self.file.write(data)
+            self.file.write(b"\n")
+            size = len(data) + 1
         self.events += 1
-        self.raw_bytes += len(data) + 1
+        self.raw_bytes += size
         if event_time_us is not None:
             if self.first_event_us is None:
                 self.first_event_us = event_time_us
             self.last_event_us = event_time_us
         minute = self.minutes[utc_now().strftime("%Y-%m-%dT%H:%M")]
         minute[0] += 1
-        minute[1] += len(data) + 1
+        minute[1] += size
 
     def due(self) -> bool:
         """True when the current part has data and is old enough or big enough to close."""
@@ -135,7 +146,7 @@ class PartWriter:
         stamp = self.opened_at
         part = {
             "local_path": self.path,
-            "key": f"{self.source}/dt={stamp:%Y-%m-%d}/hr={stamp:%H}/{self.name}.jsonl.gz",
+            "key": f"{self.source}/dt={stamp:%Y-%m-%d}/hr={stamp:%H}/{self.name}{self.suffix}",
             "manifest_key": f"_manifests/{self.source}/dt={stamp:%Y-%m-%d}/{self.name}.json",
             "manifest": {
                 "source": self.source, "part": self.name, "events": self.events, "raw_bytes": self.raw_bytes,

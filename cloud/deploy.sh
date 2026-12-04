@@ -42,6 +42,14 @@ case "${1:-help}" in
       --service-account "$SA" --no-allow-unauthenticated --min-instances 1 --max-instances 1 \
       --no-cpu-throttling --cpu 1 --memory 1Gi --timeout 3600 \
       --set-env-vars "STREAM_SINK=gs://${GCS_BUCKET}/landing,BLUESKY_COLLECTIONS=all,PART_SECONDS=300" ;;
+  firehose) # Bluesky's raw firehose (stream/firehose.py), its own always-on service so it can't touch mvm-capture
+    SA="mvm-capture@${GCP_PROJECT}.iam.gserviceaccount.com"
+    grant "serviceAccount:${SA}" roles/storage.objectAdmin "storage buckets" "gs://${GCS_BUCKET}"
+    BUILD=$(mktemp -d) && cp -r stream "$BUILD/" && cp stream/Dockerfile "$BUILD/Dockerfile"
+    gcloud run deploy mvm-firehose --project "$GCP_PROJECT" --region "$REGION" --source "$BUILD" \
+      --service-account "$SA" --no-allow-unauthenticated --min-instances 1 --max-instances 1 \
+      --no-cpu-throttling --cpu 1 --memory 1Gi --timeout 3600 --command python --args=-m,stream.firehose \
+      --set-env-vars "STREAM_SINK=gs://${GCS_BUCKET}/landing,PART_SECONDS=300" ;;
   capture-status)  # how much the streams have landed, from the manifests
     gcloud storage du -s "gs://${GCS_BUCKET}/landing/bluesky" "gs://${GCS_BUCKET}/landing/kalshi_quotes" || true
     gcloud run services logs read mvm-capture --project "$GCP_PROJECT" --region "$REGION" --limit 20 || true ;;
@@ -138,7 +146,7 @@ JOBS
       --args "cloud/refresh.py,--mode,${2:-board}" ;;
   status)   # one look at everything that runs (no bucket size: listing 100k+ objects takes minutes): capture revision, recent refresh runs, timers, today's parts
     echo "== services (revision, deployed)"
-    for svc in mvm-capture "$APP"; do
+    for svc in mvm-capture mvm-firehose "$APP"; do
       gcloud run services describe "$svc" --project "$GCP_PROJECT" --region "$REGION" \
         --format "value(metadata.name,status.latestReadyRevisionName,metadata.annotations.'serving.knative.dev/lastModifier',status.conditions[0].lastTransitionTime)" || true
     done
@@ -148,7 +156,7 @@ JOBS
     echo "== timers"
     gcloud scheduler jobs list --project "$GCP_PROJECT" --location "$REGION" --format 'value(name.basename(),state,schedule)' || true
     echo "== parts landed today (UTC) per stream"
-    for src in bluesky bluesky_nfl kalshi_quotes kalshi_market_details kalshi_trades; do
+    for src in bluesky bluesky_nfl bluesky_firehose kalshi_quotes kalshi_market_details kalshi_trades; do
       printf '%s ' "$src"; gcloud storage ls "gs://${GCS_BUCKET}/landing/${src}/dt=$(date -u +%F)/**" 2>/dev/null | wc -l
     done ;;
   teardown) # remove what costs credits; the bucket is kept unless you delete it yourself
@@ -156,6 +164,7 @@ JOBS
       gcloud scheduler jobs delete "$j" --project "$GCP_PROJECT" --location "$REGION" --quiet || true; done
     gcloud run jobs delete mvm-refresh --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run jobs delete mvm-player-scan --project "$GCP_PROJECT" --region "$REGION" --quiet || true
+    gcloud run services delete mvm-firehose --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete "$APP" --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete mvm-capture --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     echo "Delete the Cloud SQL instance in the console, and the bucket with: gcloud storage rm -r gs://${GCS_BUCKET}" ;;

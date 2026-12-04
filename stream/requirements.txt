@@ -2,3 +2,4 @@ websockets==17.4
 requests==2.34.2
 google-cloud-storage==3.17.2
 vaderSentiment==3.3.2
+cbor2==6.3.0  # stream/firehose.py reads one sequence number per landed part

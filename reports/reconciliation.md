@@ -23,7 +23,7 @@ Target: duckdb. 60 checks passed, 0 failed, 1 skipped. Each row follows one coun
 | raw.board_picks: total edge | -25.8018 | -25.8018 | ok |
 | raw.calendar_dates: rows | 4,748 | 4,748 | ok |
 | raw.kalshi_candles: rows | 2,474,065 | 2,474,065 | ok |
-| raw.kalshi_candles: total volume | 6955983100.51 | 6955983100.5105 | ok |
+| raw.kalshi_candles: total volume | 6955983100.51 | 6955983100.5104 | ok |
 | raw.kalshi_markets: rows | 41,361 | 41,361 | ok |
 | raw.kalshi_markets: total threshold | 1963587.5 | 1963587.5 | ok |
 | raw.model_game_predictions: rows | 557 | 557 | ok |
@@ -51,7 +51,7 @@ Target: duckdb. 60 checks passed, 0 failed, 1 skipped. Each row follows one coun
 | mart.fact_market_price: one row per market_key x period_end_utc | 0 | 0 | ok |
 | mart.fact_market_snapshot: one row per market_key | 0 | 0 | ok |
 | mart.fact_market_price keeps every row of raw.kalshi_candles: rows | 2474065.0 | 2474065.0 | ok |
-| mart.fact_market_price keeps every row of raw.kalshi_candles: total volume | 6955983100.5105 | 6955983100.5104 | ok |
+| mart.fact_market_price keeps every row of raw.kalshi_candles: total volume | 6955983100.5104 | 6955983100.5103 | ok |
 | mart.fact_player_game keeps every row of raw.nfl_player_stats: rows | 209998.0 | 209998.0 | ok |
 | mart.fact_player_game keeps every row of raw.nfl_player_stats: total receiving_yards | 1551557.0 | 1551557.0 | ok |
 | mart.fact_player_game keeps every row of raw.nfl_player_stats: rows | 209998.0 | 209998.0 | ok |
