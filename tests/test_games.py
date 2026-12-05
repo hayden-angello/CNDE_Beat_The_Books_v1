@@ -143,3 +143,21 @@ def test_scoring_tells_a_model_with_real_information_from_one_without():
     assert spread[3.0]["win_rate"] > 0.58 and spread[3.0]["roi"] > 0.10      # real information beats -110
     noise = {row["min_disagreement"]: row for row in games_eval.simulate(scored_games(6000, False))["spread"]}
     assert abs(noise[3.0]["win_rate"] - 0.5) < 0.04 and noise[3.0]["roi"] < 0  # no information loses the vig
+
+
+def test_one_schedule_flag_can_be_scored_without_joining_the_margin_model():
+    rows = []
+    for season, count in ((2016, 30), (2017, 30), (2018, 20)):
+        for i in range(count):
+            flag = 1.0 if i % 2 == 0 else -1.0
+            row = {column: 0.0 for column in gm.MARGIN_FEATURES + gm.TOTAL_FEATURES}
+            row.update(game_id=f"{season}-{i}", season=season, bye_diff=flag, result=14.0 * flag, total=44.0)
+            rows.append(row)
+    games = pd.DataFrame(rows)
+    base = gm.predict_season(games, 2018)
+    flagged = gm.predict_season(games, 2018, gm.MARGIN_FEATURES + ["bye_diff"])
+    gap = lambda frame: (frame.loc[frame["bye_diff"] == 1, "model_margin"].mean()
+                         - frame.loc[frame["bye_diff"] == -1, "model_margin"].mean())
+    assert gap(flagged) > 10
+    assert abs(gap(base)) < 1
+    assert "bye_diff" not in gm.MARGIN_FEATURES

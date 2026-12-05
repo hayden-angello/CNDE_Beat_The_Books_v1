@@ -6,8 +6,9 @@ efficiency, rest, and how much of each offense's usual usage is expected to be m
 No sportsbook line is an input, so the model can be scored against the closing line fairly
 (evaluation/games_eval.py).
 
-bye_diff, west_to_east_early and new_hc are on the table for that evaluation, one flag at a
-time. predict_season does not use them, and a coaching change does not reset the pass-rate window.
+bye_diff, west_to_east_early and new_hc were scored one at a time on 2018-2026. None of
+those intervals were entirely below zero, so predict_season does not use them. A coaching
+change does not reset the pass-rate window.
 
 The starting quarterback comes from nflverse's games file, which records who actually started.
 Starters are announced before kickoff, so this matches what a bettor at the closing line knows;
@@ -42,7 +43,7 @@ MARGIN_FEATURES = ["elo_diff", "qb_diff", "off_pass_diff", "off_rush_diff", "def
                    "rest_diff", "missing_target_diff", "missing_carry_diff", "neutral", "div_game"]
 TOTAL_FEATURES = ["qb_sum", "off_pass_sum", "off_rush_sum", "def_pass_sum", "def_rush_sum", "plays_sum",
                   "missing_target_sum", "missing_carry_sum", "indoors", "league_total_trend", "elo_gap"]
-# Present for games_eval. A flag joins MARGIN_FEATURES only when its own test keeps it.
+# Scored by games_eval on 2018-2026, one flag at a time. None joined the margin model.
 SCHEDULE_FEATURES = ["bye_diff", "west_to_east_early", "new_hc"]
 BYE_REST_DAYS = 13
 EARLY_KICKOFF_MINUTES = 13 * 60  # 1:00 pm Eastern; gametime is already Eastern
@@ -220,18 +221,21 @@ def _regression(features: list[str]):
     return make_pipeline(SimpleImputer(strategy="mean"), StandardScaler(), RidgeCV(alphas=np.logspace(-1, 3, 20)))
 
 
-def predict_season(games: pd.DataFrame, season: int) -> pd.DataFrame:
+def predict_season(games: pd.DataFrame, season: int, margin_features: list[str] | None = None) -> pd.DataFrame:
     """Fit on finished games from seasons before `season`; predict every game of `season`.
 
     Adds model_margin (home minus away), model_total, model_home_prob and the margin model's
     residual spread, which turns a predicted margin into a win or cover probability.
+    margin_features defaults to MARGIN_FEATURES. games_eval passes that list plus one schedule
+    flag, so each flag is scored on its own and none of them enter the fitted model from here.
     """
+    margin_cols = MARGIN_FEATURES if margin_features is None else list(margin_features)
     train = games[games["season"].between(FIRST_TRAIN_SEASON, season - 1) & games["result"].notna()]
     test = games[games["season"] == season].copy()
-    margin = _regression(MARGIN_FEATURES).fit(train[MARGIN_FEATURES], train["result"])
+    margin = _regression(margin_cols).fit(train[margin_cols], train["result"])
     total = _regression(TOTAL_FEATURES).fit(train[TOTAL_FEATURES], train["total"])
-    sigma = float(np.std(train["result"] - margin.predict(train[MARGIN_FEATURES])))
-    test["model_margin"] = margin.predict(test[MARGIN_FEATURES])
+    sigma = float(np.std(train["result"] - margin.predict(train[margin_cols])))
+    test["model_margin"] = margin.predict(test[margin_cols])
     test["model_total"] = total.predict(test[TOTAL_FEATURES])
     test["model_home_prob"] = norm.cdf(test["model_margin"] / sigma)
     test["margin_sigma"] = sigma

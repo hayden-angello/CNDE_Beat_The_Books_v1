@@ -40,58 +40,58 @@
     ]
   },
   "accuracy": {
-    "games": 2376,
+    "games": 2407,
     "win_prob_brier": {
-      "model": 0.2181,
+      "model": 0.2178,
       "line": 0.2108,
-      "model_minus_line": 0.0074,
+      "model_minus_line": 0.0071,
       "ci95": [
         0.0039,
-        0.0107
+        0.0103
       ]
     },
     "win_prob_log_loss": {
-      "model": 0.6257,
-      "line": 0.6091,
-      "model_minus_line": 0.0166,
+      "model": 0.625,
+      "line": 0.609,
+      "model_minus_line": 0.016,
       "ci95": [
-        0.0088,
-        0.0239
+        0.009,
+        0.0232
       ]
     },
     "margin_mae": {
-      "model": 10.1054,
-      "line": 9.8131,
-      "model_minus_line": 0.2923,
+      "model": 10.0753,
+      "line": 9.7896,
+      "model_minus_line": 0.2858,
       "ci95": [
-        0.1875,
-        0.4082
+        0.175,
+        0.3944
       ]
     },
     "total_mae": {
-      "model": 10.7842,
-      "line": 10.4179,
-      "model_minus_line": 0.3663,
+      "model": 10.8052,
+      "line": 10.4223,
+      "model_minus_line": 0.3829,
       "ci95": [
-        0.2319,
-        0.502
+        0.252,
+        0.5199
       ]
     },
-    "checkpoint_win_prob_brier": 0.2215,
+    "checkpoint_win_prob_brier": 0.2214,
     "win_prob_brier_by_season": {
       "2018": {
         "games": 265,
-        "model": 0.2179,
+        "model": 0.2177,
         "line": 0.2124
       },
       "2019": {
         "games": 266,
-        "model": 0.2229,
+        "model": 0.2228,
         "line": 0.2141
       },
       "2020": {
         "games": 268,
-        "model": 0.2116,
+        "model": 0.2115,
         "line": 0.2019
       },
       "2021": {
@@ -101,7 +101,7 @@
       },
       "2022": {
         "games": 282,
-        "model": 0.2178,
+        "model": 0.2177,
         "line": 0.2093
       },
       "2023": {
@@ -111,18 +111,18 @@
       },
       "2024": {
         "games": 285,
-        "model": 0.2062,
+        "model": 0.2066,
         "line": 0.201
       },
       "2025": {
         "games": 284,
-        "model": 0.223,
+        "model": 0.2225,
         "line": 0.2109
       },
       "2026": {
-        "games": 148,
-        "model": 0.2153,
-        "line": 0.2107
+        "games": 179,
+        "model": 0.2129,
+        "line": 0.2108
       }
     }
   },
@@ -130,156 +130,213 @@
     "spread": [
       {
         "min_disagreement": 0.5,
-        "bets": 2027,
-        "win_rate": 0.5066,
-        "roi": -0.0228,
+        "bets": 2059,
+        "win_rate": 0.5085,
+        "roi": -0.0193,
         "roi_ci95": [
-          -0.064,
-          0.0184
-        ]
+          -0.06,
+          0.0198
+        ],
+        "unpriced_skipped": 0
       },
       {
         "min_disagreement": 1.0,
-        "bets": 1706,
-        "win_rate": 0.5024,
-        "roi": -0.0306,
+        "bets": 1742,
+        "win_rate": 0.5056,
+        "roi": -0.0246,
         "roi_ci95": [
-          -0.0768,
-          0.0163
-        ]
+          -0.0681,
+          0.0195
+        ],
+        "unpriced_skipped": 0
       },
       {
         "min_disagreement": 2.0,
-        "bets": 1114,
-        "win_rate": 0.511,
-        "roi": -0.014,
+        "bets": 1136,
+        "win_rate": 0.5081,
+        "roi": -0.02,
         "roi_ci95": [
-          -0.0708,
-          0.0387
-        ]
+          -0.0743,
+          0.036
+        ],
+        "unpriced_skipped": 0
       },
       {
         "min_disagreement": 3.0,
-        "bets": 671,
-        "win_rate": 0.5115,
-        "roi": -0.0139,
+        "bets": 692,
+        "win_rate": 0.5141,
+        "roi": -0.0094,
         "roi_ci95": [
-          -0.084,
-          0.0572
-        ]
+          -0.0813,
+          0.0633
+        ],
+        "unpriced_skipped": 0
       },
       {
         "min_disagreement": 4.0,
-        "bets": 391,
-        "win_rate": 0.5443,
-        "roi": 0.0464,
+        "bets": 395,
+        "win_rate": 0.5361,
+        "roi": 0.031,
         "roi_ci95": [
-          -0.0496,
-          0.142
-        ]
+          -0.0604,
+          0.129
+        ],
+        "unpriced_skipped": 0
       }
     ],
     "total": [
       {
         "min_disagreement": 0.5,
-        "bets": 2109,
-        "win_rate": 0.5093,
-        "roi": -0.0165,
+        "bets": 2146,
+        "win_rate": 0.5038,
+        "roi": -0.0272,
         "roi_ci95": [
-          -0.0585,
-          0.0219
-        ]
+          -0.0687,
+          0.0129
+        ],
+        "unpriced_skipped": 0
       },
       {
         "min_disagreement": 1.0,
-        "bets": 1865,
-        "win_rate": 0.5084,
-        "roi": -0.0185,
+        "bets": 1891,
+        "win_rate": 0.5093,
+        "roi": -0.0167,
         "roi_ci95": [
-          -0.0595,
-          0.0241
-        ]
+          -0.0615,
+          0.0273
+        ],
+        "unpriced_skipped": 0
       },
       {
         "min_disagreement": 2.0,
-        "bets": 1376,
-        "win_rate": 0.5073,
-        "roi": -0.0203,
+        "bets": 1392,
+        "win_rate": 0.5058,
+        "roi": -0.0233,
         "roi_ci95": [
-          -0.0753,
-          0.0297
-        ]
+          -0.0741,
+          0.0269
+        ],
+        "unpriced_skipped": 0
       },
       {
         "min_disagreement": 3.0,
-        "bets": 936,
-        "win_rate": 0.5065,
-        "roi": -0.0201,
+        "bets": 952,
+        "win_rate": 0.5043,
+        "roi": -0.0245,
         "roi_ci95": [
-          -0.0809,
-          0.0397
-        ]
+          -0.0836,
+          0.034
+        ],
+        "unpriced_skipped": 0
       },
       {
         "min_disagreement": 4.0,
-        "bets": 596,
-        "win_rate": 0.5221,
-        "roi": 0.0104,
+        "bets": 616,
+        "win_rate": 0.5173,
+        "roi": 0.0008,
         "roi_ci95": [
-          -0.0659,
-          0.0886
-        ]
+          -0.0773,
+          0.0732
+        ],
+        "unpriced_skipped": 0
       }
     ],
     "moneyline": [
       {
         "min_expected_profit": 0.02,
-        "bets": 1787,
-        "win_rate": 0.3699,
-        "roi": -0.0432,
+        "bets": 1815,
+        "win_rate": 0.3691,
+        "roi": -0.0417,
         "roi_ci95": [
-          -0.1124,
-          0.0236
-        ]
+          -0.1069,
+          0.0218
+        ],
+        "unpriced_skipped": 0
       },
       {
         "min_expected_profit": 0.05,
-        "bets": 1557,
-        "win_rate": 0.3555,
-        "roi": -0.0374,
+        "bets": 1572,
+        "win_rate": 0.3553,
+        "roi": -0.0354,
         "roi_ci95": [
-          -0.1084,
-          0.0377
-        ]
+          -0.1051,
+          0.0383
+        ],
+        "unpriced_skipped": 0
       },
       {
         "min_expected_profit": 0.1,
-        "bets": 1221,
-        "win_rate": 0.3322,
-        "roi": -0.0315,
+        "bets": 1238,
+        "win_rate": 0.3333,
+        "roi": -0.0239,
         "roi_ci95": [
-          -0.1186,
-          0.0545
-        ]
+          -0.112,
+          0.065
+        ],
+        "unpriced_skipped": 0
       }
     ]
   },
   "beyond_the_line": {
     "margin": {
-      "line_coefficient": 1.064,
-      "disagreement_coefficient": 0.113,
+      "line_coefficient": 1.069,
+      "disagreement_coefficient": 0.131,
       "disagreement_ci95": [
-        -0.08,
-        0.305
+        -0.062,
+        0.323
       ]
     },
     "total": {
-      "line_coefficient": 1.023,
-      "disagreement_coefficient": 0.032,
+      "line_coefficient": 1.025,
+      "disagreement_coefficient": 0.025,
       "disagreement_ci95": [
-        -0.191,
-        0.255
+        -0.196,
+        0.246
       ]
+    }
+  },
+  "schedule_flags": {
+    "bye_diff": {
+      "games": 2398,
+      "brier": 0.2179,
+      "reference_brier": 0.21783,
+      "brier_change": {
+        "vs": "margin model",
+        "change": 7e-05,
+        "ci95": [
+          -3e-05,
+          0.00017
+        ]
+      },
+      "kept": false
+    },
+    "west_to_east_early": {
+      "games": 2398,
+      "brier": 0.21805,
+      "reference_brier": 0.21783,
+      "brier_change": {
+        "vs": "margin model",
+        "change": 0.00022,
+        "ci95": [
+          3e-05,
+          0.00043
+        ]
+      },
+      "kept": false
+    },
+    "new_hc": {
+      "games": 2398,
+      "brier": 0.21805,
+      "reference_brier": 0.21783,
+      "brier_change": {
+        "vs": "margin model",
+        "change": 0.00022,
+        "ci95": [
+          -0.00018,
+          0.00063
+        ]
+      },
+      "kept": false
     }
   }
 }

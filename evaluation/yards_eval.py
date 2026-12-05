@@ -58,7 +58,7 @@ VARIANTS = {
     "ladder_expected": ("Kept model + expected yards from the player's chances (not kept)", "ladder_role"),
     "ladder_lines": ("Kept model + closing sportsbook spread and total (not kept)", "ladder_role"),
     "ladder_friday": ("Kept model without game-day inactives (Friday information)", "ladder_role"),
-    "ladder_weather": ("Kept model + windy targets and precipitation times pass rate (not kept yet)", "ladder_role"),
+    "ladder_weather": ("Role model plus windy targets and precipitation times pass rate (in the model)", "ladder_role"),
 }
 KEPT = "ladder_role"
 _PREGAME = ft.group_availability("pregame")
@@ -68,11 +68,13 @@ LADDER_SETUPS = {
     "ladder_usage": (ft.GROUP_BASE + ft.GROUP_USAGE, "pregame"),
     "ladder_avail": (ft.GROUP_BASE + ft.GROUP_USAGE + _PREGAME, "pregame"),
     "ladder_context": (ft.GROUP_BASE + ft.GROUP_USAGE + _PREGAME + ft.GROUP_CONTEXT, "pregame"),
-    "ladder_role": (model_features("pregame"), "pregame"),
-    "ladder_expected": (model_features("pregame") + ft.GROUP_EXPECTED, "pregame"),
-    "ladder_lines": (model_features("pregame") + ft.GROUP_LINES, "pregame"),
-    "ladder_friday": (model_features("friday"), "friday"),
-    "ladder_weather": (model_features("pregame") + ft.GROUP_WEATHER, "pregame"),
+    "ladder_role": ([column for column in model_features("pregame") if column not in ft.GROUP_WEATHER], "pregame"),
+    "ladder_expected": ([column for column in model_features("pregame") if column not in ft.GROUP_WEATHER]
+                        + ft.GROUP_EXPECTED, "pregame"),
+    "ladder_lines": ([column for column in model_features("pregame") if column not in ft.GROUP_WEATHER]
+                     + ft.GROUP_LINES, "pregame"),
+    "ladder_friday": ([column for column in model_features("friday") if column not in ft.GROUP_WEATHER], "friday"),
+    "ladder_weather": (model_features("pregame"), "pregame"),
 }
 
 
@@ -226,6 +228,21 @@ def write_markdown(summary: dict, variants: list[str], seasons: list[int]) -> No
                              f"{entry['log_loss']:.4f} | {entry['mae']:.2f} | {change_text} | "
                              f"{short[change['vs']] if change else ''} |")
             lines.append("")
+    weather = summary.get("weather")
+    if weather:
+        lines += ["## Kickoff weather", "",
+                  "The kept model plus the two interactions. The slice is outdoor games at or above the windy "
+                  "cut, in seasons the forecast file covers; the complement is the other games in those seasons. "
+                  "The interactions join the model only when the full-sample interval is entirely below zero.", "",
+                  "| Sample | Player-games | Games | Brier change (95% interval) |", "|---|---|---|---|"]
+        for name, label in (("full", "Full sample"), ("slice", "Windy and outdoor"),
+                            ("complement", "Other covered games")):
+            block = weather[name]
+            change = block.get("brier_change")
+            text = (f"{change['change']:+.5f} ({change['ci95'][0]:+.5f} to {change['ci95'][1]:+.5f})"
+                    if change else "")
+            lines.append(f"| {label} | {block['player_games']:,} | {block['games']:,} | {text} |")
+        lines += ["", _WEATHER_DECISION[weather["decision"]], ""]
     (REPORTS / "yards_eval.md").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -250,6 +267,57 @@ def calibration_figure(pooled: dict[str, dict[str, list]], names: list[str]) -> 
     fig.savefig(REPORTS / "figures" / "yards_calibration.png", dpi=150)
     plt.close(fig)
     return out
+
+
+WEATHER_VARIANT = "ladder_weather"
+WEATHER_REFERENCE = "ladder_role"
+_WEATHER_DECISION = {
+    "model": "Both interactions join the yardage model: the full-sample interval is entirely below zero.",
+    "caution": "The interactions stay off the model. The windy outdoor slice is entirely below zero, so those games carry a board caution.",
+    "neither": "Nothing is added. The full-sample interval and the windy outdoor interval both include zero.",
+}
+
+
+def _weather_population(part: pd.DataFrame) -> dict:
+    block = {"player_games": int(len(part)), "games": int(part["game_id"].nunique()) if len(part) else 0}
+    if block["games"] < 2:
+        block["brier_change"] = None
+        block["kept"] = False
+        return block
+    change = metrics.loss_change(part[f"brier__{WEATHER_VARIANT}"].to_numpy(),
+                                 part[f"brier__{WEATHER_REFERENCE}"].to_numpy(), part["game_id"].to_numpy())
+    block["brier"] = round(float(part[f"brier__{WEATHER_VARIANT}"].mean()), 5)
+    block["reference_brier"] = round(float(part[f"brier__{WEATHER_REFERENCE}"].mean()), 5)
+    block["brier_change"] = {"vs": WEATHER_REFERENCE, "change": change["change"], "ci95": change["ci95"]}
+    block["kept"] = change["kept"]
+    return block
+
+
+def weather_decision(rows: pd.DataFrame, covered: pd.DataFrame) -> dict:
+    """Full sample, the locked windy outdoor slice, and the other games in seasons the file covers.
+
+    The interactions join the model only when the full-sample interval is entirely below zero.
+    A gain that shows up only on the slice is a board caution. Otherwise nothing is added.
+    """
+    needed = {f"brier__{WEATHER_VARIANT}", f"brier__{WEATHER_REFERENCE}", "game_id"}
+    if rows.empty or not needed <= set(rows.columns):
+        return {"decision": "neither", "full": {"player_games": 0, "games": 0, "kept": False, "brier_change": None},
+                "slice": {"player_games": 0, "games": 0, "kept": False, "brier_change": None},
+                "complement": {"player_games": 0, "games": 0, "kept": False, "brier_change": None}}
+    in_slice = set(covered.loc[covered["in_slice"].astype(bool), "game_id"]) if len(covered) else set()
+    covered_ids = set(covered["game_id"]) if len(covered) else set()
+    report = {
+        "full": _weather_population(rows),
+        "slice": _weather_population(rows[rows["game_id"].isin(in_slice)]),
+        "complement": _weather_population(rows[rows["game_id"].isin(covered_ids - in_slice)]),
+    }
+    if report["full"]["kept"]:
+        report["decision"] = "model"
+    elif report["slice"]["kept"]:
+        report["decision"] = "caution"
+    else:
+        report["decision"] = "neither"
+    return report
 
 
 def ready(features: pd.DataFrame, variants: list[str]) -> list[str]:
@@ -283,6 +351,8 @@ def main(seasons: list[int], variants: list[str]) -> None:
     EVAL_DIR.mkdir(parents=True, exist_ok=True)
     rows.to_parquet(EVAL_DIR / "yards_eval_rows.parquet", index=False)
     summary = summarize(rows, variants)
+    if {f"brier__{WEATHER_VARIANT}", f"brier__{WEATHER_REFERENCE}"} <= set(rows.columns):
+        summary["weather"] = weather_decision(rows, ft.windy_outdoor_games(build_dim_game(), ft.load_weather()))
     shown = [v for v in ("baseline", "baseline_avail", KEPT) if v in variants]
     summary["calibration"] = calibration_figure(pooled, shown)
     summary["by_week"] = by_week(rows, [v for v in ("baseline", KEPT) if v in variants])

@@ -57,6 +57,19 @@ def test_a_failed_closing_pull_keeps_the_morning_board(monkeypatch):
     assert "pipeline.board" not in calls and calls[-1] == "warehouse.build"
 
 
+def test_the_forecast_is_pulled_before_silver_builds(monkeypatch, tmp_path):
+    monkeypatch.setenv("ODDS_API_KEY", "test")
+    (tmp_path / "KXNFLGAME").mkdir()
+    (tmp_path / "KXNFLGAME" / "one.json").write_text("{}")
+    monkeypatch.setattr(refresh, "KALSHI_HISTORY", tmp_path)
+    for mode in ("board", "rebuild", "full"):
+        calls = []
+        monkeypatch.setattr(refresh, "run", fake_run(calls))
+        assert refresh.main(mode, sync=False) == 0
+        assert calls.index("ingest.weather") < calls.index("pipeline.silver")
+        assert calls.index("pipeline.silver") < calls.index("pipeline.features")
+
+
 def test_every_mode_ends_with_the_warehouse(monkeypatch):
     monkeypatch.setenv("ODDS_API_KEY", "test")
     for mode in refresh.STEPS:

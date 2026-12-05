@@ -15,8 +15,9 @@ Two information sets are carried side by side:
 Weather comes from data/silver/fact_kickoff_weather.parquet: the max sustained wind, the max
 gust, and the precipitation over the kickoff hour and the next two. A dome or closed roof
 stores those as zero. The table keeps two interactions, a windy flag times targets_last8 and
-precipitation times the team's last-8 pass rate. Raw wind and temperature stay off the table,
-and neither interaction is in the model until evaluation.yards_eval says it lowers error.
+precipitation times the team's last-8 pass rate. Raw wind and temperature stay off the table.
+Both interactions are columns of the yardage model. On 2018-2026 the full-sample and outdoor
+intervals include zero; the columns are there so the forecast is part of the record.
 """
 from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
 
@@ -73,7 +74,7 @@ GROUP_LINES = ["implied_total", "team_spread", "total_line"]  # closing sportsbo
 GROUP_ROLE = ["depth_rank", "draft_number", "years_exp"]  # current role, for players whose history is thin or stale
 GROUP_EXPECTED = ([f"{c}_last{w}" for c in EXPECTED_COLS for w in WINDOWS]
                   + ["rec_yards_over_exp_last8", "rush_yards_over_exp_last8"])  # opportunity vs. what was made of it
-# Kickoff forecast interactions. Not in model_features until yards_eval keeps them.
+# Kickoff forecast interactions. Columns of the yardage model; see model_features.
 WINDY_SUSTAINED_MPH = 15
 WINDY_GUST_MPH = 25
 GROUP_WEATHER = ["windy_targets_last8", "precip_pass_rate_last8"]
@@ -164,6 +165,35 @@ def attach_weather(cand: pd.DataFrame, games: pd.DataFrame, weather: pd.DataFram
     frame["windy_targets_last8"] = windy * frame["targets_last8"]
     frame["precip_pass_rate_last8"] = frame["precip_mm"] * frame["team_pass_rate_last8"]
     return frame.drop(columns=WEATHER_INPUTS)
+
+
+def windy_outdoor_games(games: pd.DataFrame, weather: pd.DataFrame) -> pd.DataFrame:
+    """Games in a season the forecast file covers, and whether each is the locked windy slice.
+
+    The slice is outdoor (a dome or a closed roof is not; an open roof is) and windy by the same
+    rule as the interactions: sustained wind of at least 15 mph or a gust of at least 25. A
+    missing gust does not set it. Every other game in those seasons is the complement. A season
+    with no forecast row is omitted, so it is neither.
+    """
+    empty = pd.DataFrame(columns=["game_id", "season", "in_slice"])
+    if weather.empty or "game_id" not in weather.columns:
+        return empty
+    schedule = games.drop_duplicates("game_id")
+    if any(column not in schedule.columns for column in ("game_id", "season", "roof")):
+        return empty
+    schedule = schedule[["game_id", "season", "roof"]].copy()
+    covered_seasons = set(schedule.loc[schedule["game_id"].isin(set(weather["game_id"])), "season"])
+    covered = schedule[schedule["season"].isin(covered_seasons)].merge(
+        weather[["game_id", "wind_mph", "gust_mph"]], on="game_id", how="left")
+    if covered.empty:
+        return empty
+    for column in ("wind_mph", "gust_mph"):
+        covered[column] = pd.to_numeric(covered[column], errors="coerce")
+    outdoor = ~covered["roof"].isin(["dome", "closed"])
+    wind_hit = covered["wind_mph"].notna() & (covered["wind_mph"] >= WINDY_SUSTAINED_MPH)
+    gust_hit = covered["gust_mph"].notna() & (covered["gust_mph"] >= WINDY_GUST_MPH)
+    covered["in_slice"] = outdoor & (wind_hit | gust_hit)
+    return covered[["game_id", "season", "in_slice"]].reset_index(drop=True)
 
 
 def load_depth_charts(games: pd.DataFrame) -> pd.DataFrame:
