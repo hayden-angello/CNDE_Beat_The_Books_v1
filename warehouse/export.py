@@ -64,6 +64,29 @@ def nfl_games() -> pd.DataFrame:
     return pd.read_parquet(SILVER / "dim_game.parquet")
 
 
+def nfl_stadiums() -> pd.DataFrame:
+    """Home grounds and neutral sites, the same points the forecast requests.
+
+    A neutral row matches when match_name is inside the stadium name, and that point is used
+    instead of the home team's ground.
+    """
+    from ingest.stadiums import HOME_GROUNDS, NEUTRAL
+
+    home = pd.DataFrame(HOME_GROUNDS, columns=["team", "first_season", "last_season", "latitude", "longitude"])
+    home.insert(0, "site", "home")
+    home["match_name"] = None
+    neutral = pd.DataFrame(list(NEUTRAL), columns=["match_name", "latitude", "longitude"])
+    neutral.insert(0, "site", "neutral")
+    neutral["team"] = None
+    neutral["first_season"] = pd.NA
+    neutral["last_season"] = pd.NA
+    columns = ["site", "team", "match_name", "first_season", "last_season", "latitude", "longitude"]
+    frame = pd.concat([home[columns], neutral[columns]], ignore_index=True)
+    frame["first_season"] = frame["first_season"].astype("Int64")
+    frame["last_season"] = frame["last_season"].astype("Int64")
+    return frame
+
+
 def nfl_rosters_weekly() -> pd.DataFrame:
     """Weekly rosters as published, from the first season the pipeline uses."""
     rosters = silver.read_seasons("weekly_rosters")
@@ -151,6 +174,7 @@ def bluesky_team_mentions() -> pd.DataFrame | None:
 # raw table name -> builder; a builder returns None when its source has not been collected yet
 TABLES = {
     "nfl_games": nfl_games,
+    "nfl_stadiums": nfl_stadiums,
     "nfl_rosters_weekly": nfl_rosters_weekly,
     "nfl_player_stats": nfl_player_stats,
     "nfl_injuries": nfl_injuries,

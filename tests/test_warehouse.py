@@ -232,6 +232,30 @@ def test_real_build_reconciles_and_matches_the_committed_report(tmp_path):
     wh.close()
 
 
+def test_stadium_stage_keeps_relocations_and_neutral_sites():
+    from ingest.stadiums import HOME_GROUNDS, NEUTRAL, coordinates
+
+    grounds = export.nfl_stadiums()
+    assert list(grounds.columns) == ["site", "team", "match_name", "first_season", "last_season",
+                                     "latitude", "longitude"]
+    assert len(grounds) == len(HOME_GROUNDS) + len(NEUTRAL)
+    assert "nfl_stadiums" in export.TABLES
+
+    def point(team, season):
+        row = grounds[(grounds["site"] == "home") & (grounds["team"] == team)
+                      & (grounds["first_season"] <= season) & (grounds["last_season"] >= season)].iloc[0]
+        return (row.latitude, row.longitude)
+
+    assert point("OAK", 2018) == coordinates("OAK", 2018)
+    assert point("LV", 2022) == coordinates("LV", 2022)
+    assert point("LA", 2018) != point("LA", 2024)
+    assert point("MIN", 2015) != point("MIN", 2016)
+    assert point("STL", 2015) == coordinates("STL", 2015)
+    wembley = grounds[grounds["match_name"] == "wembley"].iloc[0]
+    assert wembley.site == "neutral"
+    assert (wembley.latitude, wembley.longitude) == coordinates("CHI", 2026, "Wembley Stadium")
+
+
 def test_stream_rate_reads_the_capture_log(tmp_path, monkeypatch):
     from eda import profile
 
