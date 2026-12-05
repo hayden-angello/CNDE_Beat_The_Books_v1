@@ -4,10 +4,11 @@ import json
 import pandas as pd
 import pytest
 
+from ingest import LANDING
 from ingest.stadiums import coordinates
 from ingest.weather import download, request_dates, request_specs, response_name, save_response
 from pipeline.features import attach_weather
-from pipeline.silver import build_fact_kickoff_weather
+from pipeline.silver import build_dim_game, build_fact_kickoff_weather
 
 
 def test_relocations_and_neutral_sites_use_the_ground_the_game_was_played_at():
@@ -82,6 +83,23 @@ def test_silver_keeps_the_three_hour_window_and_leaves_a_missing_gust_missing(tm
     assert out.loc["windy", "precip_mm"] == pytest.approx(0.3)
     assert out.loc["windy", "hours_returned"] == 3
     assert pd.isna(out.loc["windy", "gust_mph"])
+
+
+@pytest.mark.skipif(not (LANDING / "nflverse" / "games" / "games.csv").exists(),
+                    reason="nflverse games.csv not downloaded")
+def test_dim_game_keeps_coach_kickoff_and_stadium():
+    # A Lambeau night game, a dome, and a London game, each matching games.csv.
+    out = build_dim_game().set_index("game_id")
+    source = pd.read_csv(LANDING / "nflverse" / "games" / "games.csv").set_index("game_id")
+    columns = ["home_coach", "away_coach", "weekday", "gametime", "location", "stadium"]
+    expected = {
+        "2021_14_CHI_GB": ["Matt LaFleur", "Matt Nagy", "Sunday", "20:20", "Home", "Lambeau Field"],
+        "2018_01_SF_MIN": ["Mike Zimmer", "Kyle Shanahan", "Sunday", "13:00", "Home", "U.S. Bank Stadium"],
+        "2015_04_NYJ_MIA": ["Joe Philbin", "Todd Bowles", "Sunday", "09:30", "Neutral", "Wembley Stadium"],
+    }
+    for game_id, values in expected.items():
+        assert out.loc[game_id, columns].tolist() == values
+        assert out.loc[game_id, columns].tolist() == source.loc[game_id, columns].tolist()
 
 
 def test_a_dome_has_no_wind_and_an_outdoor_game_keeps_its_forecast():

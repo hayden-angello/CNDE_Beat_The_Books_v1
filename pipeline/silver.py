@@ -61,7 +61,11 @@ def normalize_name(name: str) -> str:
 # ---------- nflverse side ----------
 
 def build_dim_game() -> pd.DataFrame:
-    """One row per game with kickoff in UTC and de-vigged closing moneyline probability."""
+    """One row per game with kickoff in UTC and de-vigged closing moneyline probability.
+
+    Coach, weekday, kickoff time, location, and stadium stay on the row for the schedule flags.
+    They are not model inputs.
+    """
     games = pd.read_csv(NFLVERSE / "games" / "games.csv")
     games = games[games["season"] >= FIRST_SEASON].copy()
     kickoff_local = pd.to_datetime(games["gameday"] + " " + games["gametime"])
@@ -76,7 +80,8 @@ def build_dim_game() -> pd.DataFrame:
     keep = ["game_id", "season", "game_type", "week", "gameday", "kickoff_utc", "away_team",
             "home_team", "away_score", "home_score", "result", "total", "home_win", "spread_line",
             "total_line", "home_moneyline", "away_moneyline", "vegas_home_prob", "away_rest",
-            "home_rest", "div_game", "roof"]
+            "home_rest", "div_game", "roof", "home_coach", "away_coach", "weekday", "gametime",
+            "location", "stadium"]
     return games[keep].reset_index(drop=True)
 
 
