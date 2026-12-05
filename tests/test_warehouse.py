@@ -203,8 +203,9 @@ def test_every_analysis_query_runs_and_states_its_question(league):
     wh, _ = league
     for name in queries.names():
         assert len(queries.question(name)) > 40, name
-        if name in ("stream_throughput", "buzz_vs_price", "kalshi_trade_flow"):
-            continue                                                     # run in tests/test_stream.py on a captured stream
+        if name in ("stream_throughput", "buzz_vs_price", "kalshi_trade_flow", "kalshi_flow_lead_lag",
+                    "kalshi_trades_by_kickoff"):
+            continue                                       # run in tests/test_stream.py and test_trade_flow.py
         if name == "firehose_volume":
             continue                                                     # Snowflake only: an external table on the bucket
         queries.run(wh, name)                                            # correct SQL on both engines' dialect path

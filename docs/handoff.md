@@ -557,3 +557,13 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     matches the repo first, as for the trades). The first load reads every details part since Nov 17. Then
     `bash cloud/deploy.sh refresh`. Check after the next build:
     `SELECT COUNT_IF(market_key = -1), COUNT(*) FROM MART.FACT_LIVE_QUOTE` (the first number should be near 0).
+- **Dec 5 (Alex's Claude): #28, a finding from the trade tape** (same branch, not merged).
+  - Two named queries: `kalshi_trades_by_kickoff` (NFL contracts per game in 15-minute windows, 24 h before to
+    4 h after kickoff, over games the tape covers end to end) and `kalshi_flow_lead_lag` (in 5-minute windows,
+    does the price move the way net taker flow pushed, in the same window, the next one or the one before?).
+  - `python -m evaluation.trade_flow --target snowflake` writes `reports/trade_flow.md`, `trade_flow.json` and
+    `figures/trade_flow.png`, with the slide sentences written from the numbers. **Run it after Monday's games**:
+    the tape started Dec 3, so before Sunday no game is covered end to end. Thursday's game still feeds the
+    lead/lag result.
+  - Uses `dim_market` for each trade's game, so with #29 deployed it covers all 32 series, not just 3.
+  - The 4 report tests pass; the 2 DuckDB query tests in `tests/test_trade_flow.py` need a run with DuckDB.
