@@ -567,3 +567,11 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     lead/lag result.
   - Uses `dim_market` for each trade's game, so with #29 deployed it covers all 32 series, not just 3.
   - The 4 report tests pass; the 2 DuckDB query tests in `tests/test_trade_flow.py` need a run with DuckDB.
+- **Dec 5 (Alex's Claude): #7, tone vs. price** (same branch, not merged).
+  - `buzz_vs_price` now carries each window's tone (`avg_sentiment`, the positive and negative shares).
+  - New named query `tone_vs_price`: for each team's game-winner market, 24 h before to 4 h after kickoff, in
+    15-minute windows with 5+ scored posts, does a change in fan tone move the same way as the price in the same
+    window, the next one (mood leads) or the one before (mood follows)?
+  - `python -m evaluation.tone_vs_price --target snowflake` writes `reports/tone_vs_price.md`, its JSON and
+    `figures/tone_vs_price.png`, with the slide sentence and the VADER caveat. Run it after Monday's games.
+  - 3 of its tests pass here; the DuckDB query test needs a run with DuckDB.
