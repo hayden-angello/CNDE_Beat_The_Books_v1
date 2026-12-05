@@ -232,6 +232,32 @@ def test_real_build_reconciles_and_matches_the_committed_report(tmp_path):
     wh.close()
 
 
+def test_stage_files_carry_the_weather_and_the_schedule_flags():
+    from pipeline.features import GROUP_WEATHER
+    from pipeline.games import SCHEDULE_FEATURES
+
+    assert GROUP_WEATHER == ["windy_targets_last8", "precip_pass_rate_last8"]
+    assert all(column in export.FEATURE_COLS for column in GROUP_WEATHER)
+    assert export.GAME_PREDICTION_COLS == ["game_id", "model_home_prob", "baseline_home_prob", "model_margin",
+                                           "model_total", "elo_home", "elo_away"]
+    assert set(GROUP_WEATHER + SCHEDULE_FEATURES).isdisjoint(export.GAME_PREDICTION_COLS)
+    assert "kickoff_weather" in export.TABLES and "model_game_features" in export.TABLES
+    weather_path = export.SILVER / "fact_kickoff_weather.parquet"
+    games_csv = export.REPO_ROOT / "landing" / "nflverse" / "games" / "games.csv"
+    if not weather_path.exists() or not games_csv.exists():
+        return
+    weather = export.kickoff_weather().set_index("game_id")
+    silver = pd.read_parquet(weather_path).set_index("game_id")
+    assert len(weather) == len(silver) == 2446
+    assert weather.loc["2021_14_CHI_GB", ["wind_mph", "gust_mph", "precip_mm"]].tolist() == [9.9, 19.5, 0.0]
+    flags = export.model_game_features().set_index("game_id")
+    assert list(flags.columns) == SCHEDULE_FEATURES
+    assert flags.loc["2015_05_BUF_TEN", "bye_diff"] == 1
+    assert flags.loc["2017_07_SEA_NYG", "west_to_east_early"] == 0
+    assert flags.loc["2022_01_SF_CHI", "new_hc"] == 1
+    assert flags.loc["2015_04_NYJ_MIA", "west_to_east_early"] == 0
+
+
 def test_stadium_stage_keeps_relocations_and_neutral_sites():
     from ingest.stadiums import HOME_GROUNDS, NEUTRAL, coordinates
 
