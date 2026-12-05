@@ -31,7 +31,9 @@ def model_features(mode: str = "pregame") -> list[str]:
     availability, team/opponent context and current role (depth chart, draft position) each
     lowered error and stay. Closing sportsbook lines (features.GROUP_LINES) lowered it by well
     under half a percent and are left out, which also keeps this a model built from public
-    stats only and usable before the closing line exists.
+    stats only and usable before the closing line exists. The game-day forecast
+    (features.GROUP_WEATHER) is joined onto the feature table and stays out of this list
+    until that same test keeps it.
     """
     return (ft.GROUP_BASE + ft.GROUP_USAGE + ft.group_availability(mode) + ft.GROUP_CONTEXT
             + ft.GROUP_ROLE)

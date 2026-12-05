@@ -58,6 +58,7 @@ VARIANTS = {
     "ladder_expected": ("Kept model + expected yards from the player's chances (not kept)", "ladder_role"),
     "ladder_lines": ("Kept model + closing sportsbook spread and total (not kept)", "ladder_role"),
     "ladder_friday": ("Kept model without game-day inactives (Friday information)", "ladder_role"),
+    "ladder_weather": ("Kept model + game-day wind, temperature and precipitation (not kept yet)", "ladder_role"),
 }
 KEPT = "ladder_role"
 _PREGAME = ft.group_availability("pregame")
@@ -71,6 +72,7 @@ LADDER_SETUPS = {
     "ladder_expected": (model_features("pregame") + ft.GROUP_EXPECTED, "pregame"),
     "ladder_lines": (model_features("pregame") + ft.GROUP_LINES, "pregame"),
     "ladder_friday": (model_features("friday"), "friday"),
+    "ladder_weather": (model_features("pregame") + ft.GROUP_WEATHER, "pregame"),
 }
 
 
@@ -143,6 +145,10 @@ def predict_all(features: pd.DataFrame, checkpoint: CheckpointModel, family: str
         out["baseline_avail"] = (apply_availability(prob, p_active), mu * p_active)
     for name, (cols, mode) in LADDER_SETUPS.items():
         if name in variants:
+            missing = [column for column in cols if column not in train.columns]
+            if missing:
+                log.warning("%s skipped: %s not on the feature table. Re-run pipeline.features.", name, ", ".join(missing))
+                continue
             model = LadderModel(cols).fit(train, spec["column"])
             active = test[f"p_active_{mode}"].fillna(1.0).to_numpy()
             out[name] = (apply_availability(model.prob_grid(test, EVAL_GRID), active), model.mean(test) * active)
@@ -246,8 +252,22 @@ def calibration_figure(pooled: dict[str, dict[str, list]], names: list[str]) -> 
     return out
 
 
+def ready(features: pd.DataFrame, variants: list[str]) -> list[str]:
+    """Drop a variant whose columns are not on this feature table, so an older parquet still runs."""
+    kept = []
+    for name in variants:
+        setup = LADDER_SETUPS.get(name)
+        missing = [column for column in setup[0] if column not in features.columns] if setup else []
+        if missing:
+            log.warning("%s skipped: %s not on the feature table. Re-run pipeline.features.", name, ", ".join(missing))
+            continue
+        kept.append(name)
+    return kept
+
+
 def main(seasons: list[int], variants: list[str]) -> None:
     features = pd.read_parquet(ft.FEATURES_DIR / "player_game.parquet")
+    variants = ready(features, variants)
     checkpoint = CheckpointModel()
     scored = []
     pooled: dict[str, dict[str, list]] = {name: {"prob": [], "cleared": []} for name in variants}
