@@ -76,6 +76,63 @@ def test_a_bet_without_a_closing_price_is_skipped_not_priced():
     assert unpriced["moneyline"][0]["unpriced_skipped"] == 400
 
 
+def _game(game_id, kick, home, away, home_coach, away_coach, home_rest=7, away_rest=7,
+         location="Home", gametime="13:00", stadium="Home", season=2024):
+    return {"game_id": game_id, "kickoff_utc": pd.Timestamp(kick, tz="UTC"), "season": season,
+            "home_team": home, "away_team": away, "home_coach": home_coach, "away_coach": away_coach,
+            "home_rest": home_rest, "away_rest": away_rest, "location": location, "gametime": gametime,
+            "stadium": stadium}
+
+
+def test_schedule_flags_stay_out_of_the_margin_model():
+    assert set(gm.SCHEDULE_FEATURES).isdisjoint(gm.MARGIN_FEATURES)
+    assert set(gm.SCHEDULE_FEATURES).isdisjoint(gm.TOTAL_FEATURES)
+    games = pd.DataFrame([
+        _game("bye_home", "2024-10-06 17:00", "NYG", "DAL", "A", "B", home_rest=13),
+        _game("bye_away", "2024-10-06 17:00", "NYG", "DAL", "A", "B", away_rest=14),
+        _game("no_bye", "2024-10-06 17:00", "NYG", "DAL", "A", "B", home_rest=12, away_rest=12),
+        _game("both_bye", "2024-10-06 17:00", "NYG", "DAL", "A", "B", home_rest=14, away_rest=16),
+        _game("sea_early", "2024-10-06 17:00", "NYG", "SEA", "A", "B"),
+        _game("sea_late", "2024-10-06 20:00", "NYG", "SEA", "A", "B", gametime="16:05"),
+        _game("one_zone", "2024-10-06 17:00", "NYG", "DAL", "A", "B"),
+        _game("denver", "2024-10-06 17:00", "PHI", "DEN", "A", "B"),
+        _game("sea_chi", "2024-10-06 17:00", "CHI", "SEA", "A", "B"),
+        _game("east_to_west", "2024-10-06 17:00", "SEA", "CHI", "A", "B"),
+        _game("one_zone_mountains", "2024-10-06 17:00", "DEN", "SF", "A", "B"),
+        _game("london", "2024-10-06 13:30", "JAX", "SEA", "A", "B", location="Neutral",
+              gametime="09:30", stadium="Wembley Stadium"),
+        _game("open", "2024-09-08 17:00", "STL", "NYG", "Jeff Fisher", "B", season=2015),
+        _game("same_coach", "2016-09-12 17:00", "LA", "SF", "Jeff Fisher", "C", season=2016),
+        _game("chargers", "2016-09-11 17:00", "SD", "KC", "Mike McCoy", "D", season=2016),
+        _game("new_chargers", "2017-09-10 17:00", "LAC", "DEN", "Anthony Lynn", "E", season=2017),
+    ])
+    out = gm.add_schedule_flags(games).set_index("game_id")
+    assert out.loc["bye_home", "bye_diff"] == 1
+    assert out.loc["bye_away", "bye_diff"] == -1
+    assert out.loc["no_bye", "bye_diff"] == 0
+    assert out.loc["both_bye", "bye_diff"] == 0
+    assert out.loc["sea_early", "west_to_east_early"] == 1
+    assert out.loc["sea_late", "west_to_east_early"] == 0
+    assert out.loc["one_zone", "west_to_east_early"] == 0
+    assert out.loc["denver", "west_to_east_early"] == 1
+    assert out.loc["sea_chi", "west_to_east_early"] == 1
+    assert out.loc["east_to_west", "west_to_east_early"] == 0
+    assert out.loc["one_zone_mountains", "west_to_east_early"] == 0
+    assert out.loc["london", "west_to_east_early"] == 0
+    assert out.loc["open", "new_hc"] == 0
+    assert out.loc["same_coach", "new_hc"] == 0          # St. Louis to Los Angeles, same coach
+    assert out.loc["chargers", "new_hc"] == 0
+    assert out.loc["new_chargers", "new_hc"] == 1        # San Diego to Los Angeles, new coach
+    from ingest.stadiums import HOME_GROUNDS
+    zones = {"ARI": 2, "ATL": 0, "BAL": 0, "BUF": 0, "CAR": 0, "CHI": 1, "CIN": 0, "CLE": 0, "DAL": 1,
+             "DEN": 2, "DET": 0, "GB": 1, "HOU": 1, "IND": 0, "JAX": 0, "KC": 1, "LAC": 3, "LA": 3, "LV": 3,
+             "MIA": 0, "MIN": 1, "NE": 0, "NO": 1, "NYG": 0, "NYJ": 0, "OAK": 3, "PHI": 0, "PIT": 0, "SD": 3,
+             "SEA": 3, "SF": 3, "STL": 1, "TB": 0, "TEN": 1, "WAS": 0}
+    for team, _first, _last, _lat, lon in HOME_GROUNDS:
+        assert gm.zones_west_of_eastern(lon) == zones[team]
+    assert gm.zones_west_of_eastern(-0.28) is None
+
+
 def test_scoring_tells_a_model_with_real_information_from_one_without():
     blind = games_eval.beyond_the_line(scored_games(6000, model_knows_more=False))["margin"]
     assert blind["disagreement_ci95"][0] < 0 < blind["disagreement_ci95"][1]
