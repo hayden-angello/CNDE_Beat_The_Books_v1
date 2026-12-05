@@ -7,8 +7,9 @@ import pytest
 from ingest import LANDING
 from ingest.stadiums import coordinates
 from ingest.weather import download, request_dates, request_specs, response_name, save_response
-from pipeline.features import attach_weather
-from pipeline.silver import build_dim_game, build_fact_kickoff_weather
+from pipeline.features import GROUP_WEATHER, attach_weather, load_weather
+from pipeline.silver import SILVER, build_dim_game, build_fact_kickoff_weather
+from pipeline.yards import model_features
 
 
 def test_relocations_and_neutral_sites_use_the_ground_the_game_was_played_at():
@@ -102,13 +103,63 @@ def test_dim_game_keeps_coach_kickoff_and_stadium():
         assert out.loc[game_id, columns].tolist() == source.loc[game_id, columns].tolist()
 
 
-def test_a_dome_has_no_wind_and_an_outdoor_game_keeps_its_forecast():
-    cand = pd.DataFrame({"game_id": ["dome", "out", "missing"], "gsis_id": ["a", "b", "c"]})
-    games = pd.DataFrame({"game_id": ["dome", "out", "missing"], "roof": ["dome", "outdoors", "outdoors"]})
-    weather = pd.DataFrame({"game_id": ["dome", "out"], "temp_f": [10.0, 38.0], "wind_mph": [20.0, 18.0],
-                            "precip_mm": [1.0, 0.2]})
+def _player(game_id, targets=4.0, pass_rate=0.5):
+    return {"game_id": game_id, "targets_last8": targets, "team_pass_rate_last8": pass_rate}
+
+
+def test_weather_interactions_follow_the_windy_rule_and_leave_the_model():
+    cand = pd.DataFrame([
+        _player("dome"),
+        _player("closed"),
+        _player("open_roof"),
+        _player("gust_only"),
+        _player("gust_missing"),
+        _player("both_missing"),
+        _player("rain_only"),
+        _player("short"),
+        _player("exact"),
+        _player("no_forecast"),
+    ])
+    games = pd.DataFrame({
+        "game_id": cand["game_id"],
+        "roof": ["dome", "closed", "open", "outdoors", "outdoors", "outdoors", "outdoors", "outdoors", "outdoors",
+                 "outdoors"],
+    })
+    weather = pd.DataFrame({
+        "game_id": ["dome", "closed", "open_roof", "gust_only", "gust_missing", "both_missing", "rain_only",
+                    "short", "exact"],
+        "wind_mph": [20.0, 20.0, 16.0, None, 10.0, None, None, 14.9, 15.0],
+        "gust_mph": [40.0, None, None, 25.0, None, None, None, 24.9, None],
+        "precip_mm": [1.5, 1.5, 0.4, 0.0, 0.0, None, 2.0, 0.0, 0.0],
+    })
     got = attach_weather(cand, games, weather).set_index("game_id")
-    assert got.loc["dome", ["wind_mph", "precip_mm"]].tolist() == [0.0, 0.0]
-    assert pd.isna(got.loc["dome", "temp_f"])
-    assert got.loc["out", ["temp_f", "wind_mph", "precip_mm"]].tolist() == [38.0, 18.0, 0.2]
-    assert pd.isna(got.loc["missing", "wind_mph"])
+    assert list(GROUP_WEATHER) == ["windy_targets_last8", "precip_pass_rate_last8"]
+    assert set(GROUP_WEATHER).isdisjoint(model_features("pregame"))
+    assert set(GROUP_WEATHER).isdisjoint(model_features("friday"))
+    for column in ("wind_mph", "gust_mph", "precip_mm", "temp_f"):
+        assert column not in got.columns
+    assert got.loc["dome", GROUP_WEATHER].tolist() == [0.0, 0.0]
+    assert got.loc["closed", GROUP_WEATHER].tolist() == [0.0, 0.0]
+    assert got.loc["open_roof", "windy_targets_last8"] == 4.0          # 16 mph, missing gust does not block it
+    assert got.loc["open_roof", "precip_pass_rate_last8"] == pytest.approx(0.2)
+    assert got.loc["gust_only", "windy_targets_last8"] == 4.0          # gust of 25 sets the flag on its own
+    assert got.loc["gust_missing", "windy_targets_last8"] == 0.0       # 10 mph and a missing gust stays calm
+    assert got.loc["both_missing", GROUP_WEATHER].isna().all()
+    assert pd.isna(got.loc["rain_only", "windy_targets_last8"])
+    assert got.loc["rain_only", "precip_pass_rate_last8"] == pytest.approx(1.0)
+    assert got.loc["short", "windy_targets_last8"] == 0.0              # 14.9 and 24.9 are under both cuts
+    assert got.loc["exact", "windy_targets_last8"] == 4.0              # 15 mph sustained is windy
+    assert got.loc["no_forecast", GROUP_WEATHER].isna().all()
+
+
+@pytest.mark.skipif(not (SILVER / "fact_kickoff_weather.parquet").exists(),
+                    reason="silver kickoff weather has not been built")
+def test_the_lambeau_forecast_is_calm_and_a_dome_is_zero():
+    weather = load_weather()
+    cand = pd.DataFrame([_player("2021_14_CHI_GB", targets=8.0, pass_rate=0.6),
+                         _player("2018_01_SF_MIN", targets=8.0, pass_rate=0.6)])
+    games = pd.DataFrame({"game_id": cand["game_id"], "roof": ["outdoors", "dome"]})
+    got = attach_weather(cand, games, weather).set_index("game_id")
+    # 9.9 mph sustained, 19.5 mph gust, no precipitation: under both cuts.
+    assert got.loc["2021_14_CHI_GB", GROUP_WEATHER].tolist() == [0.0, 0.0]
+    assert got.loc["2018_01_SF_MIN", GROUP_WEATHER].tolist() == [0.0, 0.0]

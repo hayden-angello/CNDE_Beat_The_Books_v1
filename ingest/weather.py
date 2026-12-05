@@ -26,8 +26,6 @@ from ingest.stadiums import coordinates
 log = logging.getLogger("weather")
 
 RESPONSES = LANDING / "weather" / "responses"
-# The feature table still reads these names from the parquet silver will write. Landing does not.
-COLUMNS = ["temp_f", "wind_mph", "precip_mm"]
 HISTORY_URL = "https://historical-forecast-api.open-meteo.com/v1/forecast"
 LIVE_URL = "https://api.open-meteo.com/v1/forecast"
 HOURLY = "wind_speed_10m,wind_gusts_10m,precipitation"

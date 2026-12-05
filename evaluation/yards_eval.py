@@ -58,7 +58,7 @@ VARIANTS = {
     "ladder_expected": ("Kept model + expected yards from the player's chances (not kept)", "ladder_role"),
     "ladder_lines": ("Kept model + closing sportsbook spread and total (not kept)", "ladder_role"),
     "ladder_friday": ("Kept model without game-day inactives (Friday information)", "ladder_role"),
-    "ladder_weather": ("Kept model + game-day wind, temperature and precipitation (not kept yet)", "ladder_role"),
+    "ladder_weather": ("Kept model + windy targets and precipitation times pass rate (not kept yet)", "ladder_role"),
 }
 KEPT = "ladder_role"
 _PREGAME = ft.group_availability("pregame")
