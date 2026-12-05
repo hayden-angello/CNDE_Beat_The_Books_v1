@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from warehouse import REPORTS, STAGE_DIR, build, export, queries
+from warehouse import REPORTS, SQL_DIR, STAGE_DIR, build, export, queries
 from warehouse.engine import Warehouse, statements
 
 KICKOFF = pd.Timestamp("2026-09-13 17:00")
@@ -73,15 +73,17 @@ def league(tmp_path, monkeypatch):
         "away_team": ["AAA", "CCC"], "home_team": ["BBB", "BBB"], "away_score": [17.0, np.nan],
         "home_score": [20.0, np.nan], "result": [3.0, np.nan], "total": [37.0, np.nan], "home_win": [1.0, np.nan],
         "spread_line": [2.5, 1.0], "total_line": [44.5, 41.5], "home_moneyline": [-140.0, -115.0],
-        "away_moneyline": [120.0, -105.0], "vegas_home_prob": [0.57, 0.51], "away_rest": 7, "home_rest": 7,
-        "div_game": 0, "roof": "outdoors"})
+        "away_moneyline": [120.0, -105.0], "vegas_home_prob": [0.57, 0.51], "away_rest": 7,
+        "home_rest": [14, 7], "div_game": 0, "roof": "outdoors",
+        "home_coach": ["Old", "New"], "away_coach": ["A", "C"], "weekday": "Sunday", "gametime": "13:00",
+        "location": "Home", "stadium": "Nowhere"})
     rosters = pd.DataFrame(
         roster("00-1", "Traded Receiver", "AAA", range(1, 5)) + roster("00-1", "Traded Receiver", "AAA", [5], "CUT")
         + roster("00-1", "Traded Receiver", "CCC", [5, 6]) + roster("00-2", "Steady Receiver", "BBB", range(1, 7))
         + roster("00-4", "Healthy Scratch", "AAA", range(1, 7)) + roster("", "No Id", "AAA", [1]))
     tables = {
         "calendar_dates": pd.DataFrame({"calendar_date": pd.date_range("2026-09-01", "2026-10-31").date}),
-        "nfl_games": games, "nfl_rosters_weekly": rosters,
+        "nfl_games": games, "nfl_stadiums": export.nfl_stadiums(), "nfl_rosters_weekly": rosters,
         "nfl_player_stats": pd.DataFrame([stat_line("00-1", "AAA", "BBB", 80), stat_line("00-2", "BBB", "AAA", 40),
                                           stat_line("00-9", "AAA", "BBB", 12)]),
         "nfl_injuries": pd.DataFrame([{"season": 2026, "week": 1, "game_type": "REG", "team": "AAA", "gsis_id": "00-4",
@@ -121,6 +123,42 @@ def league(tmp_path, monkeypatch):
     loaded = build.load_raw(wh)
     steps = build.run_layers(wh, set(loaded))
     yield wh, steps
+    wh.close()
+
+
+def test_sql_schedule_flags_follow_the_hand_built_games(league):
+    wh, _ = league
+    flags = wh.query("SELECT game_id, bye_diff, west_to_east_early, new_hc, home_coach "
+                     "FROM mart.dim_game").set_index("game_id")
+    assert flags.loc[PLAYED, "bye_diff"] == 1 and flags.loc[PLAYED, "new_hc"] == 0
+    assert flags.loc[UPCOMING, "bye_diff"] == 0 and flags.loc[UPCOMING, "new_hc"] == 1
+    assert flags["west_to_east_early"].tolist() == [0, 0]
+    assert flags.loc[UPCOMING, "home_coach"] == "New"
+
+
+@pytest.mark.skipif(not (STAGE_DIR / "model_game_features.parquet").exists()
+                    or not (STAGE_DIR / "kickoff_weather.parquet").exists(),
+                    reason="weather and schedule stage files not built")
+def test_sql_schedule_flags_match_python_on_the_real_schedule(tmp_path):
+    from warehouse.engine import Warehouse
+
+    wh = Warehouse("duckdb", tmp_path / "flags.duckdb")
+    export.calendar_dates().to_parquet(tmp_path / "calendar_dates.parquet", index=False)
+    for name in ("nfl_games", "nfl_stadiums", "kickoff_weather", "model_game_features"):
+        wh.load_raw(name, STAGE_DIR / f"{name}.parquet")
+    wh.load_raw("calendar_dates", tmp_path / "calendar_dates.parquet")
+    for filename in ("01_dim_team.sql", "02_dim_date.sql", "03_dim_game.sql", "18_fact_kickoff_weather.sql"):
+        wh.run((SQL_DIR / "mart" / filename).read_text(encoding="utf-8"))
+    sql = wh.query("SELECT game_id, bye_diff, west_to_east_early, new_hc FROM mart.dim_game")
+    pandas_flags = pd.read_parquet(STAGE_DIR / "model_game_features.parquet")
+    both = pandas_flags.merge(sql, on="game_id", suffixes=("_py", "_sql"))
+    assert len(both) == len(pandas_flags) == 3300
+    for column in ("bye_diff", "west_to_east_early", "new_hc"):
+        assert (both[f"{column}_py"] - both[f"{column}_sql"]).abs().sum() == 0, column
+    assert wh.scalar("SELECT COUNT(*) FROM mart.fact_kickoff_weather") == 2446
+    lambeau = wh.query("SELECT wind_mph, gust_mph, precip_mm FROM mart.fact_kickoff_weather "
+                       "WHERE game_id = '2021_14_CHI_GB'").iloc[0]
+    assert lambeau.tolist() == [9.9, 19.5, 0.0]
     wh.close()
 
 
