@@ -142,7 +142,11 @@ reads and writes it. For local work you can download it with
   table against the manifests: for each complete day, its rows should equal the manifests' events. All three
   do since the Dec 4 repair of the NFL posts (#27).
   - `COPY_HISTORY` shows it sooner: a file whose status is not `Loaded`, or an `ERROR_COUNT` above 0, is a
-    skipped row. Nothing checks this on a schedule yet.
+    skipped row. The reconciliation reads it on every Snowflake build (`stream_checks` in `warehouse/check.py`,
+    three checks under "Live stream parts to RAW"), once the refresh job is redeployed with it.
+  - A skipped row turns the run red, and keeps it red for 13 days (as far back as Snowflake's history goes).
+    Fix the load, insert the skipped rows as #27 did, then move `STREAM_LOADS_COUNTED_FROM` in that file to the
+    time of the repair.
 - **A raw stream table can hold the same event twice.** The capture re-delivers a few events around a
   reconnect (17,995 of the 4.67 million NFL rows on Dec 4, nearly all deletions). The rows match the files, and
   staging keeps one of each, so count posts in `stg`, not in `raw`.
