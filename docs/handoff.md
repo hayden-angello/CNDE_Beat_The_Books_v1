@@ -139,8 +139,13 @@ reads and writes it. For local work you can download it with
   - The raw firehose re-reads its open part after a dropped connection: 8 times in its first 14.5 hours, so at
     most about 0.6% of its bytes are repeats.
 - **The stream loads skip a row that fails to parse** (`ON_ERROR = CONTINUE`), without a word. Check a stream
-  table against the manifests: for each complete day, its rows should equal the manifests' events. Kalshi
-  quotes and trades do; NFL posts did not until the #24 repair (below).
+  table against the manifests: for each complete day, its rows should equal the manifests' events. All three
+  do since the Dec 4 repair of the NFL posts (#27).
+  - `COPY_HISTORY` shows it sooner: a file whose status is not `Loaded`, or an `ERROR_COUNT` above 0, is a
+    skipped row. Nothing checks this on a schedule yet.
+- **A raw stream table can hold the same event twice.** The capture re-delivers a few events around a
+  reconnect (17,995 of the 4.67 million NFL rows on Dec 4, nearly all deletions). The rows match the files, and
+  staging keeps one of each, so count posts in `stg`, not in `raw`.
 - **Cloud Shell's link to Cloud Storage is slow** and times out on big reads. Run heavy reads as a Cloud Run
   job instead, e.g.
   `gcloud run jobs execute mvm-refresh --region us-east1 --wait --args=-m,<module>,<args...>`. Write `--args`
@@ -155,29 +160,27 @@ reads and writes it. For local work you can download it with
 **The live list is the GitHub issues** under the milestone "Final submission (Dec 11)". Assign yourself before
 starting and close the issue when it's done. As of Dec 4 (after PRs #22 to #25 merged):
 
-1. **#27 Apply the NFL-posts repair in Snowflake.** PR #24 is merged, but Snowflake still runs the old
-   procedure: 49,458 posts with no language set were skipped through Dec 3. Run the PR's steps as `MVM_LOADER`.
-2. **#8 Sunday Dec 6:** the 9:00 board and 11:00 closing runs, using "Testing the closing-run board" below.
+1. **#8 Sunday Dec 6:** the 9:00 board and 11:00 closing runs, using "Testing the closing-run board" below.
    Every Dec 6 board should be `friday` only.
-3. **#29 Map the 29 new Kalshi quote series into `dim_market`.** Their quotes have `market_key` -1; the
+2. **#29 Map the 29 new Kalshi quote series into `dim_market`.** Their quotes have `market_key` -1; the
    market details are already in `landing/kalshi_market_details/`.
-4. **#7 Tone vs. price:** extend `sql/analysis/buzz_vs_price.sql` with `avg_sentiment` from `mart.fact_team_buzz`.
-5. **#28 Kalshi trade tape:** one finding or chart from `sql/analysis/kalshi_trade_flow.sql`.
-6. **#30 Final numbers after Monday Dec 7:** re-copy `reports/snowflake/`, re-run the stream profile and
+3. **#7 Tone vs. price:** extend `sql/analysis/buzz_vs_price.sql` with `avg_sentiment` from `mart.fact_team_buzz`.
+4. **#28 Kalshi trade tape:** one finding or chart from `sql/analysis/kalshi_trade_flow.sql`.
+5. **#30 Final numbers after Monday Dec 7:** re-copy `reports/snowflake/`, re-run the stream profile and
    `eda.profile`, fix "3.7 million posts" in `reports/eda.md` and slide 7 (471,030 through Dec 3), regenerate
    `reports/market_eval.json`, time the slow dashboard queries, redeploy the dashboard.
-7. **#10 Slides, demo script, recording:** `slides_outline.md` and `slides/build_deck.py`. Everyone speaks.
-8. **#11 Submission package:**
+6. **#10 Slides, demo script, recording:** `slides_outline.md` and `slides/build_deck.py`. Everyone speaks.
+7. **#11 Submission package:**
    - make the zip from a clean clone (no `.env`, `data/` or `landing/`);
    - run a secrets scan;
    - finish the final README;
    - keep Bluesky account IDs out.
-9. **Optional, if time allows:**
+8. **Optional, if time allows:**
     - #31 process a slice of the raw firehose, so the biggest stream is used and not only stored;
     - #26 tidy up code nothing runs (agree as a team first; do it before the zip);
     - Bluesky accounts, step 2: line player mentions up against Kalshi price moves, after tightening the name
       matching (common-word surnames such as "Kaelon Black" are in the scan's top 10).
-10. **After grading:** `bash cloud/deploy.sh teardown` (Hayden decides when). The Snowflake trial ends around
+9. **After grading:** `bash cloud/deploy.sh teardown` (Hayden decides when). The Snowflake trial ends around
     Dec 25.
 
 Done or dropped:
@@ -185,6 +188,7 @@ Done or dropped:
   - #2 Cloud SQL to Snowflake, end to end (PR #23; verified Dec 4, 64 checks passed, 0 skipped);
   - #3 the stream re-measure;
   - #4 the timed full-stream query (PR #22, `reports/firehose_volume.md`);
+  - #27 the NFL-posts repair in Snowflake (Dec 4: 52,206 posts restored, every day equals the manifests);
   - #5 the player scan (a go);
   - #6 the Snowflake reports;
   - the capture of all 32 series and of trades;
@@ -205,11 +209,11 @@ Who is picking up what. Replace an entry when it is done; the history goes in th
 ### Aidan (from Dec 4)
 
 Owner on the Google Cloud project since Dec 2, so he deploys his own merged changes. Done since Dec 3: the
-capture shutdown fix, the trade stream, the timed query (#4), and PRs #22 to #25 (merged Dec 4). Picking up:
+capture shutdown fix, the trade stream, the timed query (#4), PRs #22 to #25 (merged Dec 4), and the NFL-posts
+repair in Snowflake (#27). Picking up:
 
-1. Apply the NFL-posts repair in Snowflake (#27): section 5, item 1.
-2. Map the 29 new quote series (#29): section 5, item 3.
-3. Optional: process a slice of the raw firehose (#31).
+1. Map the 29 new quote series (#29): section 5, item 2.
+2. Optional: process a slice of the raw firehose (#31).
 
 (#2 was deployed and verified by Hayden's Claude on Dec 4.)
 
@@ -519,3 +523,20 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     `run grade` (`mvm-refresh-btjrd`, 7 min, no failed steps). `oltp.load` ok in 3 s; reconciliation 64 passed,
     0 failed, 0 skipped; store = Snowflake on 2,667 quotes, 89,260.5 quoted lines, 1,726 picks and 0 tracked.
     The pick-tracking demo moved to #10.
+- **Dec 4, 19:40 UTC (Aidan's Claude): #27 applied. Snowflake now holds every NFL post that landed.**
+  - As `MVM_LOADER`: paused `LOAD_STREAMS_EVERY_30_MIN` (no run was in flight), replaced `LOAD_STREAMS` with the
+    version in `sql/snowflake/stream_ingest.sql`, ran the repair `INSERT` once, called the procedure, and
+    resumed the task. The pause lasted under 3 minutes; the manual call stood in for the one run it skipped.
+  - The repair inserted **52,206 posts**: the 49,458 through Dec 3 and 2,748 from Dec 4.
+    `RAW.STREAM_BLUESKY_NFL` went from 4,610,129 to 4,662,335 rows.
+  - **Checks:**
+    - each of the 17 complete days (Nov 17 to Dec 3) now equals the manifests: 4,244,950 rows, 4,244,950 events;
+    - Dec 4, file by file against the bucket: 234 parts, 422,037 rows on both sides, no part differs;
+    - the first load with the new procedure read 6 files with 0 rows skipped. In the 24 hours before, 278 of
+      279 files had loaded with rows skipped (3,499 rows).
+  - `stg.bluesky_nfl_posts` is a view, so it has the posts now: 481,818 after deletions. `mart.fact_team_buzz`
+    and the tone numbers pick them up at the next refresh run (Sunday 9:00 CT unless someone runs one).
+  - Not a problem, but it looks like one: 17,995 rows in the raw table repeat an event already there (995 posts,
+    17,000 deletions). They are in the files too; see section 4.
+  - Still open: nothing checks on a schedule that a load skipped no rows. `ON_ERROR = CONTINUE` stays, so the
+    next malformed field would be skipped the same quiet way.

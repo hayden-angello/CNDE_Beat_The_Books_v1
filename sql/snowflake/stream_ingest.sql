@@ -75,6 +75,7 @@ ALTER TASK LOAD_STREAMS_EVERY_30_MIN RESUME;
 -- November 17 to December 3, about one team-naming post in ten. COPY never re-reads a file it has loaded, so
 -- insert the skipped rows from the parts already in the table. Run it between suspending and resuming the task,
 -- after replacing the procedure above, then check each day's rows against the manifests' events.
+-- Run on the team's warehouse on December 4 (52,206 rows with that day's); do not run it there again.
 -- ALTER TASK LOAD_STREAMS_EVERY_30_MIN SUSPEND;
 -- INSERT INTO STREAM_BLUESKY_NFL (TIME_US, DID, RKEY, OPERATION, CREATED_AT, TEXT, TEAMS, LANGS, IS_REPLY, _PART, SENTIMENT)
 -- SELECT $1:time_us::NUMBER, $1:did::VARCHAR, $1:rkey::VARCHAR, $1:operation::VARCHAR, $1:created_at::VARCHAR,
