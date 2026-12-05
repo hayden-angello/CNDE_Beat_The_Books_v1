@@ -2,10 +2,12 @@
 import json
 
 import pandas as pd
+import pytest
 
 from ingest.stadiums import coordinates
-from ingest.weather import download, request_dates, request_specs, save_response
+from ingest.weather import download, request_dates, request_specs, response_name, save_response
 from pipeline.features import attach_weather
+from pipeline.silver import build_fact_kickoff_weather
 
 
 def test_relocations_and_neutral_sites_use_the_ground_the_game_was_played_at():
@@ -56,6 +58,30 @@ def test_a_failed_refresh_does_not_replace_a_stored_response(tmp_path):
     written, skipped = download(specs, lambda *args: None, tmp_path)
     assert (written, skipped) == (0, 1)
     assert json.loads(path.read_text())["hourly"]["wind_speed_10m"] == [9.9]
+
+
+def test_silver_keeps_the_three_hour_window_and_leaves_a_missing_gust_missing(tmp_path):
+    now = pd.Timestamp("2026-12-05 18:00", tz="UTC")
+    games = pd.DataFrame([
+        {"game_id": "windy", "season": 2024, "home_team": "GB", "stadium": "Lambeau Field",
+         "kickoff_utc": pd.Timestamp("2024-12-15 18:20", tz="UTC")},
+        {"game_id": "old", "season": 2017, "home_team": "GB", "stadium": "Lambeau Field",
+         "kickoff_utc": pd.Timestamp("2017-12-03 18:00", tz="UTC")},
+    ])
+    lat, lon = coordinates("GB", 2024)
+    name = response_name(lat, lon, 2024, live=False)
+    save_response(tmp_path / name, {"hourly": {
+        "time": ["2024-12-15T18:00", "2024-12-15T19:00", "2024-12-15T20:00"],
+        "wind_speed_10m": [10.0, 16.0, 12.0],
+        "wind_gusts_10m": [None, None, None],
+        "precipitation": [0.1, 0.2, None],
+    }})
+    out = build_fact_kickoff_weather(games, tmp_path, now).set_index("game_id")
+    assert "old" not in out.index
+    assert out.loc["windy", "wind_mph"] == 16.0
+    assert out.loc["windy", "precip_mm"] == pytest.approx(0.3)
+    assert out.loc["windy", "hours_returned"] == 3
+    assert pd.isna(out.loc["windy", "gust_mph"])
 
 
 def test_a_dome_has_no_wind_and_an_outdoor_game_keeps_its_forecast():
