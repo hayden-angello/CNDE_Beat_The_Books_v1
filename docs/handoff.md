@@ -642,3 +642,24 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - #39: PR #43 keeps `fact_kickoff_weather` in the warehouse when no forecast is stored. Not deployed;
     production already has the table.
   - #33 (stream-load check) is rebased onto `main` locally and passes (35 passed, 1 skipped). Not pushed yet.
+- **Dec 6 afternoon (Hayden's Claude): #34 merged and deployed; a Snowflake-only bug in it fixed (#44); #8 and #29 closed.**
+  - **Sunday (#8):** the 9:00 `board` (`mvm-refresh-8fkb5`) and the 11:00 and 14:00 `close` runs succeeded. Every Dec 6
+    board is `friday` only (884, 902 and 418 picks); the 11:00 board was priced at 11:02 CT, before the noon games.
+  - **#34 review:** clean merge with #33; full suite 132 passed, 6 skipped. The only 3 failures also fail on `main`
+    (a local warehouse from before Dec 5). Approved and merged.
+  - **#34 deploy, Snowflake:** checked that the live `LOAD_STREAMS` matched `main` before #34, then ran only its
+    `CREATE TABLE STREAM_KALSHI_MARKET_DETAILS` and `CREATE OR REPLACE PROCEDURE LOAD_STREAMS` as `MVM_LOADER`.
+    The 14:42 CT task loaded 1,292,453 details rows.
+  - **#34 deploy, refresh job:** redeployed from `7b4a63c` (this also took #33 and #43 live). The check run
+    `mvm-refresh-8ljhp` **failed in `warehouse.build`**: Snowflake sized `'backfill' AS source` to VARCHAR(8), so 05b's
+    `'live_capture'` did not fit. DuckDB ignores VARCHAR lengths, so no test saw it. The board and grading steps ran;
+    Snowflake kept the 14:00 tables. **PR #44** casts the literal and adds a test that a mart table built with
+    `CREATE ... AS` and later inserted into has no bare text literal column. Redeployed from `c3aa391`.
+  - **Verified:** `grade` run `mvm-refresh-b2cml` succeeded. Reconciliation 76 passed, 0 failed, 0 skipped.
+    `FACT_LIVE_QUOTE`: 0 of 297,175,619 quotes without a market (168,146,901 before). `DIM_MARKET`: 47,933
+    backfilled and 11,326 live-capture markets, all matched to a game.
+  - **#40:** the weather docs and the Open-Meteo credit (README, slides outline, this file, the dashboard caption).
+    The dashboard shows the credit after its next deploy (`bash cloud/deploy.sh app`).
+  - **Lesson:** a SQL change that writes to Snowflake needs one real Snowflake build before it counts as done.
+    DuckDB accepts things Snowflake rejects.
+
