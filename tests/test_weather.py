@@ -108,7 +108,7 @@ def _player(game_id, targets=4.0, pass_rate=0.5):
     return {"game_id": game_id, "targets_last8": targets, "team_pass_rate_last8": pass_rate}
 
 
-def test_weather_interactions_follow_the_windy_rule_and_are_model_columns():
+def test_weather_interactions_follow_the_windy_rule_and_leave_the_model():
     cand = pd.DataFrame([
         _player("dome"),
         _player("closed"),
@@ -135,8 +135,8 @@ def test_weather_interactions_follow_the_windy_rule_and_are_model_columns():
     })
     got = attach_weather(cand, games, weather).set_index("game_id")
     assert list(GROUP_WEATHER) == ["windy_targets_last8", "precip_pass_rate_last8"]
-    assert set(GROUP_WEATHER) <= set(model_features("pregame"))
-    assert set(GROUP_WEATHER) <= set(model_features("friday"))
+    assert set(GROUP_WEATHER).isdisjoint(model_features("pregame"))
+    assert set(GROUP_WEATHER).isdisjoint(model_features("friday"))
     for column in ("wind_mph", "gust_mph", "precip_mm", "temp_f"):
         assert column not in got.columns
     assert got.loc["dome", GROUP_WEATHER].tolist() == [0.0, 0.0]

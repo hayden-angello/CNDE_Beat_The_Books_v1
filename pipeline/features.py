@@ -15,9 +15,9 @@ Two information sets are carried side by side:
 Weather comes from data/silver/fact_kickoff_weather.parquet: the max sustained wind, the max
 gust, and the precipitation over the kickoff hour and the next two. A dome or closed roof
 stores those as zero. The table keeps two interactions, a windy flag times targets_last8 and
-precipitation times the team's last-8 pass rate. Raw wind and temperature stay off the table.
-Both interactions are columns of the yardage model. On 2018-2026 the full-sample and outdoor
-intervals include zero; the columns are there so the forecast is part of the record.
+precipitation times the team's last-8 pass rate. Raw wind and temperature stay off the table,
+and neither interaction is in the model until evaluation.yards_eval says it lowers error. On
+2018-2026 it did not: the full-sample and windy outdoor intervals both include zero.
 """
 from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
 
@@ -74,7 +74,7 @@ GROUP_LINES = ["implied_total", "team_spread", "total_line"]  # closing sportsbo
 GROUP_ROLE = ["depth_rank", "draft_number", "years_exp"]  # current role, for players whose history is thin or stale
 GROUP_EXPECTED = ([f"{c}_last{w}" for c in EXPECTED_COLS for w in WINDOWS]
                   + ["rec_yards_over_exp_last8", "rush_yards_over_exp_last8"])  # opportunity vs. what was made of it
-# Kickoff forecast interactions. Columns of the yardage model; see model_features.
+# Kickoff forecast interactions. Not in model_features until yards_eval keeps them.
 WINDY_SUSTAINED_MPH = 15
 WINDY_GUST_MPH = 25
 GROUP_WEATHER = ["windy_targets_last8", "precip_pass_rate_last8"]
