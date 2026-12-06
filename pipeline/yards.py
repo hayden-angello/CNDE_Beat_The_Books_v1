@@ -31,10 +31,13 @@ def model_features(mode: str = "pregame") -> list[str]:
     availability, team/opponent context and current role (depth chart, draft position) each
     lowered error and stay. Closing sportsbook lines (features.GROUP_LINES) lowered it by well
     under half a percent and are left out, which also keeps this a model built from public
-    stats only and usable before the closing line exists.
+    stats only and usable before the closing line exists. The game-day forecast
+    (features.GROUP_WEATHER) was scored on 2018-2026. The full-sample and outdoor intervals
+    both include zero, so those two columns are here as part of the record: windy targets
+    and precipitation times the team's pass rate. A dome or a closed roof is zero.
     """
     return (ft.GROUP_BASE + ft.GROUP_USAGE + ft.group_availability(mode) + ft.GROUP_CONTEXT
-            + ft.GROUP_ROLE)
+            + ft.GROUP_ROLE + ft.GROUP_WEATHER)
 
 
 class LadderModel:

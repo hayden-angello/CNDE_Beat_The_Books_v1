@@ -147,7 +147,8 @@ JOBS
     gcloud run jobs execute mvm-player-scan --project "$GCP_PROJECT" --region "$REGION" --wait --tasks 1 \
       --args="-m,stream.player_scan,summarize,--out,${OUT}"
     gcloud storage cat "${OUT}/summary/bluesky_player_scan.md" ;;
-  run)      # run the refresh now: cloud/deploy.sh run board|close|full|grade
+  run)      # run the refresh now: cloud/deploy.sh run board|close|rebuild|grade|full
+            # rebuild reloads Snowflake from the lake and does not call Kalshi. full does.
     gcloud run jobs execute mvm-refresh --project "$GCP_PROJECT" --region "$REGION" \
       --args "cloud/refresh.py,--mode,${2:-board}" ;;
   status)   # one look at everything that runs (no bucket size: listing 100k+ objects takes minutes): capture revision, recent refresh runs, timers, today's parts
