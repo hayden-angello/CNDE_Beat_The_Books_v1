@@ -222,7 +222,8 @@ def pipeline_tab() -> None:
         tiles[3].metric("Skipped", recon["skipped"])
     st.markdown("**Kickoff forecast**")
     st.caption("One row per game the forecast file covers. Wind is the max sustained speed, gust the max gust, "
-               "and precipitation the total over the kickoff hour and the next two. A dome is not zeroed here.")
+               "and precipitation the total over the kickoff hour and the next two. A dome is not zeroed here. "
+               "[Weather data by Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).")
     forecast = run_named("kickoff_weather")
     if forecast is None or forecast.empty:
         st.info("No kickoff forecast has been loaded yet.")

@@ -47,6 +47,7 @@ ADSP 31011 Cloud Native Data Engineering. Aidan Long, Alex Beste, Nisshanth Peru
 | Bluesky | The full public social stream, live | 504M events, 304 GB raw in 14.5 days (~400/s) |
 | nflverse | Box scores, rosters, injuries, schedules, 2015 on | 86 files, 281 MB |
 | The Odds API | Sportsbook player props | ~480 prices per game per pull, 500 free credits a month |
+| Open-Meteo | Kickoff forecast at each stadium (credit: Weather data by Open-Meteo.com, CC BY 4.0) | 2,450 games since 2018 |
 
 - **Big data:** about 350 GB captured in the first two weeks (304 GB Bluesky + 43 GB Kalshi), heading for ~500 GB by Dec 11, far past one laptop.
   Snowflake reads it in place instead of copying it.
