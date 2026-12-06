@@ -6,7 +6,7 @@ import pytest
 
 from ingest import LANDING
 from ingest.stadiums import coordinates
-from ingest.weather import download, request_dates, request_specs, response_name, save_response
+from ingest.weather import download, request_dates, request_specs, response_name, save_response, stored_through
 from evaluation.yards_eval import weather_decision
 from pipeline.features import GROUP_WEATHER, attach_weather, load_weather, windy_outdoor_games
 from pipeline.silver import SILVER, build_dim_game, build_fact_kickoff_weather
@@ -51,16 +51,67 @@ def test_past_games_use_the_archive_and_a_later_kickoff_uses_the_live_forecast()
     assert chi["start"] <= "2026-12-06" and chi["end"] >= "2026-12-07"
 
 
-def test_a_failed_refresh_does_not_replace_a_stored_response(tmp_path):
-    specs = request_specs(pd.DataFrame([
-        {"game_id": "played", "season": 2024, "home_team": "GB", "stadium": "Lambeau Field",
-         "kickoff_utc": pd.Timestamp("2024-12-15 18:00", tz="UTC")},
-    ]), pd.Timestamp("2026-12-05", tz="UTC"))
+def _day(date, wind=9.9):
+    """An archive body with every hour of one UTC date."""
+    hours = [f"{date}T{hour:02d}:00" for hour in range(24)]
+    return {"hourly": {"time": hours, "wind_speed_10m": [wind] * 24, "wind_gusts_10m": [None] * 24,
+                       "precipitation": [0.0] * 24}}
+
+
+def _lambeau(*kickoffs):
+    return pd.DataFrame([{"game_id": f"game{number}", "season": 2026, "home_team": "GB", "stadium": "Lambeau Field",
+                          "kickoff_utc": pd.Timestamp(kickoff, tz="UTC")} for number, kickoff in enumerate(kickoffs)])
+
+
+def test_a_stored_season_file_is_kept_and_a_failed_refresh_does_not_replace_it(tmp_path):
+    specs = request_specs(_lambeau("2026-11-29 18:00"), pd.Timestamp("2026-12-05", tz="UTC"))
     path = tmp_path / specs["name"].item()
-    save_response(path, {"hourly": {"wind_speed_10m": [9.9]}})
-    written, skipped = download(specs, lambda *args: None, tmp_path)
-    assert (written, skipped) == (0, 1)
-    assert json.loads(path.read_text())["hourly"]["wind_speed_10m"] == [9.9]
+    save_response(path, _day("2026-11-29"))
+    assert stored_through(path) == "2026-11-29T23:00"
+
+    def unexpected(*args):
+        raise AssertionError("a file that reaches the end of the request is not fetched again")
+
+    assert download(specs, unexpected, tmp_path) == (0, 1)
+    # A later home game has been played and the pull for it fails: the stored file stays as it was.
+    later = request_specs(_lambeau("2026-11-29 18:00", "2026-12-06 18:00"), pd.Timestamp("2026-12-07", tz="UTC"))
+    assert download(later, lambda *args: None, tmp_path) == (0, 0)
+    assert stored_through(path) == "2026-11-29T23:00"
+
+
+def test_a_season_file_that_stops_before_a_played_game_is_pulled_again(tmp_path):
+    # The file was stored after the Nov 29 home game. The Dec 6 home game has now been played.
+    games = _lambeau("2026-11-29 18:00", "2026-12-06 18:00")
+    lat, lon = coordinates("GB", 2026)
+    path = tmp_path / response_name(lat, lon, 2026, live=False)
+    save_response(path, _day("2026-11-29"))
+    now = pd.Timestamp("2026-12-07 12:00", tz="UTC")
+    assert "game1" not in set(build_fact_kickoff_weather(games, tmp_path, now)["game_id"])
+
+    asked = []
+
+    def fetch(lat, lon, start, end, live):
+        asked.append((start, end, live))
+        return _day("2026-12-06", wind=21.0)
+
+    assert download(request_specs(games, now), fetch, tmp_path) == (1, 0)
+    assert asked == [("2026-11-29", "2026-12-06", False)]
+    weather = build_fact_kickoff_weather(games, tmp_path, now).set_index("game_id")
+    assert weather.loc["game1", "wind_mph"] == 21.0
+    assert download(request_specs(games, now), fetch, tmp_path) == (0, 1)  # now it reaches the end, so it is kept
+
+
+def test_a_stored_file_with_no_wind_in_its_last_hours_is_pulled_again(tmp_path):
+    specs = request_specs(_lambeau("2026-11-29 18:00"), pd.Timestamp("2026-12-05", tz="UTC"))
+    path = tmp_path / specs["name"].item()
+    body = _day("2026-11-29")
+    body["hourly"]["wind_speed_10m"][20:] = [None] * 4
+    save_response(path, body)
+    assert stored_through(path) == "2026-11-29T19:00"
+    assert download(specs, lambda *args: _day("2026-11-29"), tmp_path) == (1, 0)
+    path.write_text("{not json", encoding="utf-8")
+    assert stored_through(path) is None
+    assert download(specs, lambda *args: _day("2026-11-29"), tmp_path) == (1, 0)
 
 
 def test_silver_keeps_the_three_hour_window_and_leaves_a_missing_gust_missing(tmp_path):
