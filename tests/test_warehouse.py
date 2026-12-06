@@ -113,6 +113,8 @@ def league(tmp_path, monkeypatch):
         "board_picks": pd.DataFrame([pick(PLAYED, "00-1", 60.5, "over", 120), pick(PLAYED, "00-1", 80.0, "under", -110),
                                      pick(PLAYED, "00-2", 45.5, "over", -110), pick(PLAYED, "00-4", 20.5, "under", -110),
                                      pick(UPCOMING, "00-1", 60.5, "under", -110)]),
+        "kickoff_weather": pd.DataFrame({"game_id": [PLAYED], "wind_mph": [9.9], "gust_mph": [19.5],
+                                         "precip_mm": [0.0], "hours_returned": [3]}),
     }
     stage = tmp_path / "stage"
     stage.mkdir()
@@ -235,6 +237,14 @@ def test_a_query_whose_source_is_not_collected_says_so(league):
     wh.run("DROP TABLE raw.odds_quotes")
     with pytest.raises(LookupError, match="odds_quotes"):
         queries.run(wh, "book_disagreement")
+
+
+def test_the_kickoff_forecast_is_a_warehouse_table(league):
+    wh, _ = league
+    profile = queries.run(wh, "data_profile").set_index("table_name")
+    assert profile.loc["fact_kickoff_weather", "row_count"] == 1
+    forecast = queries.run(wh, "kickoff_weather").set_index("game_id")
+    assert forecast.loc[PLAYED, ["wind_mph", "gust_mph", "precip_mm", "hours_returned"]].tolist() == [9.9, 19.5, 0.0, 3]
 
 
 def test_every_analysis_query_runs_and_states_its_question(league):
