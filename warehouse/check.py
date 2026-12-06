@@ -33,7 +33,7 @@ GOLD = REPO_ROOT / "data" / "gold"
 TOLERANCE = 1e-9
 # raw table -> a column whose total must survive the load
 TOTALS = {"kalshi_candles": "volume", "nfl_player_stats": "receiving_yards", "kalshi_markets": "threshold",
-          "nfl_games": "total", "odds_quotes": "line", "board_picks": "edge"}
+          "nfl_games": "total", "odds_quotes": "line", "board_picks": "edge", "kickoff_weather": "precip_mm"}
 # mart table -> the columns that identify one row (its grain)
 GRAINS = {"mart.dim_team": ["team_key"], "mart.dim_date": ["date_key"], "mart.dim_game": ["game_key"],
           "mart.dim_player": ["player_key"], "mart.dim_market": ["market_key"],
@@ -194,6 +194,20 @@ def python_checks(wh: Warehouse, checks: Checks) -> None:
                         "SQL by a fixed rule, so they are compared separately")
     else:
         checks.skip("python", "player versions vs pandas Silver", "data/silver is not on this machine")
+    if "model_game_features" in tables(wh, "raw") and "dim_game" in tables(wh, "mart"):
+        sql = wh.query("SELECT game_id, bye_diff, west_to_east_early, new_hc FROM mart.dim_game")
+        pandas_flags = wh.query("SELECT game_id, bye_diff, west_to_east_early, new_hc FROM raw.model_game_features")
+        both = pandas_flags.merge(sql, on="game_id", suffixes=("_py", "_sql"))
+        checks.add("python", "schedule flags: every Python game is in dim_game", len(pandas_flags), len(both))
+        for column in ("bye_diff", "west_to_east_early", "new_hc"):
+            gap = int((both[f"{column}_py"] - both[f"{column}_sql"]).abs().sum())
+            checks.add("python", f"schedule flags: games where SQL {column} differs from Python", 0, gap)
+    else:
+        checks.skip("python", "schedule flags vs pandas", "model_game_features is not loaded")
+    if "fact_kickoff_weather" in tables(wh, "mart"):
+        checks.add("python", "kickoff weather: every forecast row joins a game",
+                   int(wh.scalar("SELECT COUNT(*) FROM raw.kickoff_weather")),
+                   int(wh.scalar("SELECT COUNT(*) FROM mart.fact_kickoff_weather")))
 
 
 def oltp_checks(wh: Warehouse, checks: Checks) -> None:

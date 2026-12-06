@@ -38,22 +38,24 @@ SKIP = ("data/warehouse.duckdb", "data/warehouse_stage/")  # rebuilt every run, 
 log = logging.getLogger("refresh")
 
 NFLVERSE = ["-m", "ingest.nflverse"]  # re-downloads the current season, skips the rest
+WEATHER = ["-m", "ingest.weather"]  # game-day forecast at each kickoff; a failure leaves the previous file
 ODDS = ["-m", "ingest.odds_api", "props"]
 STEPS = {
     "grade": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.odds"]],
-    "board": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.features"],
+    # the forecast is pulled before silver, so this run's feature table and warehouse see it
+    "board": [NFLVERSE, WEATHER, ["-m", "pipeline.silver"], ["-m", "pipeline.features"],
               ODDS + ["--max-credits", "80"], ["-m", "pipeline.odds"], ["-m", "pipeline.board"]],
     # the board is rebuilt here too, so the last board before kickoff has the latest injury report and
     # the closing prices, and notices players a book has taken down since the morning
-    "close": [NFLVERSE, ODDS + ["--hours", "3", "--max-credits", "40"], ["-m", "pipeline.odds"],
+    "close": [NFLVERSE, WEATHER, ODDS + ["--hours", "3", "--max-credits", "40"], ["-m", "pipeline.odds"],
               ["-m", "pipeline.board"]],
-    "rebuild": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.odds"], ["-m", "pipeline.gold"],
-                ["-m", "pipeline.features"],
+    "rebuild": [NFLVERSE, WEATHER, ["-m", "pipeline.silver"], ["-m", "pipeline.odds"],
+                ["-m", "pipeline.gold"], ["-m", "pipeline.features"],
                 ["-m", "pipeline.results"]],
     "full": [NFLVERSE, ["-m", "ingest.kalshi_backfill", "markets"],
              ["-m", "ingest.kalshi_backfill", "candles", "--tier", "historical", "--workers", "4"],
              ["-m", "ingest.kalshi_backfill", "candles", "--tier", "live", "--workers", "4"],
-             ["-m", "pipeline.silver"], ["-m", "pipeline.gold"], ["-m", "pipeline.features"],
+             WEATHER, ["-m", "pipeline.silver"], ["-m", "pipeline.gold"], ["-m", "pipeline.features"],
              ["-m", "pipeline.results"]],
 }
 # skipped without a key. pipeline.odds is not here: it only parses the pulls already in the lake, and

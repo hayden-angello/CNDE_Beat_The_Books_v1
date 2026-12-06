@@ -13,6 +13,7 @@ pytestmark = pytest.mark.skipif(not (ft.NFLVERSE / "pbp").exists(), reason="nflv
 
 FEATURE_COLS = sorted(set(
     ft.GROUP_BASE + ft.GROUP_USAGE + ft.GROUP_CONTEXT + ft.GROUP_LINES + ft.GROUP_ROLE + ft.GROUP_EXPECTED
+    + ft.GROUP_WEATHER
     + [c for mode in ft.MODES for c in ft.group_availability(mode)]
     + [f"p_active_{mode}" for mode in ft.MODES] + ["recent", "has_role", "listed", "gameday_inactive"]))
 

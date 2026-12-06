@@ -11,6 +11,13 @@ Two information sets are carried side by side:
   friday   the final injury report is known, game-day inactives are not
   pregame  inactives are known too (they are announced 90 minutes before kickoff, and the
            Gold snapshot is the last hourly candle before kickoff)
+
+Weather comes from data/silver/fact_kickoff_weather.parquet: the max sustained wind, the max
+gust, and the precipitation over the kickoff hour and the next two. A dome or closed roof
+stores those as zero. The table keeps two interactions, a windy flag times targets_last8 and
+precipitation times the team's last-8 pass rate. Raw wind and temperature stay off the table.
+Both interactions are columns of the yardage model. On 2018-2026 the full-sample and outdoor
+intervals include zero; the columns are there so the forecast is part of the record.
 """
 from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
 
@@ -21,7 +28,7 @@ import pandas as pd
 
 from ingest import LANDING, REPO_ROOT
 from pipeline.gold import asof_before
-from pipeline.silver import build_dim_game
+from pipeline.silver import SILVER, build_dim_game
 
 log = logging.getLogger("features")
 
@@ -67,6 +74,11 @@ GROUP_LINES = ["implied_total", "team_spread", "total_line"]  # closing sportsbo
 GROUP_ROLE = ["depth_rank", "draft_number", "years_exp"]  # current role, for players whose history is thin or stale
 GROUP_EXPECTED = ([f"{c}_last{w}" for c in EXPECTED_COLS for w in WINDOWS]
                   + ["rec_yards_over_exp_last8", "rush_yards_over_exp_last8"])  # opportunity vs. what was made of it
+# Kickoff forecast interactions. Columns of the yardage model; see model_features.
+WINDY_SUSTAINED_MPH = 15
+WINDY_GUST_MPH = 25
+GROUP_WEATHER = ["windy_targets_last8", "precip_pass_rate_last8"]
+WEATHER_INPUTS = ["wind_mph", "gust_mph", "precip_mm"]
 
 
 def group_availability(mode: str) -> list[str]:
@@ -117,7 +129,71 @@ def load_tables() -> dict[str, pd.DataFrame]:
     return {"games": games, "stats": stats, "snaps": snaps[["gsis_id", "game_id", "team", "offense_snaps",
                                                            "offense_pct"]],
             "rosters": rosters, "injuries": injuries, "plays": plays, "depth": load_depth_charts(games),
-            "expected": load_expected(games)}
+            "expected": load_expected(games), "weather": load_weather()}
+
+
+def load_weather() -> pd.DataFrame:
+    """The silver kickoff summary, or an empty frame when that table has not been built."""
+    path = SILVER / "fact_kickoff_weather.parquet"
+    empty = pd.DataFrame(columns=["game_id", *WEATHER_INPUTS])
+    if not path.exists():
+        return empty
+    frame = pd.read_parquet(path)
+    if "game_id" not in frame.columns or any(column not in frame.columns for column in WEATHER_INPUTS):
+        return empty
+    return frame[["game_id", *WEATHER_INPUTS]].drop_duplicates("game_id")
+
+
+def attach_weather(cand: pd.DataFrame, games: pd.DataFrame, weather: pd.DataFrame) -> pd.DataFrame:
+    """Add the two weather interactions. A dome or closed roof counts as no wind and no precipitation.
+
+    The windy flag is outdoor and at least 15 mph sustained or a 25 mph gust. A missing gust does
+    not set the flag and is not filled from the sustained wind. A game with no forecast stays
+    missing rather than calm.
+    """
+    drop = [column for column in [*GROUP_WEATHER, *WEATHER_INPUTS] if column in cand.columns]
+    frame = cand.drop(columns=drop).merge(weather[["game_id", *WEATHER_INPUTS]], on="game_id", how="left")
+    for column in WEATHER_INPUTS:
+        frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    roof = frame["game_id"].map(games.drop_duplicates("game_id").set_index("game_id")["roof"])
+    indoor = roof.isin(["dome", "closed"])
+    frame.loc[indoor, WEATHER_INPUTS] = 0.0
+    wind_hit = frame["wind_mph"].notna() & (frame["wind_mph"] >= WINDY_SUSTAINED_MPH)
+    gust_hit = frame["gust_mph"].notna() & (frame["gust_mph"] >= WINDY_GUST_MPH)
+    known = frame["wind_mph"].notna() | frame["gust_mph"].notna()
+    windy = pd.Series(np.where(wind_hit | gust_hit, 1.0, 0.0), index=frame.index).where(known)
+    frame["windy_targets_last8"] = windy * frame["targets_last8"]
+    frame["precip_pass_rate_last8"] = frame["precip_mm"] * frame["team_pass_rate_last8"]
+    return frame.drop(columns=WEATHER_INPUTS)
+
+
+def windy_outdoor_games(games: pd.DataFrame, weather: pd.DataFrame) -> pd.DataFrame:
+    """Games in a season the forecast file covers, and whether each is the locked windy slice.
+
+    The slice is outdoor (a dome or a closed roof is not; an open roof is) and windy by the same
+    rule as the interactions: sustained wind of at least 15 mph or a gust of at least 25. A
+    missing gust does not set it. Every other game in those seasons is the complement. A season
+    with no forecast row is omitted, so it is neither.
+    """
+    empty = pd.DataFrame(columns=["game_id", "season", "in_slice"])
+    if weather.empty or "game_id" not in weather.columns:
+        return empty
+    schedule = games.drop_duplicates("game_id")
+    if any(column not in schedule.columns for column in ("game_id", "season", "roof")):
+        return empty
+    schedule = schedule[["game_id", "season", "roof"]].copy()
+    covered_seasons = set(schedule.loc[schedule["game_id"].isin(set(weather["game_id"])), "season"])
+    covered = schedule[schedule["season"].isin(covered_seasons)].merge(
+        weather[["game_id", "wind_mph", "gust_mph"]], on="game_id", how="left")
+    if covered.empty:
+        return empty
+    for column in ("wind_mph", "gust_mph"):
+        covered[column] = pd.to_numeric(covered[column], errors="coerce")
+    outdoor = ~covered["roof"].isin(["dome", "closed"])
+    wind_hit = covered["wind_mph"].notna() & (covered["wind_mph"] >= WINDY_SUSTAINED_MPH)
+    gust_hit = covered["gust_mph"].notna() & (covered["gust_mph"] >= WINDY_GUST_MPH)
+    covered["in_slice"] = outdoor & (wind_hit | gust_hit)
+    return covered[["game_id", "season", "in_slice"]].reset_index(drop=True)
 
 
 def load_depth_charts(games: pd.DataFrame) -> pd.DataFrame:
@@ -409,6 +485,7 @@ def build_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     cand[outcome_cols] = cand[outcome_cols].fillna(0).where(cand["game_played"], np.nan)
     cand = add_vacated(add_availability(cand, tables["injuries"]))
     cand = add_depth_rank(cand, tables["depth"])
+    cand = attach_weather(cand, tables["games"], tables.get("weather", load_weather()))
     return cand.drop(columns=["state_kickoff", "report_status", "practice_status"]).reset_index(drop=True)
 
 

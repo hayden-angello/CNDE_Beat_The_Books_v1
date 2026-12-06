@@ -6,6 +6,10 @@ efficiency, rest, and how much of each offense's usual usage is expected to be m
 No sportsbook line is an input, so the model can be scored against the closing line fairly
 (evaluation/games_eval.py).
 
+bye_diff, west_to_east_early and new_hc were scored one at a time on 2018-2026. None of
+those intervals were entirely below zero, so predict_season does not use them. A coaching
+change does not reset the pass-rate window.
+
 The starting quarterback comes from nflverse's games file, which records who actually started.
 Starters are announced before kickoff, so this matches what a bettor at the closing line knows;
 for a game not yet played, the team's most recent starter is used.
@@ -20,6 +24,7 @@ from sklearn.linear_model import RidgeCV
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from ingest.stadiums import coordinates
 from pipeline import features as ft
 from pipeline import gold
 from pipeline.gold import asof_before
@@ -38,6 +43,10 @@ MARGIN_FEATURES = ["elo_diff", "qb_diff", "off_pass_diff", "off_rush_diff", "def
                    "rest_diff", "missing_target_diff", "missing_carry_diff", "neutral", "div_game"]
 TOTAL_FEATURES = ["qb_sum", "off_pass_sum", "off_rush_sum", "def_pass_sum", "def_rush_sum", "plays_sum",
                   "missing_target_sum", "missing_carry_sum", "indoors", "league_total_trend", "elo_gap"]
+# Scored by games_eval on 2018-2026, one flag at a time. None joined the margin model.
+SCHEDULE_FEATURES = ["bye_diff", "west_to_east_early", "new_hc"]
+BYE_REST_DAYS = 13
+EARLY_KICKOFF_MINUTES = 13 * 60  # 1:00 pm Eastern; gametime is already Eastern
 
 
 def elo_before_each_game(all_games: pd.DataFrame) -> pd.DataFrame:
@@ -80,10 +89,78 @@ def team_availability(player_features: pd.DataFrame) -> pd.DataFrame:
     return frame.groupby(["game_id", "team"], as_index=False).sum()
 
 
+def zones_west_of_eastern(longitude: float) -> int | None:
+    """Hours west of Eastern for an NFL stadium. The cuts sit in the gaps between those stadiums.
+
+    Las Vegas is Pacific and Denver is Mountain. Nashville is Central and Indianapolis is Eastern.
+    A longitude outside the continental US, such as London, is None.
+    """
+    if longitude <= -115:
+        return 3
+    if longitude <= -102:
+        return 2
+    if longitude <= -86.5:
+        return 1
+    if longitude <= -66:
+        return 0
+    return None
+
+
+def add_schedule_flags(games: pd.DataFrame) -> pd.DataFrame:
+    """Bye differential, an early trip of two or more time zones west to east, and a new head coach.
+
+    bye_diff is 1 when the home team rested at least 13 days, -1 when the away team did, and 0
+    otherwise. west_to_east_early is 1 only for a non-neutral game at 1:00 pm Eastern or earlier
+    whose away team lives at least two time zones west of the site. new_hc is 1 when either
+    head coach differs from that franchise's previous game. The pass-rate window is not reset.
+    """
+    home_bye = (pd.to_numeric(games["home_rest"], errors="coerce") >= BYE_REST_DAYS).astype(float)
+    away_bye = (pd.to_numeric(games["away_rest"], errors="coerce") >= BYE_REST_DAYS).astype(float)
+    games["bye_diff"] = home_bye - away_bye
+    games["west_to_east_early"] = _west_to_east_early(games)
+    games["new_hc"] = _new_head_coach(games)
+    return games
+
+
+def _west_to_east_early(games: pd.DataFrame) -> pd.Series:
+    kick = pd.to_datetime(games["gametime"], format="%H:%M", errors="coerce")
+    early = kick.notna() & (kick.dt.hour * 60 + kick.dt.minute <= EARLY_KICKOFF_MINUTES)
+    neutral = games["location"].eq("Neutral")
+    site_zone, away_zone = [], []
+    for game in games.itertuples(index=False):
+        site = coordinates(game.home_team, int(game.season), getattr(game, "stadium", None))
+        away = coordinates(game.away_team, int(game.season))
+        site_zone.append(None if site is None else zones_west_of_eastern(site[1]))
+        away_zone.append(None if away is None else zones_west_of_eastern(away[1]))
+    zones = pd.DataFrame({"site": site_zone, "away": away_zone}, index=games.index)
+    far_enough = zones["site"].notna() & zones["away"].notna() & (zones["away"] - zones["site"] >= 2)
+    return (far_enough & early & ~neutral).astype(float)
+
+
+def _new_head_coach(games: pd.DataFrame) -> pd.Series:
+    sides = []
+    for side in ("home", "away"):
+        part = games[["game_id", "kickoff_utc", f"{side}_team", f"{side}_coach"]].copy()
+        part.columns = ["game_id", "kickoff_utc", "team", "coach"]
+        part["side"] = side
+        sides.append(part)
+    appearances = pd.concat(sides, ignore_index=True)
+    appearances["franchise"] = appearances["team"].replace(RELOCATED)
+    appearances["coach"] = appearances["coach"].astype("string").str.strip()
+    appearances = appearances.sort_values(["franchise", "kickoff_utc", "game_id"])
+    previous = appearances.groupby("franchise", sort=False)["coach"].shift(1)
+    appearances["changed"] = previous.notna() & appearances["coach"].notna() & (appearances["coach"] != previous)
+    changed = appearances.pivot(index="game_id", columns="side", values="changed")
+    either = changed.reindex(games["game_id"])[["home", "away"]].any(axis=1)
+    return pd.Series(either.to_numpy(), index=games.index).astype(float)
+
+
 def game_features(tables: dict[str, pd.DataFrame], all_games: pd.DataFrame,
                   player_features: pd.DataFrame) -> pd.DataFrame:
     """One row per game since 2015 with the model inputs, the result and the closing lines."""
-    games = tables["games"].merge(all_games[EXTRA_GAME_COLS], on="game_id", how="left")
+    base = tables["games"]
+    bring = [column for column in EXTRA_GAME_COLS if column not in base.columns]
+    games = base.merge(all_games[["game_id", *bring]], on="game_id", how="left") if bring else base.copy()
     games = games.merge(elo_before_each_game(all_games), on="game_id", how="left")
     offense, defense = ft.team_states(tables)
     qbs = quarterback_states(tables["qb_plays"], games)
@@ -124,7 +201,7 @@ def game_features(tables: dict[str, pd.DataFrame], all_games: pd.DataFrame,
     played = games.sort_values("kickoff_utc")
     trend = played["total"].shift(1).rolling(256, min_periods=64).mean()
     games["league_total_trend"] = trend.reindex(games.index)
-    return games
+    return add_schedule_flags(games)
 
 
 def build_game_features(tables: dict[str, pd.DataFrame], player_features: pd.DataFrame) -> pd.DataFrame:
@@ -144,18 +221,21 @@ def _regression(features: list[str]):
     return make_pipeline(SimpleImputer(strategy="mean"), StandardScaler(), RidgeCV(alphas=np.logspace(-1, 3, 20)))
 
 
-def predict_season(games: pd.DataFrame, season: int) -> pd.DataFrame:
+def predict_season(games: pd.DataFrame, season: int, margin_features: list[str] | None = None) -> pd.DataFrame:
     """Fit on finished games from seasons before `season`; predict every game of `season`.
 
     Adds model_margin (home minus away), model_total, model_home_prob and the margin model's
     residual spread, which turns a predicted margin into a win or cover probability.
+    margin_features defaults to MARGIN_FEATURES. games_eval passes that list plus one schedule
+    flag, so each flag is scored on its own and none of them enter the fitted model from here.
     """
+    margin_cols = MARGIN_FEATURES if margin_features is None else list(margin_features)
     train = games[games["season"].between(FIRST_TRAIN_SEASON, season - 1) & games["result"].notna()]
     test = games[games["season"] == season].copy()
-    margin = _regression(MARGIN_FEATURES).fit(train[MARGIN_FEATURES], train["result"])
+    margin = _regression(margin_cols).fit(train[margin_cols], train["result"])
     total = _regression(TOTAL_FEATURES).fit(train[TOTAL_FEATURES], train["total"])
-    sigma = float(np.std(train["result"] - margin.predict(train[MARGIN_FEATURES])))
-    test["model_margin"] = margin.predict(test[MARGIN_FEATURES])
+    sigma = float(np.std(train["result"] - margin.predict(train[margin_cols])))
+    test["model_margin"] = margin.predict(test[margin_cols])
     test["model_total"] = total.predict(test[TOTAL_FEATURES])
     test["model_home_prob"] = norm.cdf(test["model_margin"] / sigma)
     test["margin_sigma"] = sigma
