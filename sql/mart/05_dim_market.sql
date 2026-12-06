@@ -12,6 +12,7 @@ SELECT ROW_NUMBER() OVER (ORDER BY m.ticker) AS market_key,
        m.open_time AS open_utc, m.close_time AS close_utc,
        m.open_time < g.kickoff_utc AS opened_before_kickoff,
        m.result, m.outcome, m.volume_fp AS lifetime_volume,
-       'backfill' AS source
+       -- cast: Snowflake would size a bare literal to VARCHAR(8), and 05b inserts 'live_capture'
+       CAST('backfill' AS VARCHAR) AS source
 FROM raw.kalshi_markets m
 LEFT JOIN mart.dim_game g ON g.game_id = m.game_id;
