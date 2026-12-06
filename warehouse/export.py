@@ -65,10 +65,22 @@ def nfl_games() -> pd.DataFrame:
     return pd.read_parquet(SILVER / "dim_game.parquet")
 
 
-def kickoff_weather() -> pd.DataFrame | None:
-    """The silver kickoff summary, one row per game the forecast covers. Domes are not zeroed here."""
+KICKOFF_WEATHER_TYPES = {"game_id": "string", "wind_mph": "float64", "gust_mph": "float64", "precip_mm": "float64",
+                         "hours_returned": "int64"}
+
+
+def kickoff_weather() -> pd.DataFrame:
+    """The silver kickoff summary, one row per game the forecast covers. Domes are not zeroed here.
+
+    Never None, unlike the optional sources: with no forecast stored this is a table with its
+    columns and no rows. The edge board and the data profile read mart.fact_kickoff_weather
+    without asking whether it exists, so it has to.
+    """
     path = SILVER / "fact_kickoff_weather.parquet"
-    return pd.read_parquet(path) if path.exists() else None
+    stored = pd.read_parquet(path) if path.exists() else None
+    if stored is not None and len(stored):
+        return stored
+    return pd.DataFrame({column: pd.Series(dtype=kind) for column, kind in KICKOFF_WEATHER_TYPES.items()})
 
 
 def model_game_features() -> pd.DataFrame | None:

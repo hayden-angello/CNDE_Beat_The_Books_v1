@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from warehouse import REPORTS, SQL_DIR, STAGE_DIR, build, export, queries
+from warehouse import REPORTS, SQL_DIR, STAGE_DIR, build, check, export, queries
 from warehouse.engine import Warehouse, statements
 
 KICKOFF = pd.Timestamp("2026-09-13 17:00")
@@ -247,6 +247,32 @@ def test_the_kickoff_forecast_is_a_warehouse_table(league):
     assert forecast.loc[PLAYED, ["wind_mph", "gust_mph", "precip_mm", "hours_returned"]].tolist() == [9.9, 19.5, 0.0, 3]
 
 
+def test_a_warehouse_with_no_forecast_stored_still_has_the_weather_table(league, tmp_path, monkeypatch):
+    # The edge board and the data profile read mart.fact_kickoff_weather without asking whether it exists.
+    wh, _ = league
+    monkeypatch.setattr(export, "SILVER", tmp_path / "silver_without_weather")
+    stored_nothing = export.kickoff_weather()
+    assert len(stored_nothing) == 0
+    assert list(stored_nothing.columns) == ["game_id", "wind_mph", "gust_mph", "precip_mm", "hours_returned"]
+    export.utc_naive(stored_nothing).to_parquet(build.STAGE_DIR / "kickoff_weather.parquet", index=False)
+    loaded = build.load_raw(wh)
+    steps = build.run_layers(wh, set(loaded))
+    assert loaded["kickoff_weather"] == 0
+    assert not any("kickoff_weather" in step["file"] and "skipped" in step for step in steps)
+    assert wh.scalar("SELECT COUNT(*) FROM mart.fact_kickoff_weather") == 0
+    profile = queries.run(wh, "data_profile").set_index("table_name")
+    assert profile.loc["fact_kickoff_weather", "row_count"] == 0
+    assert queries.run(wh, "kickoff_weather").empty
+    picks = wh.query("SELECT k.board_id, w.wind_mph FROM mart.fact_pick k JOIN mart.dim_game g ON g.game_key = k.game_key "
+                     "LEFT JOIN mart.fact_kickoff_weather w ON w.game_key = g.game_key")
+    assert len(picks) == 5 and picks["wind_mph"].isna().all()
+    # The load check totals a column of each stage file; a table with no rows totals zero on both sides.
+    monkeypatch.setattr(check, "STAGE_DIR", build.STAGE_DIR)
+    checks = check.Checks()
+    check.load_checks(wh, checks, {"kickoff_weather": 0})
+    assert [row["passed"] for row in checks.rows] == [True, True]
+
+
 def test_every_analysis_query_runs_and_states_its_question(league):
     wh, _ = league
     for name in queries.names():
@@ -257,6 +283,41 @@ def test_every_analysis_query_runs_and_states_its_question(league):
         if name == "firehose_volume":
             continue                                                     # Snowflake only: an external table on the bucket
         queries.run(wh, name)                                            # correct SQL on both engines' dialect path
+
+
+class LoadHistoryWarehouse:
+    """Stands in for Snowflake: answers the two queries the stream check sends."""
+    target = "snowflake"
+
+    def __init__(self, skipped_rows: dict[str, int]):
+        self.skipped_rows = skipped_rows
+
+    def query(self, sql: str) -> pd.DataFrame:
+        if "information_schema.tables" in sql:
+            return pd.DataFrame({"table_name": [name.upper() for name in self.skipped_rows]})
+        table = next(name for name in self.skipped_rows if f"RAW.{name.upper()}'" in sql)
+        return pd.DataFrame({"parts": [288], "loaded": [1000], "skipped": [self.skipped_rows[table]],
+                             "counted_from": ["2026-12-04 19:45"]})
+
+
+def test_a_stream_load_that_skipped_rows_fails_its_check():
+    from warehouse import check
+
+    checks = check.Checks()
+    check.stream_checks(LoadHistoryWarehouse({"stream_bluesky_nfl": 3, "stream_kalshi_quotes": 0}), checks)
+    by_table = {row["check"].split(":")[0]: row for row in checks.rows}
+    assert not by_table["raw.stream_bluesky_nfl"]["passed"] and by_table["raw.stream_bluesky_nfl"]["actual"] == 3
+    assert by_table["raw.stream_kalshi_quotes"]["passed"]
+    assert by_table["raw.stream_kalshi_trades"].get("skipped")           # not in this warehouse: skipped, not passed
+
+
+def test_the_stream_load_check_is_skipped_on_the_local_engine(league):
+    from warehouse import check
+
+    wh, _ = league
+    checks = check.Checks()
+    check.stream_checks(wh, checks)
+    assert [(row["kind"], row.get("skipped")) for row in checks.rows] == [("stream", True)]
 
 
 @pytest.mark.skipif(not (STAGE_DIR / "kalshi_candles.parquet").exists(), reason="warehouse stage files not built")

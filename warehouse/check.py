@@ -3,10 +3,11 @@
 Run: python -m warehouse.check [--target snowflake]      (after warehouse.build)
 Writes reports/reconciliation.json and reports/reconciliation.md.
 
-Five kinds of check, in the order the data moves:
+Six kinds of check, in the order the data moves:
   source   landed files against the stage files (what was collected is what is staged)
   oltp     the operational store against RAW (every quote and pick made it across)
   load     stage files against RAW (what is staged is what the warehouse holds)
+  stream   the live streams' parts against RAW (Snowflake's load skipped no row)
   model    RAW against the star schema (no row lost or doubled by a join, keys are keys)
   python   the SQL build against the pandas pipeline (two implementations, one answer)
 
@@ -48,6 +49,12 @@ CONSERVED = [("mart.fact_market_price", "volume", "raw.kalshi_candles", "volume"
 # a fact that also holds rows from another source: compare only the rows that came from the raw table
 FROM_RAW_ONLY = {"mart.dim_market": "source = 'backfill'"}  # the rest are markets only the live capture saw
 MAX_UNKNOWN_PLAYER_SHARE = 0.005  # stat lines whose player never appears on a weekly roster
+# the raw tables Snowflake's 30-minute task copies from the bucket (sql/snowflake/stream_ingest.sql)
+STREAM_TABLES = ("stream_bluesky_nfl", "stream_kalshi_quotes", "stream_kalshi_trades")
+LOAD_HISTORY_DAYS = 13  # Snowflake keeps 14 days of load history and rejects a start older than that
+# The NFL-post load skipped rows until it was repaired at this time (issue #27). Those rows were restored, so
+# the history before it is not counted again.
+STREAM_LOADS_COUNTED_FROM = "2026-12-04 19:45:00 +0000"
 
 
 def close(a, b) -> bool:
@@ -104,13 +111,40 @@ def load_checks(wh: Warehouse, checks: Checks, staged: dict[str, int]) -> None:
     """Stage files against RAW: the same rows and the same totals."""
     for table, rows in staged.items():
         if table.startswith("stream_"):
-            continue  # loaded part by part from the bucket; checked against raw.stream_files below
+            continue  # loaded part by part from the bucket; stream_checks covers these
         checks.add("load", f"raw.{table}: rows", rows, int(wh.scalar(f"SELECT COUNT(*) FROM raw.{table}")))
         path, column = STAGE_DIR / f"{table}.parquet", TOTALS.get(table)
         if column and path.exists():
             in_file = float(pd.read_parquet(path, columns=[column])[column].sum())
             checks.add("load", f"raw.{table}: total {column}", round(in_file, 4),
-                       round(float(wh.scalar(f"SELECT SUM({column}) FROM raw.{table}")), 4))
+                       round(float(wh.scalar(f"SELECT COALESCE(SUM({column}), 0) FROM raw.{table}")), 4))
+
+
+def stream_checks(wh: Warehouse, checks: Checks) -> None:
+    """The live streams' parts against RAW. Snowflake's load skips a row it cannot parse and says nothing
+    (ON_ERROR = CONTINUE), so its load history is read for every part: no row skipped."""
+    if wh.target != "snowflake":
+        checks.skip("stream", "live streams: rows skipped by the load",
+                    "only Snowflake's load can skip a row; the local build reads each part itself")
+        return
+    in_raw = tables(wh, "raw")
+    for table in STREAM_TABLES:
+        if table not in in_raw:
+            checks.skip("stream", f"raw.{table}: rows skipped by the load", "the table is not in this warehouse")
+            continue
+        history = wh.query(
+            "WITH window_start AS (SELECT GREATEST("
+            f"'{STREAM_LOADS_COUNTED_FROM}'::TIMESTAMP_LTZ, "
+            f"DATEADD('day', -{LOAD_HISTORY_DAYS}, CURRENT_TIMESTAMP())) AS counted_from) "
+            "SELECT COUNT(*) AS parts, COALESCE(SUM(h.row_count), 0) AS loaded, "
+            "COALESCE(SUM(h.error_count), 0) AS skipped, "
+            "TO_CHAR(CONVERT_TIMEZONE('UTC', MAX(w.counted_from)), 'YYYY-MM-DD HH24:MI') AS counted_from "
+            "FROM window_start w LEFT JOIN TABLE(information_schema.copy_history("
+            f"TABLE_NAME => 'RAW.{table.upper()}', START_TIME => (SELECT counted_from FROM window_start))) h "
+            "ON TRUE").iloc[0]
+        checks.add("stream", f"raw.{table}: rows skipped by the load in the {int(history['parts']):,} parts "
+                   f"({int(history['loaded']):,} rows) loaded since {history['counted_from']} UTC",
+                   0, int(history["skipped"]))
 
 
 def model_checks(wh: Warehouse, checks: Checks) -> None:
@@ -241,7 +275,8 @@ def write(checks: Checks, target: str) -> dict:
            "passed": len(rows) - len(failed) - len(skipped)}
     (REPORTS / "reconciliation.json").write_text(json.dumps(out, indent=2, default=str), encoding="utf-8")
     titles = {"source": "Landed files to stage files", "oltp": "Operational store to the warehouse",
-              "load": "Stage files to RAW", "model": "RAW to the star schema",
+              "load": "Stage files to RAW", "stream": "Live stream parts to RAW",
+              "model": "RAW to the star schema",
               "python": "SQL against the pandas pipeline"}
     lines = ["# Reconciliation", "",
              f"Target: {target}. {out['passed']} checks passed, {out['failed']} failed, {out['skipped']} skipped. "
@@ -269,6 +304,7 @@ def run(wh: Warehouse, staged: dict[str, int] | None = None) -> dict:
     source_checks(checks)
     oltp_checks(wh, checks)
     load_checks(wh, checks, staged)
+    stream_checks(wh, checks)
     model_checks(wh, checks)
     python_checks(wh, checks)
     return write(checks, wh.target)

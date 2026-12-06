@@ -6,7 +6,7 @@ Run (in the job, or anywhere with Google credentials):
                                              # -> a rebuilt edge board -> Snowflake
     python cloud/refresh.py --mode full      # weekly: also Kalshi markets and prices, Silver and Gold.
                                              # On an empty lake this rebuilds everything from the sources.
-    python cloud/refresh.py --mode grade     # results only: stats -> Silver -> Snowflake (no credits spent)
+    python cloud/refresh.py --mode grade     # results only: stats, forecast -> Silver -> Snowflake (no credits spent)
     python cloud/refresh.py --mode rebuild   # everything from the lake, no Kalshi or sportsbook calls
                                              # (a new Snowflake account, or after a schema change)
 
@@ -41,8 +41,10 @@ NFLVERSE = ["-m", "ingest.nflverse"]  # re-downloads the current season, skips t
 WEATHER = ["-m", "ingest.weather"]  # game-day forecast at each kickoff; a failure leaves the previous file
 ODDS = ["-m", "ingest.odds_api", "props"]
 STEPS = {
-    "grade": [NFLVERSE, ["-m", "pipeline.silver"], ["-m", "pipeline.odds"]],
-    # the forecast is pulled before silver, so this run's feature table and warehouse see it
+    # the forecast is pulled before every silver build: silver drops a played game that its season's
+    # forecast file does not reach yet, and the pull is what extends that file
+    "grade": [NFLVERSE, WEATHER, ["-m", "pipeline.silver"], ["-m", "pipeline.odds"]],
+    # in this run the feature table and the warehouse see that forecast too
     "board": [NFLVERSE, WEATHER, ["-m", "pipeline.silver"], ["-m", "pipeline.features"],
               ODDS + ["--max-credits", "80"], ["-m", "pipeline.odds"], ["-m", "pipeline.board"]],
     # the board is rebuilt here too, so the last board before kickoff has the latest injury report and

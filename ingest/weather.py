@@ -5,8 +5,10 @@ Run: python -m ingest.weather     (after ingest.nflverse; writes landing/weather
 Each file is the API body, untouched. Parsing into one row per game happens in silver, not here.
 Past games use the historical forecast archive, the short-lead forecast, not the weather measured
 during the game. The archive accepts dates from 2016, but wind, gusts and precipitation are empty
-before the 2018 season, so those seasons are not requested. Upcoming games, within 15 days, use
-the live forecast and are replaced on every run. The live endpoint rejects a later end date.
+before the 2018 season, so those seasons are not requested. A season's file is kept once stored
+and pulled again only when a game has been played after its last hour, which happens every week
+of the current season. Upcoming games, within 15 days, use the live forecast and are replaced on
+every run. The live endpoint rejects a later end date.
 A request covers the kickoff hour and the next two hours in UTC, which for a night game is the
 calendar day after the schedule's game date.
 A dome is not handled here: this is the forecast at the stadium.
@@ -107,12 +109,34 @@ def _fetch(session: RateLimitedSession, lat: float, lon: float, start: str, end:
         return None
 
 
+def stored_through(path: Path) -> str | None:
+    """The last hour with a wind reading in a stored response, as "YYYY-MM-DDTHH:MM" in UTC.
+
+    None when the file is missing, cannot be read, or holds no wind.
+    """
+    if not path.exists():
+        return None
+    try:
+        hourly = json.loads(path.read_text(encoding="utf-8")).get("hourly") or {}
+    except json.JSONDecodeError:
+        return None
+    hours = [str(hour)[:16] for hour, wind in zip(hourly.get("time") or [], hourly.get("wind_speed_10m") or [])
+             if wind is not None]
+    return max(hours) if hours else None
+
+
 def download(specs: pd.DataFrame, fetch, directory: Path) -> tuple[int, int]:
-    """Write each response. A stored archive file is kept. A failed fetch writes nothing."""
+    """Write each response. A failed fetch writes nothing, so the stored file stays.
+
+    A stored archive file is kept while it reaches the last hour of the request's end date. A
+    finished season's file always does. The current season's stops short as soon as a later home
+    game is played, and is then pulled again, so that game keeps its forecast.
+    """
     written = skipped = 0
     for spec in specs.itertuples(index=False):
         path = directory / spec.name
-        if not spec.live and path.exists():
+        through = None if spec.live else stored_through(path)
+        if through is not None and through >= f"{spec.end}T23:00":
             skipped += 1
             continue
         payload = fetch(spec.lat, spec.lon, spec.start, spec.end, bool(spec.live))

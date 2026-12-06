@@ -6,9 +6,9 @@ import pytest
 
 from ingest import LANDING
 from ingest.stadiums import coordinates
-from ingest.weather import download, request_dates, request_specs, response_name, save_response
+from ingest.weather import download, request_dates, request_specs, response_name, save_response, stored_through
 from evaluation.yards_eval import weather_decision
-from pipeline.features import GROUP_WEATHER, attach_weather, load_weather, windy_outdoor_games
+from pipeline.features import GROUP_WEATHER, attach_weather, expected_roof, load_weather, windy_outdoor_games
 from pipeline.silver import SILVER, build_dim_game, build_fact_kickoff_weather
 from pipeline.yards import model_features
 
@@ -51,16 +51,67 @@ def test_past_games_use_the_archive_and_a_later_kickoff_uses_the_live_forecast()
     assert chi["start"] <= "2026-12-06" and chi["end"] >= "2026-12-07"
 
 
-def test_a_failed_refresh_does_not_replace_a_stored_response(tmp_path):
-    specs = request_specs(pd.DataFrame([
-        {"game_id": "played", "season": 2024, "home_team": "GB", "stadium": "Lambeau Field",
-         "kickoff_utc": pd.Timestamp("2024-12-15 18:00", tz="UTC")},
-    ]), pd.Timestamp("2026-12-05", tz="UTC"))
+def _day(date, wind=9.9):
+    """An archive body with every hour of one UTC date."""
+    hours = [f"{date}T{hour:02d}:00" for hour in range(24)]
+    return {"hourly": {"time": hours, "wind_speed_10m": [wind] * 24, "wind_gusts_10m": [None] * 24,
+                       "precipitation": [0.0] * 24}}
+
+
+def _lambeau(*kickoffs):
+    return pd.DataFrame([{"game_id": f"game{number}", "season": 2026, "home_team": "GB", "stadium": "Lambeau Field",
+                          "kickoff_utc": pd.Timestamp(kickoff, tz="UTC")} for number, kickoff in enumerate(kickoffs)])
+
+
+def test_a_stored_season_file_is_kept_and_a_failed_refresh_does_not_replace_it(tmp_path):
+    specs = request_specs(_lambeau("2026-11-29 18:00"), pd.Timestamp("2026-12-05", tz="UTC"))
     path = tmp_path / specs["name"].item()
-    save_response(path, {"hourly": {"wind_speed_10m": [9.9]}})
-    written, skipped = download(specs, lambda *args: None, tmp_path)
-    assert (written, skipped) == (0, 1)
-    assert json.loads(path.read_text())["hourly"]["wind_speed_10m"] == [9.9]
+    save_response(path, _day("2026-11-29"))
+    assert stored_through(path) == "2026-11-29T23:00"
+
+    def unexpected(*args):
+        raise AssertionError("a file that reaches the end of the request is not fetched again")
+
+    assert download(specs, unexpected, tmp_path) == (0, 1)
+    # A later home game has been played and the pull for it fails: the stored file stays as it was.
+    later = request_specs(_lambeau("2026-11-29 18:00", "2026-12-06 18:00"), pd.Timestamp("2026-12-07", tz="UTC"))
+    assert download(later, lambda *args: None, tmp_path) == (0, 0)
+    assert stored_through(path) == "2026-11-29T23:00"
+
+
+def test_a_season_file_that_stops_before_a_played_game_is_pulled_again(tmp_path):
+    # The file was stored after the Nov 29 home game. The Dec 6 home game has now been played.
+    games = _lambeau("2026-11-29 18:00", "2026-12-06 18:00")
+    lat, lon = coordinates("GB", 2026)
+    path = tmp_path / response_name(lat, lon, 2026, live=False)
+    save_response(path, _day("2026-11-29"))
+    now = pd.Timestamp("2026-12-07 12:00", tz="UTC")
+    assert "game1" not in set(build_fact_kickoff_weather(games, tmp_path, now)["game_id"])
+
+    asked = []
+
+    def fetch(lat, lon, start, end, live):
+        asked.append((start, end, live))
+        return _day("2026-12-06", wind=21.0)
+
+    assert download(request_specs(games, now), fetch, tmp_path) == (1, 0)
+    assert asked == [("2026-11-29", "2026-12-06", False)]
+    weather = build_fact_kickoff_weather(games, tmp_path, now).set_index("game_id")
+    assert weather.loc["game1", "wind_mph"] == 21.0
+    assert download(request_specs(games, now), fetch, tmp_path) == (0, 1)  # now it reaches the end, so it is kept
+
+
+def test_a_stored_file_with_no_wind_in_its_last_hours_is_pulled_again(tmp_path):
+    specs = request_specs(_lambeau("2026-11-29 18:00"), pd.Timestamp("2026-12-05", tz="UTC"))
+    path = tmp_path / specs["name"].item()
+    body = _day("2026-11-29")
+    body["hourly"]["wind_speed_10m"][20:] = [None] * 4
+    save_response(path, body)
+    assert stored_through(path) == "2026-11-29T19:00"
+    assert download(specs, lambda *args: _day("2026-11-29"), tmp_path) == (1, 0)
+    path.write_text("{not json", encoding="utf-8")
+    assert stored_through(path) is None
+    assert download(specs, lambda *args: _day("2026-11-29"), tmp_path) == (1, 0)
 
 
 def test_silver_keeps_the_three_hour_window_and_leaves_a_missing_gust_missing(tmp_path):
@@ -108,7 +159,7 @@ def _player(game_id, targets=4.0, pass_rate=0.5):
     return {"game_id": game_id, "targets_last8": targets, "team_pass_rate_last8": pass_rate}
 
 
-def test_weather_interactions_follow_the_windy_rule_and_are_model_columns():
+def test_weather_interactions_follow_the_windy_rule_and_leave_the_model():
     cand = pd.DataFrame([
         _player("dome"),
         _player("closed"),
@@ -135,8 +186,8 @@ def test_weather_interactions_follow_the_windy_rule_and_are_model_columns():
     })
     got = attach_weather(cand, games, weather).set_index("game_id")
     assert list(GROUP_WEATHER) == ["windy_targets_last8", "precip_pass_rate_last8"]
-    assert set(GROUP_WEATHER) <= set(model_features("pregame"))
-    assert set(GROUP_WEATHER) <= set(model_features("friday"))
+    assert set(GROUP_WEATHER).isdisjoint(model_features("pregame"))
+    assert set(GROUP_WEATHER).isdisjoint(model_features("friday"))
     for column in ("wind_mph", "gust_mph", "precip_mm", "temp_f"):
         assert column not in got.columns
     assert got.loc["dome", GROUP_WEATHER].tolist() == [0.0, 0.0]
@@ -151,6 +202,52 @@ def test_weather_interactions_follow_the_windy_rule_and_are_model_columns():
     assert got.loc["short", "windy_targets_last8"] == 0.0              # 14.9 and 24.9 are under both cuts
     assert got.loc["exact", "windy_targets_last8"] == 4.0              # 15 mph sustained is windy
     assert got.loc["no_forecast", GROUP_WEATHER].isna().all()
+
+
+def _home_game(game_id, kickoff, roof, home="ATL", stadium="Mercedes-Benz Stadium"):
+    kickoff = pd.Timestamp(kickoff, tz="UTC")
+    return {"game_id": game_id, "season": kickoff.year, "home_team": home, "stadium": stadium,
+            "kickoff_utc": kickoff, "roof": roof}
+
+
+def test_a_roof_the_schedule_does_not_list_takes_the_grounds_usual_roof_in_earlier_games():
+    games = pd.DataFrame([
+        _home_game("sep", "2026-09-13 17:00", "closed"),
+        _home_game("oct", "2026-10-04 17:00", "open"),
+        _home_game("nov", "2026-11-01 18:00", "closed"),
+        _home_game("next", "2026-12-06 18:00", None),
+        # Later games are not evidence for `next`, though with them the most common roof would be open.
+        _home_game("after1", "2026-12-13 18:00", "open"),
+        _home_game("after2", "2026-12-20 18:00", "open"),
+        _home_game("after3", "2026-12-27 18:00", "open"),
+        _home_game("old_name", "2025-12-07 18:00", "closed", home="HOU", stadium="NRG Stadium"),
+        _home_game("new_name", "2026-12-06 18:00", None, home="HOU", stadium="Reliant Stadium"),
+        _home_game("no_history", "2026-12-06 18:00", None, home="DAL", stadium="AT&T Stadium"),
+        _home_game("lambeau", "2026-12-06 18:00", "outdoors", home="GB", stadium="Lambeau Field"),
+    ])
+    got = expected_roof(games).set_axis(games["game_id"])
+    assert got["next"] == "closed"
+    assert got["new_name"] == "closed"                 # the same ground under another stadium name
+    assert pd.isna(got["no_history"])                  # nothing to go on, so it stays missing
+    listed = games["roof"].notna().to_numpy()
+    assert got[listed].tolist() == games.loc[listed, "roof"].tolist()  # a listed roof is never changed
+
+
+def test_a_game_with_an_expected_closed_roof_gets_no_wind_from_the_forecast():
+    games = pd.DataFrame([
+        _home_game("sep", "2026-09-13 17:00", "closed"),
+        _home_game("next", "2026-12-06 18:00", None),
+        _home_game("lambeau", "2026-12-06 18:00", "outdoors", home="GB", stadium="Lambeau Field"),
+    ])
+    weather = pd.DataFrame({"game_id": ["next", "lambeau"], "wind_mph": [12.9, 12.9], "gust_mph": [31.8, 31.8],
+                            "precip_mm": [2.0, 2.0]})
+    cand = pd.DataFrame([_player("next"), _player("lambeau")])
+    as_listed = attach_weather(cand, games, weather).set_index("game_id")
+    assert as_listed.loc["next", "windy_targets_last8"] == 4.0     # a missing roof counts as outdoors
+    games["roof"] = expected_roof(games)
+    got = attach_weather(cand, games, weather).set_index("game_id")
+    assert got.loc["next", GROUP_WEATHER].tolist() == [0.0, 0.0]
+    assert got.loc["lambeau", "windy_targets_last8"] == 4.0
 
 
 @pytest.mark.skipif(not (SILVER / "fact_kickoff_weather.parquet").exists(),
