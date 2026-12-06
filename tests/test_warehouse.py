@@ -422,3 +422,24 @@ def test_eda_report_is_written_from_the_warehouse(tmp_path, monkeypatch):
         assert heading in text
     assert len(list((tmp_path / "figures").glob("eda_*.png"))) == 5  # no stream profile in tmp_path
     assert out["volume"]["candles"] == next(r["rows"] for r in out["shape"] if r["table"] == "kalshi_candles")
+
+
+def test_tables_that_get_inserted_into_have_no_bare_text_literal_columns():
+    """Snowflake sizes a column made from a bare text literal to that literal's length ('backfill' -> VARCHAR(8)),
+    so a later INSERT of a longer value fails there and nowhere else: DuckDB ignores VARCHAR lengths. A table built
+    with CREATE ... AS and then inserted into must CAST such a column. (Dec 6: dim_market.source broke the build.)"""
+    import re
+
+    from warehouse import SQL_DIR
+
+    files = sorted((SQL_DIR / "mart").glob("*.sql"))
+    targets = {m.group(1).lower() for f in files
+               for m in re.finditer(r"INSERT INTO\s+([\w.]+)", f.read_text(encoding="utf-8"), re.I)}
+    assert "mart.dim_market" in targets
+    for f in files:
+        text = f.read_text(encoding="utf-8")
+        for m in re.finditer(r"CREATE OR REPLACE TABLE\s+([\w.]+)\s+AS(.*?)(?:;|\Z)", text, re.I | re.S):
+            if m.group(1).lower() in targets:
+                code = "\n".join(line.split("--")[0] for line in m.group(2).splitlines())
+                bare = re.findall(r"(?<!CAST\()'[^']*'\s+AS\s+\w+", code, re.I)
+                assert not bare, f"{f.name}: {m.group(1)} has bare text literal columns {bare}; CAST them to VARCHAR"
