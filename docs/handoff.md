@@ -142,7 +142,11 @@ reads and writes it. For local work you can download it with
   table against the manifests: for each complete day, its rows should equal the manifests' events. All three
   do since the Dec 4 repair of the NFL posts (#27).
   - `COPY_HISTORY` shows it sooner: a file whose status is not `Loaded`, or an `ERROR_COUNT` above 0, is a
-    skipped row. Nothing checks this on a schedule yet.
+    skipped row. The reconciliation reads it on every Snowflake build (`stream_checks` in `warehouse/check.py`,
+    three checks under "Live stream parts to RAW"), once the refresh job is redeployed with it.
+  - A skipped row turns the run red, and keeps it red for 13 days (as far back as Snowflake's history goes).
+    Fix the load, insert the skipped rows as #27 did, then move `STREAM_LOADS_COUNTED_FROM` in that file to the
+    time of the repair.
 - **A raw stream table can hold the same event twice.** The capture re-delivers a few events around a
   reconnect (17,995 of the 4.67 million NFL rows on Dec 4, nearly all deletions). The rows match the files, and
   staging keeps one of each, so count posts in `stg`, not in `raw`.
@@ -540,6 +544,28 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     17,000 deletions). They are in the files too; see section 4.
   - Still open: nothing checks on a schedule that a load skipped no rows. `ON_ERROR = CONTINUE` stays, so the
     next malformed field would be skipped the same quiet way.
+- **Dec 4 evening, 04:40 UTC Dec 5 (Aidan's Claude): the marts hold the restored posts; a check for skipped rows.**
+  - Ran `grade` (`mvm-refresh-4vlh9`, 7 min, no failed steps; 64 checks passed, 0 skipped) so `mart.fact_team_buzz`
+    picks up the posts #27 restored.
+  - **What changed in `fact_team_buzz`,** for the same period (through 19:15 UTC Dec 4):
+
+    | | Before | After |
+    |---|---|---|
+    | Posts counted per team | 454,597 | 522,666 (+15.0%) |
+    | Team x 15-minute windows | 44,219 | 46,506 (2,287 new; 25,379 gained posts) |
+    | Mean tone | 0.0141 | 0.0169 |
+    | Positive share / negative share | 29.2% / 35.9% | 30.1% / 35.3% |
+
+  - **The restored posts are not like the rest** (51,176 posts after deletions, 10.6% of all posts):
+    - 39% carry a link, against 4% of the others; 2.6% are replies, against 13%;
+    - 5,135 accounts wrote them, and the 100 busiest wrote 52%. They read as news and feed accounts;
+    - their tone is more positive: mean 0.039 against 0.011;
+    - the share varies by team, from 7.6% (ARI) to 19.2% (KC), and by day, from 6% to 32%.
+    - For #7 (tone vs. price): a team's tone now mixes fans with feeds. Compare with and without posts that
+      set no language (`langs IS NULL` in `stg.bluesky_nfl_posts`) before reading a result into it.
+  - **PR #33:** the reconciliation fails when a stream load skipped a row (section 4). It needs
+    `bash cloud/deploy.sh refresh` to take effect; the report then shows 3 more checks (76 with the
+    kickoff-weather checks that merged later).
 - **Dec 6, 05:30 UTC (Aidan's Claude): review of the kickoff-weather work, and three fixes (not deployed yet).**
   - Where it stood: Nisshanth's weather work (PR #35) was deployed on Dec 5 at 23:54 UTC, before it merged:
     refresh job redeployed, `rebuild` run `mvm-refresh-6pmmp` (12 min, no failed steps, 73 checks passed),

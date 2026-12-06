@@ -284,6 +284,41 @@ def test_every_analysis_query_runs_and_states_its_question(league):
         queries.run(wh, name)                                            # correct SQL on both engines' dialect path
 
 
+class LoadHistoryWarehouse:
+    """Stands in for Snowflake: answers the two queries the stream check sends."""
+    target = "snowflake"
+
+    def __init__(self, skipped_rows: dict[str, int]):
+        self.skipped_rows = skipped_rows
+
+    def query(self, sql: str) -> pd.DataFrame:
+        if "information_schema.tables" in sql:
+            return pd.DataFrame({"table_name": [name.upper() for name in self.skipped_rows]})
+        table = next(name for name in self.skipped_rows if f"RAW.{name.upper()}'" in sql)
+        return pd.DataFrame({"parts": [288], "loaded": [1000], "skipped": [self.skipped_rows[table]],
+                             "counted_from": ["2026-12-04 19:45"]})
+
+
+def test_a_stream_load_that_skipped_rows_fails_its_check():
+    from warehouse import check
+
+    checks = check.Checks()
+    check.stream_checks(LoadHistoryWarehouse({"stream_bluesky_nfl": 3, "stream_kalshi_quotes": 0}), checks)
+    by_table = {row["check"].split(":")[0]: row for row in checks.rows}
+    assert not by_table["raw.stream_bluesky_nfl"]["passed"] and by_table["raw.stream_bluesky_nfl"]["actual"] == 3
+    assert by_table["raw.stream_kalshi_quotes"]["passed"]
+    assert by_table["raw.stream_kalshi_trades"].get("skipped")           # not in this warehouse: skipped, not passed
+
+
+def test_the_stream_load_check_is_skipped_on_the_local_engine(league):
+    from warehouse import check
+
+    wh, _ = league
+    checks = check.Checks()
+    check.stream_checks(wh, checks)
+    assert [(row["kind"], row.get("skipped")) for row in checks.rows] == [("stream", True)]
+
+
 @pytest.mark.skipif(not (STAGE_DIR / "kalshi_candles.parquet").exists(), reason="warehouse stage files not built")
 def test_real_build_reconciles_and_matches_the_committed_report(tmp_path):
     wh = Warehouse("duckdb", tmp_path / "real.duckdb")
