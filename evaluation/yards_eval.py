@@ -58,7 +58,7 @@ VARIANTS = {
     "ladder_expected": ("Kept model + expected yards from the player's chances (not kept)", "ladder_role"),
     "ladder_lines": ("Kept model + closing sportsbook spread and total (not kept)", "ladder_role"),
     "ladder_friday": ("Kept model without game-day inactives (Friday information)", "ladder_role"),
-    "ladder_weather": ("Role model plus windy targets and precipitation times pass rate (in the model)", "ladder_role"),
+    "ladder_weather": ("Kept model + windy targets and precipitation times pass rate (not kept)", "ladder_role"),
 }
 KEPT = "ladder_role"
 _PREGAME = ft.group_availability("pregame")
@@ -68,13 +68,11 @@ LADDER_SETUPS = {
     "ladder_usage": (ft.GROUP_BASE + ft.GROUP_USAGE, "pregame"),
     "ladder_avail": (ft.GROUP_BASE + ft.GROUP_USAGE + _PREGAME, "pregame"),
     "ladder_context": (ft.GROUP_BASE + ft.GROUP_USAGE + _PREGAME + ft.GROUP_CONTEXT, "pregame"),
-    "ladder_role": ([column for column in model_features("pregame") if column not in ft.GROUP_WEATHER], "pregame"),
-    "ladder_expected": ([column for column in model_features("pregame") if column not in ft.GROUP_WEATHER]
-                        + ft.GROUP_EXPECTED, "pregame"),
-    "ladder_lines": ([column for column in model_features("pregame") if column not in ft.GROUP_WEATHER]
-                     + ft.GROUP_LINES, "pregame"),
-    "ladder_friday": ([column for column in model_features("friday") if column not in ft.GROUP_WEATHER], "friday"),
-    "ladder_weather": (model_features("pregame"), "pregame"),
+    "ladder_role": (model_features("pregame"), "pregame"),
+    "ladder_expected": (model_features("pregame") + ft.GROUP_EXPECTED, "pregame"),
+    "ladder_lines": (model_features("pregame") + ft.GROUP_LINES, "pregame"),
+    "ladder_friday": (model_features("friday"), "friday"),
+    "ladder_weather": (model_features("pregame") + ft.GROUP_WEATHER, "pregame"),
 }
 
 

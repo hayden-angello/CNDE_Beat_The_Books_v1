@@ -70,6 +70,14 @@ def test_the_forecast_is_pulled_before_silver_builds(monkeypatch, tmp_path):
         assert calls.index("pipeline.silver") < calls.index("pipeline.features")
 
 
+def test_every_run_that_builds_silver_pulls_the_forecast_first():
+    # Silver drops a played game its season's forecast file does not reach; the pull extends the file.
+    for mode, steps in refresh.STEPS.items():
+        modules = [step[1] for step in steps]
+        if "pipeline.silver" in modules:
+            assert modules.index("ingest.weather") < modules.index("pipeline.silver"), mode
+
+
 def test_every_mode_ends_with_the_warehouse(monkeypatch):
     monkeypatch.setenv("ODDS_API_KEY", "test")
     for mode in refresh.STEPS:
