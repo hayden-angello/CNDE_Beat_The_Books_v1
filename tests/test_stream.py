@@ -2,6 +2,7 @@
 import asyncio
 import threading
 
+import pandas as pd
 import pytest
 import gzip
 import json
@@ -233,9 +234,9 @@ def test_landed_parts_load_once_and_build_the_stream_facts(tmp_path):
     wh = Warehouse("duckdb", tmp_path / "w.duckdb")
     first = stream_load.load(wh, str(landing))
     assert first["stream_bluesky_nfl"] == 3 and first["stream_kalshi_quotes"] >= 2
-    assert first["stream_kalshi_trades"] == 3
+    assert first["stream_kalshi_trades"] == 3 and first["stream_kalshi_market_details"] >= 1
     assert stream_load.load(wh, str(landing)) == {"stream_bluesky_nfl": 0, "stream_kalshi_quotes": 0,
-                                                  "stream_kalshi_trades": 0}
+                                                  "stream_kalshi_trades": 0, "stream_kalshi_market_details": 0}
     for statement in ("CREATE SCHEMA IF NOT EXISTS stg", "CREATE SCHEMA IF NOT EXISTS mart",
                       "CREATE TABLE mart.dim_team AS SELECT * FROM (VALUES (1, 'BAL', 'BAL'), (2, 'LAC', 'LAC')) "
                       "t(team_key, team_abbr, franchise_abbr)",
@@ -262,6 +263,73 @@ def test_landed_parts_load_once_and_build_the_stream_facts(tmp_path):
                                       "is_nfl": [True, False]}       # "a" landed twice and is kept once
     flow = queries.run(wh, "kalshi_trade_flow")
     assert flow["trades"].sum() == 2 and flow["nfl_trades"].sum() == 1 and (flow["peak_trades_per_second"] > 0).all()
+    wh.close()
+
+
+def write_part(landing, stream, lines):
+    path = landing / stream / "dt=2026-12-06" / "hr=15" / f"{stream}-1.jsonl.gz"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        handle.write("\n".join(json.dumps(line) for line in lines) + "\n")
+
+
+def test_markets_only_the_capture_saw_join_dim_market_and_their_quotes(tmp_path):
+    """dim_market lists the backfilled series; markets only the live capture has seen are added after them,
+    matched to their game by the event code, so every live quote has a market_key (issue #29)."""
+    from warehouse import SQL_DIR, stream_load
+    from warehouse.engine import Warehouse
+
+    def details(ticker, series, received="2026-12-06T15:00:00+00:00", status="active", **fields):
+        market = {"ticker": ticker, "event_ticker": ticker.rsplit("-", 1)[0], "title": "t", "status": status,
+                  "result": "", "strike_type": "greater", "open_time": "2026-11-30T15:00:00Z",
+                  "close_time": "2026-12-20T15:00:00Z", "volume_fp": "250.00", "rules_primary": "long text",
+                  **fields}
+        return {"received_at": received, "series": series, "market": market}
+
+    landing = tmp_path / "landing"
+    backfilled, spread = "KXNFLGAME-26DEC06NYJMIA-NYJ", "KXNFLSPREAD-26DEC06NYJMIA-MIA3"
+    jax_la, touchdown, unknown = "KXNFLGAME-26DEC06JACLAR-LAR", "KXNFLTD-26DEC06NYJMIA-NYJGWILSON17-1", "KXNFLX-ODD-1"
+    write_part(landing, "kalshi_market_details", [
+        details(backfilled, "KXNFLGAME"), details(spread, "KXNFLSPREAD", floor_strike=3.5),
+        details(spread, "KXNFLSPREAD", received="2026-12-06T16:00:00+00:00", status="closed", floor_strike=3.5),
+        details(jax_la, "KXNFLGAME"), details(touchdown, "KXNFLTD"), details(unknown, "KXNFLX")])
+    write_part(landing, "kalshi_quotes", [
+        {"received_at": "2026-12-06T15:00:00+00:00", "series": "S", "ticker": t, "status": "active",
+         "yes_bid": 0.40, "yes_ask": 0.44, "volume": 10.0} for t in (backfilled, spread, jax_la, touchdown)])
+    wh = Warehouse("duckdb", tmp_path / "w.duckdb")
+    assert stream_load.load(wh, str(landing))["stream_kalshi_market_details"] == 6
+    for statement in (
+            "CREATE SCHEMA IF NOT EXISTS stg", "CREATE SCHEMA IF NOT EXISTS mart",
+            "CREATE TABLE mart.dim_team AS SELECT * FROM (VALUES (1, 'NYJ'), (2, 'MIA'), (3, 'JAX'), (4, 'LA')) "
+            "t(team_key, team_abbr)",
+            "CREATE TABLE mart.dim_game AS SELECT * FROM (VALUES "
+            "(7, '2026_14_NYJ_MIA', TIMESTAMP '2026-12-06 18:00:00', 20261206, 'MIA', 'NYJ'), "
+            "(8, '2026_14_JAX_LA', TIMESTAMP '2026-12-06 21:05:00', 20261206, 'LA', 'JAX')) "
+            "t(game_key, game_id, kickoff_utc, date_key, home_team, away_team)",
+            "CREATE TABLE mart.dim_market AS SELECT 1 AS market_key, 'KXNFLGAME-26DEC06NYJMIA-NYJ' AS ticker, "
+            "'KXNFLGAME-26DEC06NYJMIA' AS event_ticker, 'KXNFLGAME' AS series, 'game_winner' AS family, "
+            "'live' AS tier, CAST(NULL AS DOUBLE) AS threshold, 'structured' AS strike_type, 7 AS game_key, "
+            "'2026_14_NYJ_MIA' AS game_id, CAST(NULL AS VARCHAR) AS gsis_id, CAST(NULL AS VARCHAR) AS player_name, "
+            "'NYJ' AS side_team, CAST(NULL AS VARCHAR) AS match_method, TIMESTAMP '2026-11-30 15:00:00' AS open_utc, "
+            "TIMESTAMP '2026-12-20 15:00:00' AS close_utc, TRUE AS opened_before_kickoff, "
+            "CAST(NULL AS VARCHAR) AS result, CAST(NULL AS DOUBLE) AS outcome, 100.0 AS lifetime_volume, "
+            "'backfill' AS source"):
+        wh.conn.execute(statement)
+    for name in ("staging/02_stream.sql", "staging/04_kalshi_live_markets.sql", "mart/05b_dim_market_live.sql",
+                 "mart/17_fact_live_quote.sql"):
+        wh.run((SQL_DIR / name).read_text(encoding="utf-8"))
+    markets = wh.query("SELECT * FROM mart.dim_market ORDER BY market_key").set_index("ticker")
+    assert markets.index.tolist() == [backfilled, jax_la, spread, touchdown, unknown]   # new keys follow, by ticker
+    assert markets["market_key"].tolist() == [1, 2, 3, 4, 5] and markets.loc[backfilled, "source"] == "backfill"
+    assert markets.loc[spread, ["family", "game_key", "threshold", "source"]].tolist() == ["spread", 7, 3.5,
+                                                                                         "live_capture"]
+    assert markets.loc[jax_la, ["game_key", "side_team"]].tolist() == [8, "LA"]          # Kalshi spells JAC and LAR
+    assert markets.loc[touchdown, "family"] == "td" and markets.loc[touchdown, "game_key"] == 7
+    assert pd.isna(markets.loc[unknown, "game_key"])                                    # kept, with no game
+    assert wh.scalar("SELECT status FROM stg.kalshi_live_markets WHERE ticker = 'KXNFLSPREAD-26DEC06NYJMIA-MIA3'") \
+        == "closed"                                                                      # the latest details win
+    quotes = wh.query("SELECT ticker, market_key, minutes_to_kickoff FROM mart.fact_live_quote").set_index("ticker")
+    assert (quotes["market_key"] != -1).all() and quotes.loc[spread, "minutes_to_kickoff"] == 180
     wh.close()
 
 

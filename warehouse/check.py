@@ -46,6 +46,8 @@ CONSERVED = [("mart.fact_market_price", "volume", "raw.kalshi_candles", "volume"
              ("mart.fact_player_game", "rushing_yards", "raw.nfl_player_stats", "rushing_yards"),
              ("mart.dim_market", "threshold", "raw.kalshi_markets", "threshold"),
              ("mart.dim_game", "total_points", "raw.nfl_games", "total")]
+# a fact that also holds rows from another source: compare only the rows that came from the raw table
+FROM_RAW_ONLY = {"mart.dim_market": "source = 'backfill'"}  # the rest are markets only the live capture saw
 MAX_UNKNOWN_PLAYER_SHARE = 0.005  # stat lines whose player never appears on a weekly roster
 # the raw tables Snowflake's 30-minute task copies from the bucket (sql/snowflake/stream_ingest.sql)
 STREAM_TABLES = ("stream_bluesky_nfl", "stream_kalshi_quotes", "stream_kalshi_trades")
@@ -154,11 +156,12 @@ def model_checks(wh: Warehouse, checks: Checks) -> None:
                               f"GROUP BY {', '.join(grain)} HAVING COUNT(*) > 1) d")
             checks.add("model", f"{table}: one row per {' x '.join(grain)}", 0, int(extra))
     for fact, column, raw, raw_column in CONSERVED:
+        where = f" WHERE {FROM_RAW_ONLY[fact]}" if fact in FROM_RAW_ONLY else ""
         for label, expr, raw_expr in (("rows", "COUNT(*)", "COUNT(*)"),
                                       (f"total {column}", f"SUM({column})", f"SUM({raw_column})")):
             checks.add("model", f"{fact} keeps every row of {raw}: {label}",
                        round(float(wh.scalar(f"SELECT {raw_expr} FROM {raw}")), 4),
-                       round(float(wh.scalar(f"SELECT {expr} FROM {fact}")), 4))
+                       round(float(wh.scalar(f"SELECT {expr} FROM {fact}{where}")), 4))
     checks.add("model", "dim_player: one current version per player",
                int(wh.scalar("SELECT COUNT(DISTINCT gsis_id) FROM mart.dim_player")),
                int(wh.scalar("SELECT COUNT(*) FROM mart.dim_player WHERE is_current")))

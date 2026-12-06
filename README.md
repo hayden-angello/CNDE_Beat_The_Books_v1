@@ -119,7 +119,7 @@ sqlglot) and Postgres runs in Docker, so every number can be reproduced without 
 | `fact_live_quote` | a Kalshi market at one 15-second poll | the live quote stream: 165M rows by 4 December, growing about 50M a day |
 | `fact_team_buzz` | a team in a 15-minute window | posts naming the team from the live stream, with their tone |
 | `dim_player` | a player during one spell of unchanged team, position and number | slowly changing, type 2: a traded player's old games stay with his old team |
-| `dim_game`, `dim_team`, `dim_date`, `dim_market`, `dim_book` | a game, team, day, Kalshi market, sportsbook | |
+| `dim_game`, `dim_team`, `dim_date`, `dim_market`, `dim_book` | a game, team, day, Kalshi market, sportsbook | `dim_market` holds the backfilled series and, with `source = 'live_capture'`, every other market the live capture quoted |
 
 `reports/reconciliation.md` follows every count and total from the landed files to the marts (60 checks pass locally),
 and compares the SQL build with the pandas pipeline row for row.

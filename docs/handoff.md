@@ -544,6 +544,23 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     17,000 deletions). They are in the files too; see section 4.
   - Still open: nothing checks on a schedule that a load skipped no rows. `ON_ERROR = CONTINUE` stays, so the
     next malformed field would be skipped the same quiet way.
+- **Dec 4 (Alex's Claude): #29, every live Kalshi quote joins a market** (branch `claude/charming-carson-m3lfo0`,
+  not merged or deployed). Since the capture went to 32 series, quotes of the 29 new ones had `market_key = -1`.
+  - The capture's `kalshi_market_details` stream is now loaded too: `RAW.STREAM_KALSHI_MARKET_DETAILS` (a few
+    fields of each market: ticker, event, title, strike, open and close, result, volume).
+  - `stg.kalshi_live_markets` keeps each market's latest details. `sql/mart/05b_dim_market_live.sql` adds the
+    markets the backfill doesn't list to `dim_market`, after the backfilled keys, with `source = 'live_capture'`.
+    Each is matched to its game by the event code (`26DEC06NYJMIA`: date and teams; Kalshi spells JAC and LAR).
+    Their family is the series name (`spread`, `total`, `td`, ...). `mart.dim_market_live` lists just these.
+  - Player markets added this way have no `gsis_id`: player matching stays in Python, for the 3 backfilled series.
+  - The reconciliation now compares `raw.kalshi_markets` with the backfilled rows only (`source = 'backfill'`).
+  - The DuckDB tests couldn't run in that session (no DuckDB there). **Run `pytest -q tests/test_stream.py
+    tests/test_warehouse.py` before merging.**
+  - **To deploy:** in Snowflake as `MVM_LOADER`, run the new `CREATE TABLE STREAM_KALSHI_MARKET_DETAILS` and the
+    `CREATE OR REPLACE PROCEDURE LOAD_STREAMS` from `sql/snowflake/stream_ingest.sql` (check the live procedure
+    matches the repo first, as for the trades). The first load reads every details part since Nov 17. Then
+    `bash cloud/deploy.sh refresh`. Check after the next build:
+    `SELECT COUNT_IF(market_key = -1), COUNT(*) FROM MART.FACT_LIVE_QUOTE` (the first number should be near 0).
 - **Dec 4 evening, 04:40 UTC Dec 5 (Aidan's Claude): the marts hold the restored posts; a check for skipped rows.**
   - Ran `grade` (`mvm-refresh-4vlh9`, 7 min, no failed steps; 64 checks passed, 0 skipped) so `mart.fact_team_buzz`
     picks up the posts #27 restored.
@@ -566,6 +583,24 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - **PR #33:** the reconciliation fails when a stream load skipped a row (section 4). It needs
     `bash cloud/deploy.sh refresh` to take effect; the report then shows 3 more checks (76 with the
     kickoff-weather checks that merged later).
+- **Dec 5 (Alex's Claude): #28, a finding from the trade tape** (same branch, not merged).
+  - Two named queries: `kalshi_trades_by_kickoff` (NFL contracts per game in 15-minute windows, 24 h before to
+    4 h after kickoff, over games the tape covers end to end) and `kalshi_flow_lead_lag` (in 5-minute windows,
+    does the price move the way net taker flow pushed, in the same window, the next one or the one before?).
+  - `python -m evaluation.trade_flow --target snowflake` writes `reports/trade_flow.md`, `trade_flow.json` and
+    `figures/trade_flow.png`, with the slide sentences written from the numbers. **Run it after Monday's games**:
+    the tape started Dec 3, so before Sunday no game is covered end to end. Thursday's game still feeds the
+    lead/lag result.
+  - Uses `dim_market` for each trade's game, so with #29 deployed it covers all 32 series, not just 3.
+  - The 4 report tests pass; the 2 DuckDB query tests in `tests/test_trade_flow.py` need a run with DuckDB.
+- **Dec 5 (Alex's Claude): #7, tone vs. price** (same branch, not merged).
+  - `buzz_vs_price` now carries each window's tone (`avg_sentiment`, the positive and negative shares).
+  - New named query `tone_vs_price`: for each team's game-winner market, 24 h before to 4 h after kickoff, in
+    15-minute windows with 5+ scored posts, does a change in fan tone move the same way as the price in the same
+    window, the next one (mood leads) or the one before (mood follows)?
+  - `python -m evaluation.tone_vs_price --target snowflake` writes `reports/tone_vs_price.md`, its JSON and
+    `figures/tone_vs_price.png`, with the slide sentence and the VADER caveat. Run it after Monday's games.
+  - 3 of its tests pass here; the DuckDB query test needs a run with DuckDB.
 - **Dec 6, 05:30 UTC (Aidan's Claude): review of the kickoff-weather work, and three fixes (not deployed yet).**
   - Where it stood: Nisshanth's weather work (PR #35) was deployed on Dec 5 at 23:54 UTC, before it merged:
     refresh job redeployed, `rebuild` run `mvm-refresh-6pmmp` (12 min, no failed steps, 73 checks passed),
