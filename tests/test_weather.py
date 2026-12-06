@@ -8,7 +8,7 @@ from ingest import LANDING
 from ingest.stadiums import coordinates
 from ingest.weather import download, request_dates, request_specs, response_name, save_response, stored_through
 from evaluation.yards_eval import weather_decision
-from pipeline.features import GROUP_WEATHER, attach_weather, load_weather, windy_outdoor_games
+from pipeline.features import GROUP_WEATHER, attach_weather, expected_roof, load_weather, windy_outdoor_games
 from pipeline.silver import SILVER, build_dim_game, build_fact_kickoff_weather
 from pipeline.yards import model_features
 
@@ -202,6 +202,52 @@ def test_weather_interactions_follow_the_windy_rule_and_leave_the_model():
     assert got.loc["short", "windy_targets_last8"] == 0.0              # 14.9 and 24.9 are under both cuts
     assert got.loc["exact", "windy_targets_last8"] == 4.0              # 15 mph sustained is windy
     assert got.loc["no_forecast", GROUP_WEATHER].isna().all()
+
+
+def _home_game(game_id, kickoff, roof, home="ATL", stadium="Mercedes-Benz Stadium"):
+    kickoff = pd.Timestamp(kickoff, tz="UTC")
+    return {"game_id": game_id, "season": kickoff.year, "home_team": home, "stadium": stadium,
+            "kickoff_utc": kickoff, "roof": roof}
+
+
+def test_a_roof_the_schedule_does_not_list_takes_the_grounds_usual_roof_in_earlier_games():
+    games = pd.DataFrame([
+        _home_game("sep", "2026-09-13 17:00", "closed"),
+        _home_game("oct", "2026-10-04 17:00", "open"),
+        _home_game("nov", "2026-11-01 18:00", "closed"),
+        _home_game("next", "2026-12-06 18:00", None),
+        # Later games are not evidence for `next`, though with them the most common roof would be open.
+        _home_game("after1", "2026-12-13 18:00", "open"),
+        _home_game("after2", "2026-12-20 18:00", "open"),
+        _home_game("after3", "2026-12-27 18:00", "open"),
+        _home_game("old_name", "2025-12-07 18:00", "closed", home="HOU", stadium="NRG Stadium"),
+        _home_game("new_name", "2026-12-06 18:00", None, home="HOU", stadium="Reliant Stadium"),
+        _home_game("no_history", "2026-12-06 18:00", None, home="DAL", stadium="AT&T Stadium"),
+        _home_game("lambeau", "2026-12-06 18:00", "outdoors", home="GB", stadium="Lambeau Field"),
+    ])
+    got = expected_roof(games).set_axis(games["game_id"])
+    assert got["next"] == "closed"
+    assert got["new_name"] == "closed"                 # the same ground under another stadium name
+    assert pd.isna(got["no_history"])                  # nothing to go on, so it stays missing
+    listed = games["roof"].notna().to_numpy()
+    assert got[listed].tolist() == games.loc[listed, "roof"].tolist()  # a listed roof is never changed
+
+
+def test_a_game_with_an_expected_closed_roof_gets_no_wind_from_the_forecast():
+    games = pd.DataFrame([
+        _home_game("sep", "2026-09-13 17:00", "closed"),
+        _home_game("next", "2026-12-06 18:00", None),
+        _home_game("lambeau", "2026-12-06 18:00", "outdoors", home="GB", stadium="Lambeau Field"),
+    ])
+    weather = pd.DataFrame({"game_id": ["next", "lambeau"], "wind_mph": [12.9, 12.9], "gust_mph": [31.8, 31.8],
+                            "precip_mm": [2.0, 2.0]})
+    cand = pd.DataFrame([_player("next"), _player("lambeau")])
+    as_listed = attach_weather(cand, games, weather).set_index("game_id")
+    assert as_listed.loc["next", "windy_targets_last8"] == 4.0     # a missing roof counts as outdoors
+    games["roof"] = expected_roof(games)
+    got = attach_weather(cand, games, weather).set_index("game_id")
+    assert got.loc["next", GROUP_WEATHER].tolist() == [0.0, 0.0]
+    assert got.loc["lambeau", "windy_targets_last8"] == 4.0
 
 
 @pytest.mark.skipif(not (SILVER / "fact_kickoff_weather.parquet").exists(),

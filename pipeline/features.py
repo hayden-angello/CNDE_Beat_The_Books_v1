@@ -18,6 +18,9 @@ stores those as zero. The table keeps two interactions, a windy flag times targe
 precipitation times the team's last-8 pass rate. Raw wind and temperature stay off the table,
 and neither interaction is in the model until evaluation.yards_eval says it lowers error. On
 2018-2026 it did not: the full-sample and windy outdoor intervals both include zero.
+
+The schedule lists no roof for an unplayed game under a retractable roof, so load_tables fills
+it with that ground's usual roof in earlier games (expected_roof). Silver keeps the blank.
 """
 from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
 
@@ -27,6 +30,7 @@ import numpy as np
 import pandas as pd
 
 from ingest import LANDING, REPO_ROOT
+from ingest.stadiums import coordinates
 from pipeline.gold import asof_before
 from pipeline.silver import SILVER, build_dim_game
 
@@ -109,10 +113,43 @@ def load_expected(games: pd.DataFrame) -> pd.DataFrame:
     return per_game.merge(schedule, on=["season", "week", "team"], how="inner")[["gsis_id", "game_id"] + EXPECTED_COLS]
 
 
+def expected_roof(games: pd.DataFrame) -> pd.Series:
+    """Each game's roof, with a missing one filled by the most common roof in earlier games at that ground.
+
+    nflverse lists no roof for an unplayed game under a retractable roof, because the roof is
+    decided on game day. Left missing, such a game is scored as outdoors: the yardage model sends
+    a missing roof_code down the outdoor branch, the game model's `indoors` is 0, and the wind
+    forecast counts. The same grounds' played games, which the models learn from, are closed
+    about four times in five. The ground is its coordinates, because the stadium name changes
+    between seasons. A ground with no earlier game keeps the missing value.
+    """
+    roof = games["roof"].copy()
+    missing = games.index[games["roof"].isna()]
+    if len(missing) == 0:
+        return roof
+    ground = pd.Series([coordinates(game.home_team, int(game.season), game.stadium)
+                        for game in games[["home_team", "season", "stadium"]].itertuples(index=False)],
+                       index=games.index)
+    listed = games["roof"].notna()
+    for index in missing:
+        earlier = listed & (ground == ground.at[index]) & (games["kickoff_utc"] < games.at[index, "kickoff_utc"])
+        if ground.at[index] is not None and earlier.any():
+            roof.at[index] = games.loc[earlier, "roof"].mode().iloc[0]
+    filled = roof.loc[missing]
+    log.info("roof: %d games list none; filled from the ground's earlier games: %s; left missing: %d",
+             len(missing), filled.value_counts().to_dict(), int(filled.isna().sum()))
+    return roof
+
+
 def load_tables() -> dict[str, pd.DataFrame]:
-    """Read every nflverse input once. build_features() takes this dict so tests can truncate it."""
+    """Read every nflverse input once. build_features() takes this dict so tests can truncate it.
+
+    The games' roof is expected_roof: the schedule's value, or the ground's usual one where the
+    schedule has none yet.
+    """
     games = build_dim_game()
     games = games[games["game_type"].isin(GAME_TYPES) & games["kickoff_utc"].notna()].reset_index(drop=True)
+    games["roof"] = expected_roof(games)
     stats = read_release("stats_player", ["player_id", "game_id", "team", "opponent_team", "position_group"]
                          + STAT_COLS).rename(columns={"player_id": "gsis_id"})
     ids = pd.read_parquet(NFLVERSE / "players" / "players.parquet", columns=["gsis_id", "pfr_id"]).dropna()
