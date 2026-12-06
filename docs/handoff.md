@@ -540,3 +540,26 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     17,000 deletions). They are in the files too; see section 4.
   - Still open: nothing checks on a schedule that a load skipped no rows. `ON_ERROR = CONTINUE` stays, so the
     next malformed field would be skipped the same quiet way.
+- **Dec 6, 05:30 UTC (Aidan's Claude): review of the kickoff-weather work, and three fixes (not deployed yet).**
+  - Where it stood: Nisshanth's weather work (PR #35) was deployed on Dec 5 at 23:54 UTC, before it merged:
+    refresh job redeployed, `rebuild` run `mvm-refresh-6pmmp` (12 min, no failed steps, 73 checks passed),
+    dashboard revision `mvm-app-00007-wc9`. `fact_kickoff_weather` has 2,449 games. The review's findings are
+    issues #36 to #41.
+  - **#36: the forecast is out of the yardage model again.** `reports/yards_eval.md` says "Nothing is added"
+    (Brier +0.00011, interval -0.00007 to +0.00029), but `model_features()` returned the two weather columns, so
+    the board was priced with them. They stay on the feature table, in the warehouse and on the dashboard.
+  - **#38: a played game keeps its forecast.** This season's forecast files were stored once and never pulled
+    again, so a game lost its row in `fact_kickoff_weather` once it kicked off. A stored file is now pulled again
+    when a game was played after its last hour. `grade` pulls the forecast before Silver, like the other modes.
+  - **#37: an unplayed game under a retractable roof is no longer scored as outdoors.** The schedule lists no
+    roof for those games (home games of ARI, ATL, DAL, HOU, IND). `features.expected_roof` fills it with the
+    ground's usual roof in earlier games, for the yardage model, the game model and the forecast columns.
+    - On the 343 such games of 2018-2025 the rule is right in 81.3%; "outdoors" was right in 12.0%.
+    - Game totals for those games were 4.29 points low on average scored as outdoors, 2.43 with the rule.
+      Receiving and rushing yards barely move.
+    - `dim_game.roof` in Silver and the warehouse still shows the schedule's blank.
+  - **To deploy:** merge, then `bash cloud/deploy.sh refresh` from `main` (an Owner). The Sunday 9:00 CT board
+    uses whatever is deployed at that time.
+  - Local tests: 119 passed, 7 skipped, 3 failed. The 3 fail on `main` too: they read a local warehouse built
+    before Dec 5, which has no weather table (#39).
+  - Not done here: #39, the weather docs and the Open-Meteo credit (#40), the follow-ups in #41.
