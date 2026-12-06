@@ -563,3 +563,21 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - Local tests: 119 passed, 7 skipped, 3 failed. The 3 fail on `main` too: they read a local warehouse built
     before Dec 5, which has no weather table (#39).
   - Not done here: #39, the weather docs and the Open-Meteo credit (#40), the follow-ups in #41.
+- **Dec 6, 05:40 UTC (Aidan's Claude): the three weather fixes are merged and deployed. #39 has a PR (#43).**
+  - PR #42 merged at 05:22 UTC (`3a14796`). Its description has the reasons for undoing `6b3e23a` (weather in
+    the yardage model) and the way back: `git revert b97be77`, then `bash cloud/deploy.sh refresh`.
+  - **Refresh job redeployed from `3a14796`** (generation 17). Checked with a `rebuild` run, `mvm-refresh-ggwwl`:
+    11 min, no failed steps, reconciliation 73 passed, 0 failed, 0 skipped.
+    - Forecast pull: 27 written (the live files), 290 season files kept. `fact_kickoff_weather` has 2,450 games.
+    - Roof rule: 13 unplayed games had no roof listed, all filled as closed. In Snowflake, DET at ATL has a
+      28.4 mph gust in the forecast and 0 in its players' windy column; HOU at PIT and WAS at TEN keep theirs.
+    - The Sunday 9:00 CT board is the first board built on this code. `pipeline.board` did not run in the check.
+  - **Deploying the refresh job from Git Bash on Windows changes one setting.** Git Bash rewrote
+    `SNOWFLAKE_PRIVATE_KEY_FILE=/secrets/snowflake.p8` into a Windows path, which would have failed every
+    Snowflake build. It was caught before any run by comparing the job with the last good run, and fixed with
+    `gcloud run jobs update mvm-refresh --update-env-vars`. Cloud Shell is not affected. From Git Bash:
+    - run the deploy as `MSYS2_ARG_CONV_EXCL="GCS_BUCKET=;/secrets" bash cloud/deploy.sh refresh`;
+    - then compare `gcloud run jobs describe mvm-refresh` with the last good execution's settings.
+  - #39: PR #43 keeps `fact_kickoff_weather` in the warehouse when no forecast is stored. Not deployed;
+    production already has the table.
+  - #33 (stream-load check) is rebased onto `main` locally and passes (35 passed, 1 skipped). Not pushed yet.

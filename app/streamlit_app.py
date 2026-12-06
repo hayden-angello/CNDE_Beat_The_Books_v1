@@ -224,7 +224,7 @@ def pipeline_tab() -> None:
     st.caption("One row per game the forecast file covers. Wind is the max sustained speed, gust the max gust, "
                "and precipitation the total over the kickoff hour and the next two. A dome is not zeroed here.")
     forecast = run_named("kickoff_weather")
-    if forecast is None:
+    if forecast is None or forecast.empty:
         st.info("No kickoff forecast has been loaded yet.")
     else:
         st.dataframe(forecast, hide_index=True, use_container_width=True, height=320, column_config={

@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from warehouse import REPORTS, SQL_DIR, STAGE_DIR, build, export, queries
+from warehouse import REPORTS, SQL_DIR, STAGE_DIR, build, check, export, queries
 from warehouse.engine import Warehouse, statements
 
 KICKOFF = pd.Timestamp("2026-09-13 17:00")
@@ -245,6 +245,32 @@ def test_the_kickoff_forecast_is_a_warehouse_table(league):
     assert profile.loc["fact_kickoff_weather", "row_count"] == 1
     forecast = queries.run(wh, "kickoff_weather").set_index("game_id")
     assert forecast.loc[PLAYED, ["wind_mph", "gust_mph", "precip_mm", "hours_returned"]].tolist() == [9.9, 19.5, 0.0, 3]
+
+
+def test_a_warehouse_with_no_forecast_stored_still_has_the_weather_table(league, tmp_path, monkeypatch):
+    # The edge board and the data profile read mart.fact_kickoff_weather without asking whether it exists.
+    wh, _ = league
+    monkeypatch.setattr(export, "SILVER", tmp_path / "silver_without_weather")
+    stored_nothing = export.kickoff_weather()
+    assert len(stored_nothing) == 0
+    assert list(stored_nothing.columns) == ["game_id", "wind_mph", "gust_mph", "precip_mm", "hours_returned"]
+    export.utc_naive(stored_nothing).to_parquet(build.STAGE_DIR / "kickoff_weather.parquet", index=False)
+    loaded = build.load_raw(wh)
+    steps = build.run_layers(wh, set(loaded))
+    assert loaded["kickoff_weather"] == 0
+    assert not any("kickoff_weather" in step["file"] and "skipped" in step for step in steps)
+    assert wh.scalar("SELECT COUNT(*) FROM mart.fact_kickoff_weather") == 0
+    profile = queries.run(wh, "data_profile").set_index("table_name")
+    assert profile.loc["fact_kickoff_weather", "row_count"] == 0
+    assert queries.run(wh, "kickoff_weather").empty
+    picks = wh.query("SELECT k.board_id, w.wind_mph FROM mart.fact_pick k JOIN mart.dim_game g ON g.game_key = k.game_key "
+                     "LEFT JOIN mart.fact_kickoff_weather w ON w.game_key = g.game_key")
+    assert len(picks) == 5 and picks["wind_mph"].isna().all()
+    # The load check totals a column of each stage file; a table with no rows totals zero on both sides.
+    monkeypatch.setattr(check, "STAGE_DIR", build.STAGE_DIR)
+    checks = check.Checks()
+    check.load_checks(wh, checks, {"kickoff_weather": 0})
+    assert [row["passed"] for row in checks.rows] == [True, True]
 
 
 def test_every_analysis_query_runs_and_states_its_question(league):

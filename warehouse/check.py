@@ -108,7 +108,7 @@ def load_checks(wh: Warehouse, checks: Checks, staged: dict[str, int]) -> None:
         if column and path.exists():
             in_file = float(pd.read_parquet(path, columns=[column])[column].sum())
             checks.add("load", f"raw.{table}: total {column}", round(in_file, 4),
-                       round(float(wh.scalar(f"SELECT SUM({column}) FROM raw.{table}")), 4))
+                       round(float(wh.scalar(f"SELECT COALESCE(SUM({column}), 0) FROM raw.{table}")), 4))
 
 
 def model_checks(wh: Warehouse, checks: Checks) -> None:
