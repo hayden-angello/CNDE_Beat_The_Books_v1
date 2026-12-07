@@ -6,6 +6,8 @@ from warehouse import SQL_DIR, whales
 from warehouse.engine import Warehouse
 
 NFL = "KXNFLGAME-26DEC07BUFKC-BUF"
+NFL_OTHER_TEAM = "KXNFLGAME-26DEC07BUFKC-KC"
+NFL_YARDS = "KXNFLRECYDS-26DEC07BUFKC-KCTKELCE87-50"
 BITCOIN = "KXBTC15M-26DEC0412-B98000"
 NOON = pd.Timestamp("2026-12-04 12:00:00")
 KICKOFF = NOON + pd.Timedelta(hours=1)
@@ -47,16 +49,21 @@ def wh(tmp_path):
                   "event_ticker VARCHAR, title VARCHAR, subtitle VARCHAR, status VARCHAR, result VARCHAR, "
                   "strike_type VARCHAR, floor_strike DOUBLE, open_utc TIMESTAMP, close_utc TIMESTAMP, volume DOUBLE, "
                   "_part VARCHAR)")
-    for hours_before, title in ((30, "Buffalo"), (1, "Buffalo wins")):
-        warehouse.conn.execute(
-            "INSERT INTO raw.stream_kalshi_market_details VALUES (?, 'KXNFLGAME', ?, 'KXNFLGAME-26DEC07BUFKC', ?, 'Buffalo', "
-            "'active', '', 'structured', NULL, ?, ?, 0, 'part-1')",
-            [NOON - pd.Timedelta(hours=hours_before), NFL, title, NOON - pd.Timedelta(days=7), NOON + pd.Timedelta(days=3)])
-    warehouse.run((SQL_DIR / "staging" / "04_kalshi_live_markets.sql").read_text(encoding="utf-8"))
-    warehouse.run("CREATE TABLE mart.dim_market (ticker VARCHAR, game_key INTEGER)")
+    warehouse.run("CREATE TABLE mart.dim_market (ticker VARCHAR, series VARCHAR, event_ticker VARCHAR, game_key INTEGER)")
     warehouse.run("CREATE TABLE mart.dim_game (game_key INTEGER, away_team VARCHAR, home_team VARCHAR, kickoff_utc TIMESTAMP)")
-    warehouse.conn.execute("INSERT INTO mart.dim_market VALUES (?, 7)", [NFL])
     warehouse.conn.execute("INSERT INTO mart.dim_game VALUES (7, 'BUF', 'KC', ?)", [KICKOFF])
+    markets = [(NFL, 30, "Buffalo"), (NFL, 1, "Buffalo wins"), (NFL_OTHER_TEAM, 1, "Kansas City wins"),
+               (NFL_YARDS, 1, "Travis Kelce: 50+ receiving yards")]
+    for ticker, hours_before, title in markets:
+        series, event = ticker.split("-")[0], "-".join(ticker.split("-")[:2])
+        warehouse.conn.execute(
+            "INSERT INTO raw.stream_kalshi_market_details VALUES (?, ?, ?, ?, ?, '', 'active', '', 'structured', NULL, ?, ?, "
+            "0, 'part-1')",
+            [NOON - pd.Timedelta(hours=hours_before), series, ticker, event, title, NOON - pd.Timedelta(days=7),
+             NOON + pd.Timedelta(days=3)])
+        if hours_before == 1:
+            warehouse.conn.execute("INSERT INTO mart.dim_market VALUES (?, ?, ?, 7)", [ticker, series, event])
+    warehouse.run((SQL_DIR / "staging" / "04_kalshi_live_markets.sql").read_text(encoding="utf-8"))
     yield warehouse
     warehouse.close()
 
@@ -90,14 +97,6 @@ def test_a_no_taker_pays_the_no_price(wh):
     found = whales.largest(wh, last_hour(wh, 500)).set_index(["ticker", "taker_side"])["dollars"]
     assert found[(NFL, "no")] == pytest.approx(1_000 * 0.60)
     assert found[(BITCOIN, "no")] == pytest.approx(40_000 * 0.50)
-
-
-def test_hours_add_up_to_the_summary(wh):
-    window = whales.Window(until=whales.newest_trade(wh), hours=48, minimum_dollars=10_000)
-    hours = whales.by_hour(wh, window)
-    assert list(hours["hour_utc"]) == [NOON - pd.Timedelta(days=1), NOON]
-    assert hours["whale_bursts"].tolist() == [1, 2]
-    assert hours["dollars"].sum() == pytest.approx(whales.summary(wh, window)["dollars"])
 
 
 def test_a_whale_carries_its_market_name_its_game_and_whether_it_came_before_kickoff(wh):
@@ -138,11 +137,47 @@ def test_a_price_limit_leaves_out_orders_for_an_outcome_that_is_nearly_settled(w
     assert totals["dollars"] == pytest.approx(32_904 + 49_500 + 19_600)        # all trading still counts every order
     assert totals["whale_share_of_dollars"] == pytest.approx(32_300 / (32_904 + 49_500 + 19_600))
     assert sorted(whales.largest(wh, limited)["dollars"]) == pytest.approx([12_300, 20_000])
-    hour = whales.by_hour(wh, limited).iloc[0]
-    assert hour["whale_dollars"] == pytest.approx(32_300) and hour["whale_share_of_dollars"] == pytest.approx(
-        totals["whale_share_of_dollars"])
+    assert whales.picks_by_game(wh, limited)["dollars"].tolist() == pytest.approx([12_300])   # not the 99-cent order
     with pytest.raises(ValueError):
         whales.Window(every_price.until, 1, 10_000, price_below=95)
+
+
+def test_picks_add_up_the_orders_on_each_side_and_a_no_on_one_team_counts_for_the_other(wh):
+    insert(wh, rows_of([
+        ("kc-yes", NFL_OTHER_TEAM, 100.0, 0.60, 25_000, "yes"),     # $15,000 on Kansas City
+        ("buf-no", NFL, 200.0, 0.38, 50_000, "no"),                 # No on Buffalo at 62 cents: $31,000 on Kansas City
+        ("kelce-no", NFL_YARDS, 300.0, 0.30, 20_000, "no"),         # $14,000 against 50+ yards: it stays a No
+        ("kelce-small", NFL_YARDS, 310.0, 0.30, 100, "no"),         # $70: not a whale, so not in the pick
+    ]))
+    found = whales.picks_by_game(wh, last_hour(wh, 10_000))
+    assert found["game"].unique().tolist() == ["BUF at KC"]                     # the Bitcoin whale is in no game
+    assert found["rank_in_game"].tolist() == [1, 2, 3]
+    kansas_city, kelce, buffalo = (row for _, row in found.iterrows())
+    assert (kansas_city["title"], kansas_city["pick_side"], kansas_city["orders"]) == ("Kansas City wins", "yes", 2)
+    assert kansas_city["dollars"] == pytest.approx(46_000) and kansas_city["largest_order"] == pytest.approx(31_000)
+    assert kansas_city["average_price"] == pytest.approx(46_000 / 75_000)       # dollars paid over contracts bought
+    assert (kelce["title"], kelce["pick_side"], kelce["series"]) == ("Travis Kelce: 50+ receiving yards", "no", "KXNFLRECYDS")
+    assert kelce["dollars"] == pytest.approx(14_000)
+    assert (buffalo["title"], buffalo["dollars"]) == ("Buffalo wins", pytest.approx(12_300))
+    assert set(found["game_orders"]) == {4} and set(found["game_picks"]) == {3}
+    assert found["game_dollars"].iloc[0] == pytest.approx(46_000 + 14_000 + 12_300)
+    # Asking for fewer picks a game shortens the list; the game's totals still cover every pick.
+    top = whales.picks_by_game(wh, last_hour(wh, 10_000), per_game=1)
+    assert top["title"].tolist() == ["Kansas City wins"] and top["game_dollars"].iloc[0] == pytest.approx(72_300)
+    # One game here, so the totals over every game are that game's.
+    assert (top["all_games"].iloc[0], top["all_orders"].iloc[0]) == (1, 4)
+    assert top["all_dollars"].iloc[0] == pytest.approx(72_300)
+
+
+def test_picks_can_be_limited_to_orders_placed_before_or_after_kickoff(wh):
+    insert(wh, rows_of([("in-game", NFL_OTHER_TEAM, 2 * 3600.0, 0.50, 30_000, "yes")]))  # $15,000, an hour after kickoff
+    window = whales.Window(until=whales.newest_trade(wh), hours=3, minimum_dollars=10_000)
+    assert whales.picks_by_game(wh, window)["title"].tolist() == ["Kansas City wins", "Buffalo wins"]
+    assert whales.picks_by_game(wh, window, "before kickoff")["title"].tolist() == ["Buffalo wins"]
+    after = whales.picks_by_game(wh, window, "after kickoff")
+    assert after["title"].tolist() == ["Kansas City wins"] and after["game_orders"].tolist() == [1]
+    with pytest.raises(ValueError):
+        whales.picks_by_game(wh, window, "halftime")
 
 
 def test_missing_sources_names_the_live_tables_this_warehouse_has_not_loaded(wh):

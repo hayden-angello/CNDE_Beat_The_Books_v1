@@ -10,6 +10,8 @@ together does not fix it: during a game a busy market trades every second, so th
 many traders become one "whale". So the rule stays, and each whale also carries following_dollars: what
 the same side took on the same market in the CONTEXT_SECONDS seconds after it.
 
+picks_by_game answers what the whales took in each game: their orders added up by market and side.
+
 Each function runs one query on raw.stream_kalshi_trades and creates nothing in the warehouse. The
 window ends at the newest trade loaded (newest_trade), not at the clock, so a load that is 30 minutes
 behind never shows as an empty half hour.
@@ -26,8 +28,8 @@ from warehouse.engine import Warehouse
 TICKER_PREFIX = re.compile(r"[A-Z0-9]*")  # a series prefix such as KXNFL: it goes into the SQL as text
 SOURCES = ("raw.stream_kalshi_trades", "raw.stream_kalshi_market_details")  # the live tables read here
 CONTEXT_SECONDS = 10  # how long after a whale's second the same side's other trades are added up
-ALL_MARKETS_MAX_HOURS = 6  # every Kalshi market together trades about a million times an hour
 NEAR_CERTAIN_PRICE = 0.95  # paying this much or more for a $1 contract buys an outcome that is nearly settled
+PHASES = ("before kickoff", "after kickoff")  # when an order on a game's market was placed
 
 
 @dataclass(frozen=True)
@@ -138,14 +140,60 @@ ORDER BY w.dollars DESC, w.traded_utc DESC, w.ticker
 LIMIT {int(limit)}""")
 
 
-def by_hour(wh: Warehouse, window: Window) -> pd.DataFrame:
-    """One row per UTC hour of the window: dollars traded, and the count, dollars and share of whale bursts."""
-    whale = is_whale(window)
-    return wh.query(f"""{bursts_cte(window)}
-SELECT DATE_TRUNC('hour', traded_utc) AS hour_utc, SUM(prints) AS trades, SUM(dollars) AS dollars,
-       COUNT_IF({whale}) AS whale_bursts,
-       SUM(IFF({whale}, dollars, 0)) AS whale_dollars,
-       SUM(IFF({whale}, dollars, 0)) / NULLIF(SUM(dollars), 0) AS whale_share_of_dollars
-FROM bursts
-GROUP BY DATE_TRUNC('hour', traded_utc)
-ORDER BY hour_utc""")
+def picks_by_game(wh: Warehouse, window: Window, phase: str | None = None, per_game: int = 5) -> pd.DataFrame:
+    """What the whales took in each NFL game: the game's largest picks, newest kickoff first.
+
+    A pick is a market and the side taken on it, with every whale order on it in the window added
+    up. Each game has a winner market for each team, so No on one team is a bet on the other and is
+    counted there. The two are the same bet unless the game ends in a tie.
+    phase keeps only the orders placed 'before kickoff' or 'after kickoff'; None keeps both.
+    One row per game x pick, the per_game largest by dollars. game_orders, game_dollars and
+    game_picks cover every pick in the game, not only the rows returned. all_games, all_orders and
+    all_dollars cover every game, and are the same on every row.
+    Markets with no game (a season award, anything outside the NFL) are not here.
+    """
+    if phase is not None and phase not in PHASES:
+        raise ValueError(f"phase is one of {PHASES} or None, not {phase!r}")
+    placed_when = f"WHERE phase = '{phase}'" if phase else ""
+    return wh.query(f"""{bursts_cte(window)},
+whales AS (
+    SELECT * FROM bursts WHERE {is_whale(window)}
+),
+placed AS (
+    SELECT g.game_key, g.away_team, g.home_team, g.kickoff_utc, w.traded_utc, w.dollars, w.contracts,
+           IFF(m.series = 'KXNFLGAME' AND w.taker_side = 'no' AND other.ticker IS NOT NULL, other.ticker, w.ticker)
+               AS pick_ticker,
+           IFF(m.series = 'KXNFLGAME' AND w.taker_side = 'no' AND other.ticker IS NOT NULL, 'yes', w.taker_side)
+               AS pick_side,
+           IFF(w.traded_utc < g.kickoff_utc, 'before kickoff', 'after kickoff') AS phase
+    FROM whales w
+    JOIN mart.dim_market m ON m.ticker = w.ticker
+    JOIN mart.dim_game g ON g.game_key = m.game_key
+    LEFT JOIN mart.dim_market other ON m.series = 'KXNFLGAME' AND other.series = 'KXNFLGAME'
+                                   AND other.event_ticker = m.event_ticker AND other.ticker <> m.ticker
+),
+picks AS (
+    SELECT game_key, away_team, home_team, kickoff_utc, pick_ticker, pick_side,
+           COUNT(*) AS orders, SUM(dollars) AS dollars, SUM(dollars) / NULLIF(SUM(contracts), 0) AS average_price,
+           MAX(dollars) AS largest_order, MAX(traded_utc) AS last_order_utc
+    FROM placed
+    {placed_when}
+    GROUP BY game_key, away_team, home_team, kickoff_utc, pick_ticker, pick_side
+),
+ranked AS (
+    SELECT p.*, SUM(p.orders) OVER (PARTITION BY p.game_key) AS game_orders,
+           SUM(p.dollars) OVER (PARTITION BY p.game_key) AS game_dollars,
+           COUNT(*) OVER (PARTITION BY p.game_key) AS game_picks,
+           COUNT(DISTINCT p.game_key) OVER () AS all_games, SUM(p.orders) OVER () AS all_orders,
+           SUM(p.dollars) OVER () AS all_dollars,
+           ROW_NUMBER() OVER (PARTITION BY p.game_key ORDER BY p.dollars DESC, p.pick_ticker, p.pick_side) AS rank_in_game
+    FROM picks p
+)
+SELECT r.away_team || ' at ' || r.home_team AS game, r.kickoff_utc, r.all_games, r.all_orders, r.all_dollars,
+       r.game_orders, r.game_dollars, r.game_picks, r.rank_in_game, r.pick_side, l.title,
+       SPLIT_PART(r.pick_ticker, '-', 1) AS series, r.pick_ticker AS ticker, r.orders, r.dollars, r.average_price,
+       r.largest_order, r.last_order_utc
+FROM ranked r
+LEFT JOIN stg.kalshi_live_markets l ON l.ticker = r.pick_ticker
+WHERE r.rank_in_game <= {int(per_game)}
+ORDER BY r.kickoff_utc DESC, game, r.rank_in_game""")
