@@ -238,6 +238,14 @@ def test_picks_are_graded_by_the_books_rules_at_the_price_taken(league):
     assert hit["margin_yards"] == pytest.approx(19.5)                   # an over at 60.5 on a player who gained 80
     assert results.loc[results["result"] == "open", "margin_yards"].isna().all()
     assert results["kickoff_utc"].is_monotonic_decreasing               # the newest game first
+    # pick_scorecard_by_game splits the same picks by game, so its games add up to the scorecard too.
+    by_game = queries.run(wh, "pick_scorecard_by_game")
+    for column in ("picks", "still_open", "won", "lost"):
+        assert by_game[column].sum() == card[column].sum(), column
+    assert by_game["profit_units"].sum() == pytest.approx(card["profit_units"].sum())
+    assert by_game["game"].is_unique and by_game["kickoff_utc"].is_monotonic_decreasing
+    played = by_game[by_game["won"] + by_game["lost"] > 0].iloc[0]
+    assert played["hit_rate"] == pytest.approx(played["won"] / (played["won"] + played["lost"]))
 
 
 def test_a_query_whose_source_is_not_collected_says_so(league):
