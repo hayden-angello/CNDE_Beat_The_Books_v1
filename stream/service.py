@@ -139,6 +139,8 @@ class Capture:
         if self.series:
             jobs.append(kalshi.poll(self.writers["kalshi_quotes"], self.writers["kalshi_market_details"],
                                     self.series, self.interval, self.stop, fetch=self.fetch))
+            jobs.append(kalshi.follow_settlements(self.writers["kalshi_market_details"], self.series, self.stop,
+                                                  fetch=self.fetch))
         if self.trades_on:
             jobs.append(kalshi_trades.follow(self.writers["kalshi_trades"], self.sink, self.stop,
                                              self.trades_interval, fetch=self.fetch))
