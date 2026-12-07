@@ -229,6 +229,15 @@ def test_picks_are_graded_by_the_books_rules_at_the_price_taken(league):
     assert card.loc["Flagged: over", "won"] == 1 and card.loc["Flagged: over", "lost"] == 1
     assert card.loc["Flagged: over", "profit_units"] == pytest.approx(0.2)
     assert card.loc["Flagged: over", "tracked"] == 1                   # the one pick someone chose to follow
+    # pick_results lists the same picks one by one, so adding its rows up gives the scorecard back.
+    results = queries.run(wh, "pick_results")
+    listed = results.groupby("pick_type").agg(picks=("result", "size"), profit_units=("profit_units", "sum"))
+    assert listed["picks"].to_dict() == card["picks"].to_dict()
+    assert listed["profit_units"].to_dict() == pytest.approx(card["profit_units"].to_dict())
+    hit = results[(results["result"] == "won") & (results["line"] == 60.5)].iloc[0]
+    assert hit["margin_yards"] == pytest.approx(19.5)                   # an over at 60.5 on a player who gained 80
+    assert results.loc[results["result"] == "open", "margin_yards"].isna().all()
+    assert results["kickoff_utc"].is_monotonic_decreasing               # the newest game first
 
 
 def test_a_query_whose_source_is_not_collected_says_so(league):

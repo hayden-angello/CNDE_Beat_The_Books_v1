@@ -178,6 +178,12 @@ def test_picks_can_be_limited_to_orders_placed_before_or_after_kickoff(wh):
     assert after["title"].tolist() == ["Kansas City wins"] and after["game_orders"].tolist() == [1]
     with pytest.raises(ValueError):
         whales.picks_by_game(wh, window, "halftime")
+    # The list of single orders takes the same limit. The Bitcoin whale is on no game, so it is in neither half.
+    assert whales.largest(wh, window)["ticker"].tolist() == [BITCOIN, NFL_OTHER_TEAM, NFL]
+    assert whales.largest(wh, window, phase="before kickoff")["ticker"].tolist() == [NFL]
+    assert whales.largest(wh, window, phase="after kickoff")["ticker"].tolist() == [NFL_OTHER_TEAM]
+    with pytest.raises(ValueError):
+        whales.largest(wh, window, phase="halftime")
 
 
 def test_missing_sources_names_the_live_tables_this_warehouse_has_not_loaded(wh):

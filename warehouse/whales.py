@@ -104,8 +104,18 @@ SELECT SUM(prints) AS trades, COUNT(*) AS bursts, SUM(dollars) AS dollars,
 FROM bursts""").iloc[0]
 
 
-def largest(wh: Warehouse, window: Window, limit: int = 200) -> pd.DataFrame:
+def checked_phase(phase: str | None) -> str | None:
+    """phase as given, after checking it is one of PHASES or None."""
+    if phase is not None and phase not in PHASES:
+        raise ValueError(f"phase is one of {PHASES} or None, not {phase!r}")
+    return phase
+
+
+def largest(wh: Warehouse, window: Window, limit: int = 200, phase: str | None = None) -> pd.DataFrame:
     """The window's whale bursts, largest first. One row per market x side taken x second.
+
+    phase keeps only the orders placed 'before kickoff' or 'after kickoff', which leaves out every
+    market with no game; None keeps them all.
 
     title is Kalshi's name for the market, and game, kickoff_utc and phase ('before kickoff' or
     'after kickoff') come from the game it is on. All four are empty for a market the quote capture
@@ -113,6 +123,7 @@ def largest(wh: Warehouse, window: Window, limit: int = 200) -> pd.DataFrame:
     following_dollars is what the same side took on the same market in the CONTEXT_SECONDS seconds
     after the burst's own second, inside the window.
     """
+    placed_when = f"WHERE phase = '{phase}'" if checked_phase(phase) else ""
     return wh.query(f"""{bursts_cte(window)},
 whales AS (
     SELECT * FROM bursts WHERE {is_whale(window)}
@@ -124,19 +135,24 @@ followed AS (
                  AND b.traded_utc > w.traded_utc
                  AND b.traded_utc <= DATEADD('second', {CONTEXT_SECONDS}, w.traded_utc)
     GROUP BY w.ticker, w.taker_side, w.traded_utc
+),
+described AS (
+    SELECT w.traded_utc, w.ticker, SPLIT_PART(w.ticker, '-', 1) AS series, l.title,
+           g.away_team || ' at ' || g.home_team AS game, g.kickoff_utc,
+           CASE WHEN g.kickoff_utc IS NULL THEN NULL
+                WHEN w.traded_utc < g.kickoff_utc THEN 'before kickoff' ELSE 'after kickoff' END AS phase,
+           w.taker_side, w.prints, w.contracts, w.dollars / NULLIF(w.contracts, 0) AS average_price, w.dollars,
+           COALESCE(f.following_dollars, 0) AS following_dollars
+    FROM whales w
+    LEFT JOIN followed f ON f.ticker = w.ticker AND f.taker_side = w.taker_side AND f.traded_utc = w.traded_utc
+    LEFT JOIN stg.kalshi_live_markets l ON l.ticker = w.ticker
+    LEFT JOIN mart.dim_market m ON m.ticker = w.ticker
+    LEFT JOIN mart.dim_game g ON g.game_key = m.game_key
 )
-SELECT w.traded_utc, w.ticker, SPLIT_PART(w.ticker, '-', 1) AS series, l.title,
-       g.away_team || ' at ' || g.home_team AS game, g.kickoff_utc,
-       CASE WHEN g.kickoff_utc IS NULL THEN NULL
-            WHEN w.traded_utc < g.kickoff_utc THEN 'before kickoff' ELSE 'after kickoff' END AS phase,
-       w.taker_side, w.prints, w.contracts, w.dollars / NULLIF(w.contracts, 0) AS average_price, w.dollars,
-       COALESCE(f.following_dollars, 0) AS following_dollars
-FROM whales w
-LEFT JOIN followed f ON f.ticker = w.ticker AND f.taker_side = w.taker_side AND f.traded_utc = w.traded_utc
-LEFT JOIN stg.kalshi_live_markets l ON l.ticker = w.ticker
-LEFT JOIN mart.dim_market m ON m.ticker = w.ticker
-LEFT JOIN mart.dim_game g ON g.game_key = m.game_key
-ORDER BY w.dollars DESC, w.traded_utc DESC, w.ticker
+SELECT *
+FROM described
+{placed_when}
+ORDER BY dollars DESC, traded_utc DESC, ticker
 LIMIT {int(limit)}""")
 
 
@@ -152,9 +168,7 @@ def picks_by_game(wh: Warehouse, window: Window, phase: str | None = None, per_g
     all_dollars cover every game, and are the same on every row.
     Markets with no game (a season award, anything outside the NFL) are not here.
     """
-    if phase is not None and phase not in PHASES:
-        raise ValueError(f"phase is one of {PHASES} or None, not {phase!r}")
-    placed_when = f"WHERE phase = '{phase}'" if phase else ""
+    placed_when = f"WHERE phase = '{phase}'" if checked_phase(phase) else ""
     return wh.query(f"""{bursts_cte(window)},
 whales AS (
     SELECT * FROM bursts WHERE {is_whale(window)}
