@@ -59,6 +59,8 @@ class FakeSocket:
 def fake_kalshi(path, params=None):
     if path == "/markets/trades":
         return {"trades": [], "cursor": ""}                  # a quiet tape; Tape below serves trades
+    if params.get("status") == "settled":
+        return {"markets": [], "cursor": ""}                 # nothing has settled; the settlement tests serve their own
     market = {"ticker": f"{params['series_ticker']}-1", "status": "active", "yes_bid_dollars": "0.4100",
               "yes_ask_dollars": "0.4400", "no_bid_dollars": "0.5600", "no_ask_dollars": "0.5900",
               "volume_fp": "120.00", "open_interest_fp": "80.00", "title": "long text"}
@@ -405,6 +407,98 @@ def test_kalshi_poll_stops_between_series():
 
     asyncio.run(run())
     assert asked == ["A"]
+
+
+def settlements_for_a_moment(tmp_path, fetch, seconds=0.3):
+    """Run the settled-market loop against a stand-in API, asking every 50 ms; return the lines it landed."""
+    sink = LocalSink(tmp_path)
+
+    async def run():
+        stop = asyncio.Event()
+        writer = PartWriter("kalshi_market_details", sink, 3600, tmp_dir=str(tmp_path))
+        task = asyncio.ensure_future(
+            kalshi.follow_settlements(writer, ["KXNFLGAME"], stop, fetch=fetch, every=0.05, pause=0))
+        await asyncio.sleep(seconds)
+        stop.set()
+        await asyncio.wait_for(task, timeout=5)
+        part = writer.close_part()
+        if part:
+            writer.upload(part)
+
+    asyncio.run(run())
+    return read_parts(tmp_path, "kalshi_market_details")
+
+
+def test_settled_markets_reads_every_page_and_asks_only_for_settled_ones():
+    pages = {None: {"markets": [{"ticker": "A"}], "cursor": "next"}, "next": {"markets": [{"ticker": "B"}], "cursor": ""}}
+    asked = []
+
+    def fetch(path, params=None):
+        asked.append((path, params["series_ticker"], params["status"], params["min_settled_ts"], params.get("cursor")))
+        return pages[params.get("cursor")]
+
+    assert [market["ticker"] for market in kalshi.settled_markets("KXNFLTD", 100, fetch)] == ["A", "B"]
+    assert asked == [("/markets", "KXNFLTD", "settled", 100, None), ("/markets", "KXNFLTD", "settled", 100, "next")]
+
+
+def test_a_settled_market_is_written_once_with_its_result(tmp_path):
+    asks = []
+
+    def fetch(path, params=None):
+        asks.append(dict(params))
+        settled = [{"ticker": "KXNFLGAME-1-BUF", "status": "finalized", "result": "yes", "title": "Buffalo wins"}]
+        if len(asks) > 1:                                    # by the second ask the other market has settled too
+            settled.append({"ticker": "KXNFLGAME-1-KC", "status": "finalized", "result": "no", "title": "Kansas City wins"})
+        return {"markets": settled, "cursor": ""}
+
+    lines = settlements_for_a_moment(tmp_path, fetch)
+    assert len(asks) >= 3                                    # asked again and again, and still one line per market
+    assert [(line["market"]["ticker"], line["market"]["result"]) for line in lines] == [
+        ("KXNFLGAME-1-BUF", "yes"), ("KXNFLGAME-1-KC", "no")]
+    assert all(line["series"] == "KXNFLGAME" and line["received_at"] for line in lines)
+    assert lines[0]["market"]["title"] == "Buffalo wins"     # the whole market object, as in the poll's details line
+    # The first ask after a start reaches back over the whole lookback; later ones only a little before the last.
+    now = time.time()
+    assert asks[0]["min_settled_ts"] == pytest.approx(now - kalshi.SETTLED_LOOKBACK_SECONDS, abs=60)
+    assert asks[1]["min_settled_ts"] == pytest.approx(now - kalshi.SETTLED_OVERLAP_SECONDS, abs=60)
+
+
+def test_a_failed_ask_for_settled_markets_is_repeated_from_the_same_point(tmp_path):
+    asks = []
+
+    def fetch(path, params=None):
+        asks.append(params["min_settled_ts"])
+        if len(asks) == 1:
+            raise RuntimeError("rate limited on /markets")
+        return {"markets": [{"ticker": "KXNFLGAME-1-BUF", "status": "finalized", "result": "yes"}], "cursor": ""}
+
+    lines = settlements_for_a_moment(tmp_path, fetch)
+    assert [line["market"]["result"] for line in lines] == ["yes"]       # the result was still read
+    assert asks[1] == pytest.approx(asks[0], abs=5)                      # the full lookback again, not the short overlap
+
+
+def test_a_settled_line_gives_the_market_its_result_in_the_live_market_view(tmp_path):
+    """The settled line is a market's newest details line, so the view's one row per market carries the result."""
+    from warehouse import SQL_DIR, stream_load
+    from warehouse.engine import Warehouse
+
+    def details(received, status, result):
+        market = {"ticker": "KXNFLSPREAD-26DEC06NYJMIA-MIA3", "event_ticker": "KXNFLSPREAD-26DEC06NYJMIA",
+                  "title": "Miami wins by over 3.5 points?", "status": status, "result": result,
+                  "strike_type": "greater", "floor_strike": 3.5, "open_time": "2026-11-30T15:00:00Z",
+                  "close_time": "2026-12-06T21:10:00Z", "volume_fp": "250.00", "settlement_ts": "2026-12-06T21:12:00Z"}
+        return {"received_at": received, "series": "KXNFLSPREAD", "market": market}
+
+    landing = tmp_path / "landing"
+    write_part(landing, "kalshi_market_details", [details("2026-12-06T15:00:00+00:00", "active", ""),
+                                                  details("2026-12-06T22:00:00+00:00", "finalized", "yes")])
+    wh = Warehouse("duckdb", tmp_path / "w.duckdb")
+    assert stream_load.load(wh, str(landing))["stream_kalshi_market_details"] == 2
+    wh.run("CREATE SCHEMA IF NOT EXISTS stg")
+    wh.run((SQL_DIR / "staging" / "04_kalshi_live_markets.sql").read_text(encoding="utf-8"))
+    market = wh.query("SELECT status, result, title FROM stg.kalshi_live_markets").iloc[0]
+    assert (market["status"], market["result"], market["title"]) == ("finalized", "yes", "Miami wins by over 3.5 points?")
+    wh.close()
 
 
 def follow_for_a_moment(tmp_path, tape, position_s, seconds=0.4):

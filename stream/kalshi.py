@@ -5,6 +5,11 @@ by asking for every open market in each series every few seconds. Two outputs: `
 is one slim line per market per poll (prices, sizes, volume), and `kalshi_market_details` is the
 full market object the first time a market is seen and once an hour after that, which is where
 titles, strikes and settlement rules come from.
+
+A market stops being open when its game ends, so the poll never sees how it settled. A second,
+slower loop (follow_settlements) asks each series once an hour for the markets Kalshi has settled
+and writes each one's full object to `kalshi_market_details` once. That last line is the one with
+`result` ('yes' or 'no') filled in.
 """
 from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
 
@@ -23,6 +28,10 @@ QUOTE_FIELDS = {"yes_bid": "yes_bid_dollars", "yes_ask": "yes_ask_dollars", "no_
                 "yes_ask_size": "yes_ask_size_fp", "volume": "volume_fp", "volume_24h": "volume_24h_fp",
                 "open_interest": "open_interest_fp"}
 DETAILS_EVERY_SECONDS = 3600
+SETTLED_EVERY_SECONDS = 3600  # how often each series is asked for the markets it has settled
+SETTLED_LOOKBACK_SECONDS = 8 * 86400  # the first ask after a start reaches this far back, so a restart skips no result
+SETTLED_OVERLAP_SECONDS = 2 * 3600  # later asks go back this far before the last one: a result filed late is still read
+SETTLED_PAUSE_SECONDS = 1.0  # between series, so this loop never crowds the quote poll's requests
 
 
 def get(path: str, params: dict | None = None) -> dict:
@@ -65,6 +74,66 @@ def open_markets(series: str, fetch=get) -> list[dict]:
         cursor = page.get("cursor")
         if not cursor:
             return markets
+
+
+def settled_markets(series: str, since: int, fetch=get) -> list[dict]:
+    """Every market in a series that Kalshi settled at or after `since` (epoch seconds), following the API's pages."""
+    markets, cursor = [], None
+    while True:
+        params = {"series_ticker": series, "status": "settled", "min_settled_ts": since, "limit": 1000}
+        if cursor:
+            params["cursor"] = cursor
+        page = fetch("/markets", params)
+        markets += page.get("markets", [])
+        cursor = page.get("cursor")
+        if not cursor:
+            return markets
+
+
+async def wait_or_stop(stop: asyncio.Event, seconds: float) -> None:
+    """Return after `seconds`, or as soon as `stop` is set."""
+    try:
+        await asyncio.wait_for(stop.wait(), timeout=max(0.0, seconds))
+    except asyncio.TimeoutError:
+        pass
+
+
+async def follow_settlements(details_writer, series: list[str], stop: asyncio.Event, fetch=get,
+                             every: float = SETTLED_EVERY_SECONDS, pause: float = SETTLED_PAUSE_SECONDS) -> None:
+    """Until `stop` is set, write the full object of each market once it has settled.
+
+    The line has the same shape as the quote poll's details line, so the same load reads it and the
+    market's latest line becomes the settled one. A series whose ask fails is logged and asked again
+    from the same point on the next round. Nothing is kept between runs: after a restart the first
+    ask writes the last SETTLED_LOOKBACK_SECONDS of results again, which the load keeps as extra
+    lines for the same market.
+    """
+    written: set[str] = set()
+    asked_at: dict[str, float] = {}  # series -> epoch seconds of its last ask that worked
+    while not stop.is_set():
+        started = time.monotonic()
+        for name in series:
+            if stop.is_set():
+                break
+            now = datetime.now(timezone.utc)
+            since = (asked_at[name] - SETTLED_OVERLAP_SECONDS if name in asked_at
+                     else now.timestamp() - SETTLED_LOOKBACK_SECONDS)
+            try:
+                markets = await asyncio.to_thread(settled_markets, name, int(since), fetch)
+            except Exception as error:
+                log.warning("settled markets of %s failed: %s", name, error)
+                continue
+            asked_at[name] = now.timestamp()
+            received_at, time_us = now.isoformat(), int(now.timestamp() * 1_000_000)
+            fresh = [market for market in markets if market.get("ticker") not in written]
+            for market in fresh:
+                details_writer.write(json.dumps({"received_at": received_at, "series": name, "market": market},
+                                                separators=(",", ":")), time_us)
+                written.add(market.get("ticker"))
+            if fresh:
+                log.info("%s: %d settled market(s) written", name, len(fresh))
+            await wait_or_stop(stop, pause)
+        await wait_or_stop(stop, every - (time.monotonic() - started))
 
 
 async def poll(quote_writer, details_writer, series: list[str], interval: float, stop: asyncio.Event,
