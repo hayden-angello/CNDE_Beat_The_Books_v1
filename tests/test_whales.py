@@ -125,6 +125,26 @@ def test_following_dollars_is_the_same_side_on_the_same_market_in_the_next_ten_s
     assert found.loc[BITCOIN, "following_dollars"] == 0                           # nothing followed it
 
 
+def test_a_price_limit_leaves_out_orders_for_an_outcome_that_is_nearly_settled(wh):
+    insert(wh, rows_of([
+        ("sure-yes", NFL, 20.0, 0.99, 50_000, "yes"),      # $49,500 paid at 99 cents
+        ("sure-no", BITCOIN, 30.0, 0.02, 20_000, "no"),    # $19,600: the no side costs 98 cents
+    ]))
+    every_price = last_hour(wh, 10_000)
+    limited = whales.Window(every_price.until, 1, 10_000, price_below=whales.NEAR_CERTAIN_PRICE)
+    assert whales.summary(wh, every_price)["whale_bursts"] == 4
+    totals = whales.summary(wh, limited)
+    assert (totals["whale_bursts"], totals["largest_dollars"]) == (2, pytest.approx(20_000))
+    assert totals["dollars"] == pytest.approx(32_904 + 49_500 + 19_600)        # all trading still counts every order
+    assert totals["whale_share_of_dollars"] == pytest.approx(32_300 / (32_904 + 49_500 + 19_600))
+    assert sorted(whales.largest(wh, limited)["dollars"]) == pytest.approx([12_300, 20_000])
+    hour = whales.by_hour(wh, limited).iloc[0]
+    assert hour["whale_dollars"] == pytest.approx(32_300) and hour["whale_share_of_dollars"] == pytest.approx(
+        totals["whale_share_of_dollars"])
+    with pytest.raises(ValueError):
+        whales.Window(every_price.until, 1, 10_000, price_below=95)
+
+
 def test_missing_sources_names_the_live_tables_this_warehouse_has_not_loaded(wh):
     assert whales.missing_sources(wh) == []
     wh.run("DROP VIEW stg.kalshi_live_markets")

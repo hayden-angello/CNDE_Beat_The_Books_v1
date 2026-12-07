@@ -27,6 +27,7 @@ TICKER_PREFIX = re.compile(r"[A-Z0-9]*")  # a series prefix such as KXNFL: it go
 SOURCES = ("raw.stream_kalshi_trades", "raw.stream_kalshi_market_details")  # the live tables read here
 CONTEXT_SECONDS = 10  # how long after a whale's second the same side's other trades are added up
 ALL_MARKETS_MAX_HOURS = 6  # every Kalshi market together trades about a million times an hour
+NEAR_CERTAIN_PRICE = 0.95  # paying this much or more for a $1 contract buys an outcome that is nearly settled
 
 
 @dataclass(frozen=True)
@@ -36,10 +37,13 @@ class Window:
     hours: int  # how far back from `until`
     minimum_dollars: float  # a burst that paid at least this much is a whale
     ticker_prefix: str = ""  # "KXNFL" for the NFL markets, "" for every market
+    price_below: float | None = None  # a burst at this average price or more is not a whale; None keeps every price
 
     def __post_init__(self) -> None:
         if not TICKER_PREFIX.fullmatch(self.ticker_prefix):
             raise ValueError(f"not a ticker prefix: {self.ticker_prefix!r}")
+        if self.price_below is not None and not 0 < self.price_below <= 1:
+            raise ValueError(f"a contract's price is between 0 and 1, not {self.price_below!r}")
 
 
 def missing_sources(wh: Warehouse) -> list[str]:
@@ -77,16 +81,24 @@ bursts AS (
 )"""
 
 
+def is_whale(window: Window) -> str:
+    """The SQL test that makes a burst a whale: it paid enough, at a price under the window's limit if it has one."""
+    test = f"dollars >= {float(window.minimum_dollars)}"
+    if window.price_below is not None:
+        test += f" AND dollars < {float(window.price_below)} * contracts"
+    return test
+
+
 def summary(wh: Warehouse, window: Window) -> pd.Series:
     """One row for the window: all trading, and the part of it that came in whale bursts."""
-    minimum = float(window.minimum_dollars)
+    whale = is_whale(window)
     return wh.query(f"""{bursts_cte(window)}
 SELECT SUM(prints) AS trades, COUNT(*) AS bursts, SUM(dollars) AS dollars,
-       COUNT_IF(dollars >= {minimum}) AS whale_bursts,
-       SUM(IFF(dollars >= {minimum}, dollars, 0)) AS whale_dollars,
-       SUM(IFF(dollars >= {minimum}, dollars, 0)) / NULLIF(SUM(dollars), 0) AS whale_share_of_dollars,
-       MAX(dollars) AS largest_dollars,
-       COUNT(DISTINCT IFF(dollars >= {minimum}, ticker, NULL)) AS markets_with_a_whale
+       COUNT_IF({whale}) AS whale_bursts,
+       SUM(IFF({whale}, dollars, 0)) AS whale_dollars,
+       SUM(IFF({whale}, dollars, 0)) / NULLIF(SUM(dollars), 0) AS whale_share_of_dollars,
+       MAX(IFF({whale}, dollars, NULL)) AS largest_dollars,
+       COUNT(DISTINCT IFF({whale}, ticker, NULL)) AS markets_with_a_whale
 FROM bursts""").iloc[0]
 
 
@@ -101,7 +113,7 @@ def largest(wh: Warehouse, window: Window, limit: int = 200) -> pd.DataFrame:
     """
     return wh.query(f"""{bursts_cte(window)},
 whales AS (
-    SELECT * FROM bursts WHERE dollars >= {float(window.minimum_dollars)}
+    SELECT * FROM bursts WHERE {is_whale(window)}
 ),
 followed AS (
     SELECT w.ticker, w.taker_side, w.traded_utc, SUM(b.dollars) AS following_dollars
@@ -127,12 +139,13 @@ LIMIT {int(limit)}""")
 
 
 def by_hour(wh: Warehouse, window: Window) -> pd.DataFrame:
-    """One row per UTC hour of the window: dollars traded, and the dollars and count of whale bursts."""
-    minimum = float(window.minimum_dollars)
+    """One row per UTC hour of the window: dollars traded, and the count, dollars and share of whale bursts."""
+    whale = is_whale(window)
     return wh.query(f"""{bursts_cte(window)}
 SELECT DATE_TRUNC('hour', traded_utc) AS hour_utc, SUM(prints) AS trades, SUM(dollars) AS dollars,
-       COUNT_IF(dollars >= {minimum}) AS whale_bursts,
-       SUM(IFF(dollars >= {minimum}, dollars, 0)) AS whale_dollars
+       COUNT_IF({whale}) AS whale_bursts,
+       SUM(IFF({whale}, dollars, 0)) AS whale_dollars,
+       SUM(IFF({whale}, dollars, 0)) / NULLIF(SUM(dollars), 0) AS whale_share_of_dollars
 FROM bursts
 GROUP BY DATE_TRUNC('hour', traded_utc)
 ORDER BY hour_utc""")

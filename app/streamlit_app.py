@@ -20,11 +20,16 @@ import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from oltp import store  # noqa: E402
-from warehouse import REPORTS, queries  # noqa: E402
+from warehouse import REPORTS, queries, whales  # noqa: E402
 from warehouse.engine import Warehouse, setting  # noqa: E402
 
 BLUE, ORANGE, AQUA, NEUTRAL = "#2a78d6", "#eb6834", "#1baf7a", "#c3c2b7"
 FAMILY = {"rec_yds": "Receiving yards", "rush_yds": "Rushing yards", "game_winner": "Game winner"}
+CENTRAL = "America/Chicago"
+WHALE_MARKETS = {"NFL": "KXNFL", "Every Kalshi market": ""}  # label -> ticker prefix
+# Hours on offer for each prefix, and the one shown first. Every market together is capped: it is about a million trades an hour.
+WHALE_HOURS = {"KXNFL": ([6, 24, 72, 168], 24), "": ([1, 3, whales.ALL_MARKETS_MAX_HOURS], whales.ALL_MARKETS_MAX_HOURS)}
+WHALE_SIZES = [1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000]
 BOARD_SQL = """
     SELECT k.board_id, p.full_name AS player, p.position, g.away_team || ' at ' || g.home_team AS game,
            k.family, k.is_alt, k.line, k.side, k.book, k.price, k.breakeven, k.model_p_side, k.edge, k.model_yards,
@@ -211,6 +216,146 @@ def model_tab() -> None:
         st.dataframe(path[path["family"] == family], hide_index=True, use_container_width=True)
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def whale_results(ticker_prefix: str, hours: int, minimum_dollars: float, price_below: float | None) -> dict | None:
+    """The whale watcher's three results for one window, or None when the live trades are not in this warehouse."""
+    wh = Warehouse(read_only=True)
+    try:
+        newest = None if whales.missing_sources(wh) else whales.newest_trade(wh)
+        if newest is None:
+            return None
+        window = whales.Window(newest, hours, minimum_dollars, ticker_prefix, price_below)
+        return {"until": newest, "summary": whales.summary(wh, window), "largest": whales.largest(wh, window),
+                "by_hour": whales.by_hour(wh, window)}
+    finally:
+        wh.close()
+
+
+def central(times: pd.Series) -> pd.Series:
+    """The warehouse's UTC timestamps as Central time."""
+    return pd.to_datetime(times).dt.tz_localize("UTC").dt.tz_convert(CENTRAL)
+
+
+def hours_label(hours: int) -> str:
+    if hours == 1:
+        return "last hour"
+    return f"last {hours} hours" if hours < 72 else f"last {hours // 24} days"
+
+
+def amount(value) -> float:
+    """A total from the warehouse as a number. A sum over no rows comes back empty and counts as zero."""
+    return 0.0 if pd.isna(value) else float(value)
+
+
+def whale_hours_chart(by_hour: pd.DataFrame) -> alt.Chart:
+    """Dollars in whale orders in each hour of the window, on a Central-time axis."""
+    local = central(by_hour["hour_utc"])
+    hours = pd.DataFrame({
+        # Vega draws a time axis in the viewer's own time zone or in UTC. So the Central clock time is handed over
+        # labelled as UTC and drawn on a UTC axis: every viewer sees Central hours.
+        "hour": local.dt.tz_localize(None).dt.tz_localize("UTC"),
+        "hour_text": [f"{t:%a %b} {t.day}, {t.hour % 12 or 12} {'AM' if t.hour < 12 else 'PM'}" for t in local],
+        "whale_dollars": by_hour["whale_dollars"].map(amount),
+        "whales": by_hour["whale_bursts"].map(amount),
+        "dollars": by_hour["dollars"].map(amount),
+        "share": by_hour["whale_share_of_dollars"].map(amount),
+    })
+    thickness = 20 if len(hours) <= 30 else 8 if len(hours) <= 80 else 4
+    return (alt.Chart(hours)
+            .mark_bar(color=BLUE, size=thickness, cornerRadiusTopLeft=min(4, thickness // 2),
+                      cornerRadiusTopRight=min(4, thickness // 2))
+            .encode(x=alt.X("hour:T", title="hour (Central time)", scale=alt.Scale(type="utc"),
+                            axis=alt.Axis(format="%a %-I %p", grid=False, labelOverlap=True)),
+                    y=alt.Y("whale_dollars:Q", title="dollars in whale orders", axis=alt.Axis(format="$~s")),
+                    tooltip=[alt.Tooltip("hour_text:N", title="Hour (Central)"),
+                             alt.Tooltip("whale_dollars:Q", title="In whale orders", format="$,.0f"),
+                             alt.Tooltip("whales:Q", title="Whale orders", format=","),
+                             alt.Tooltip("dollars:Q", title="All trading", format="$,.0f"),
+                             alt.Tooltip("share:Q", title="Whale share", format=".0%")])
+            .properties(height=320))
+
+
+def whale_tab() -> None:
+    left, mid, right, far = st.columns([2, 2, 3, 3])
+    market = left.radio("Markets", list(WHALE_MARKETS), horizontal=True)
+    prefix = WHALE_MARKETS[market]
+    choices, shown_first = WHALE_HOURS[prefix]
+    hours = mid.selectbox("Window", choices, index=choices.index(shown_first), format_func=hours_label,
+                          key=f"whale_hours_{prefix}")
+    minimum = right.select_slider("A whale is an order of at least", WHALE_SIZES, value=10_000,
+                                  format_func="${:,.0f}".format)
+    near_certain = f"{whales.NEAR_CERTAIN_PRICE * 100:.0f}¢"
+    hide_certain = far.toggle(f"Hide orders priced {near_certain} or more", value=True,
+                              help=f"Paying {near_certain} or more for a contract that pays $1 buys an outcome that is "
+                                   "nearly settled, such as the winner late in a game. These orders are large in "
+                                   "dollars and say little that is new.")
+    results = whale_results(prefix, hours, float(minimum), whales.NEAR_CERTAIN_PRICE if hide_certain else None)
+    if results is None:
+        st.info("The live Kalshi trade stream is not loaded in this warehouse, so there are no orders to show. "
+                "The cloud warehouse loads it every 30 minutes.")
+        return
+    totals, largest, by_hour = results["summary"], results["largest"], results["by_hour"]
+    until = pd.Timestamp(results["until"]).tz_localize("UTC").tz_convert(CENTRAL)
+    count = int(amount(totals["whale_bursts"]))
+    st.caption(f"{market}, {hours_label(hours)} up to the newest trade loaded ({until:%a %b} {until.day}, "
+               f"{until:%I:%M %p} Central) · {int(amount(totals['trades'])):,} trades, "
+               f"${amount(totals['dollars']):,.0f} paid by the side that took each trade. "
+               "A whale here is an order, never a person: Kalshi's public tape names no trader.")
+    tiles = st.columns(4)
+    tiles[0].metric("Whale orders", f"{count:,}")
+    tiles[1].metric("Dollars in whale orders", f"${amount(totals['whale_dollars']):,.0f}")
+    tiles[2].metric("Share of all dollars traded", f"{amount(totals['whale_share_of_dollars']):.0%}")
+    tiles[3].metric("Largest", f"${amount(totals['largest_dollars']):,.0f}" if count else "none")
+    if not count:
+        st.info(f"No order of ${minimum:,.0f} or more in this window.")
+        return
+    st.markdown("**When the whales traded**")
+    st.altair_chart(whale_hours_chart(by_hour), use_container_width=True)
+    listed = "" if count <= len(largest) else f" (the {len(largest)} largest of {count:,})"
+    st.markdown(f"**The orders{listed}**")
+    name = largest["title"].fillna(largest["ticker"])
+    table = pd.DataFrame({
+        "time": central(largest["traded_utc"]),
+        "order": largest["taker_side"].str.capitalize() + " on " + name,
+        "game": largest["game"],
+        "when": largest["phase"].str.capitalize(),
+        "price": largest["average_price"],
+        "paid": largest["dollars"],
+        "trades": largest["prints"],
+        "following": largest["following_dollars"],
+        "ticker": largest["ticker"],
+    })
+    st.dataframe(table, hide_index=True, use_container_width=True, height=420, column_config={
+        "time": st.column_config.DatetimeColumn("Time (Central)", format="ddd h:mm:ss a"),
+        "order": st.column_config.TextColumn("Order", width="large"),
+        "game": "Game",
+        "when": "When",
+        "price": st.column_config.NumberColumn("Price paid", format="$%.2f",
+                                               help="The average price of the side taken. A contract pays $1 if "
+                                                    "that side is right."),
+        "paid": st.column_config.NumberColumn("Paid", format="dollar", help="Contracts times the price paid."),
+        "trades": st.column_config.NumberColumn("Trades", help="How many trades the order printed as."),
+        "following": st.column_config.NumberColumn(
+            f"Same side, next {whales.CONTEXT_SECONDS} s", format="dollar",
+            help=f"What the same side went on to take on this market in the {whales.CONTEXT_SECONDS} seconds after "
+                 "the order. A large figure means the buying kept going."),
+        "ticker": "Kalshi ticker"})
+    with st.expander("How to read this"):
+        st.markdown(
+            "- **One order, several trades.** An order that takes several resting offers prints as several trades. "
+            "Trades on the same market, on the same side, in the same second are counted as one order.\n"
+            "- **Paid** is the number of contracts times the price of the side taken. A contract pays $1 if that "
+            "side is right, so an order at 73¢ risks 73¢ to win 27¢.\n"
+            f"- **Near-certain orders.** An order priced {near_certain} or more is hidden unless the switch above is "
+            "off. All trading, and the share, still count every order.\n"
+            "- **Two markets a game.** Each game has a market for each team, so Yes on one team and No on the other "
+            "are the same bet.\n"
+            "- **Game and timing** are shown for the per-game NFL markets. Other markets show their ticker only.")
+    with st.expander("The numbers behind the chart"):
+        st.dataframe(by_hour.assign(hour_central=central(by_hour["hour_utc"])), hide_index=True,
+                     use_container_width=True)
+
+
 def pipeline_tab() -> None:
     recon, build = report("reconciliation.json"), report("warehouse_build.json")
     target = setting("WAREHOUSE_TARGET", "duckdb")
@@ -274,7 +419,8 @@ def ask_tab() -> None:
 st.title("Market vs. Model")
 st.caption("Does a model built from public NFL stats price player and game outcomes as well as the market does, "
            "and where do the two disagree?")
-tabs = st.tabs(["Edge board", "Scorecard", "Model vs. market", "Data and pipeline", "Ask the warehouse"])
-for tab, render in zip(tabs, (board_tab, scorecard_tab, model_tab, pipeline_tab, ask_tab)):
+tabs = st.tabs(["Edge board", "Scorecard", "Model vs. market", "Whale watcher", "Data and pipeline",
+                "Ask the warehouse"])
+for tab, render in zip(tabs, (board_tab, scorecard_tab, model_tab, whale_tab, pipeline_tab, ask_tab)):
     with tab:
         render()
