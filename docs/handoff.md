@@ -677,4 +677,13 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     logs how many were not sent. Those grounds keep the file they had. Replayed on a copy of Sunday's files with
     the live endpoint failing: 3 requests sent instead of 24, 189 s instead of 1,512 s, the 7 archive files still
     written, the 24 stored live files untouched. **It takes effect at the next refresh deploy.**
+- **Dec 7, 21:10 UTC (Aidan's Claude): #47 merged and the refresh job redeployed.**
+  - **Refresh job redeployed from `401f8e9`** (generation 20). Its settings were compared with generation 19:
+    the environment, the `/secrets` mount, the service account, the limits and the arguments are the same. Only
+    the image changed.
+  - **Checked with a `grade` run, `mvm-refresh-hwltb`:** every step ok in 10 minutes, 76 checks passed, 0 failed,
+    0 skipped. The forecast step took 15 s (25 files written, 289 already stored).
+  - **Not yet seen in production:** Open-Meteo answered every request in that run, so the rule from #46 had
+    nothing to do. It is covered by three tests and the replay in #46. After a pull that fails, the log line to
+    look for is `requests in a row failed, so N more were not sent`.
 
