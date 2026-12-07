@@ -68,6 +68,16 @@ def wh(tmp_path):
     warehouse.close()
 
 
+def settle(warehouse, ticker: str, title: str, result: str) -> None:
+    """Land the line the capture writes once Kalshi has settled a market: its newest details, with the result."""
+    series, event = ticker.split("-")[0], "-".join(ticker.split("-")[:2])
+    warehouse.conn.execute(
+        "INSERT INTO raw.stream_kalshi_market_details VALUES (?, ?, ?, ?, ?, '', 'finalized', ?, 'structured', NULL, ?, ?, "
+        "0, 'part-9')",
+        [NOON + pd.Timedelta(hours=5), series, ticker, event, title, result, NOON - pd.Timedelta(days=7),
+         NOON + pd.Timedelta(hours=4)])
+
+
 def last_hour(wh: Warehouse, minimum_dollars: float, ticker_prefix: str = "") -> whales.Window:
     return whales.Window(until=whales.newest_trade(wh), hours=1, minimum_dollars=minimum_dollars,
                          ticker_prefix=ticker_prefix)
@@ -184,6 +194,54 @@ def test_picks_can_be_limited_to_orders_placed_before_or_after_kickoff(wh):
     assert whales.largest(wh, window, phase="after kickoff")["ticker"].tolist() == [NFL_OTHER_TEAM]
     with pytest.raises(ValueError):
         whales.largest(wh, window, phase="halftime")
+
+
+def test_a_settled_market_says_how_each_whale_order_on_it_ended(wh):
+    insert(wh, rows_of([
+        ("kc-yes", NFL_OTHER_TEAM, 100.0, 0.60, 25_000, "yes"),     # $15,000 on Kansas City
+        ("buf-no", NFL, 200.0, 0.38, 50_000, "no"),                 # No on Buffalo at 62 cents: $31,000 on Kansas City
+        ("kelce-no", NFL_YARDS, 300.0, 0.30, 20_000, "no"),         # $14,000 on a market that has not settled
+    ]))
+    window = last_hour(wh, 10_000)
+    assert whales.largest(wh, window)["outcome"].isna().all()                   # nothing has settled yet
+    assert whales.record(wh, window)["all_orders"].iloc[0] == 0
+    settle(wh, NFL, "Buffalo wins", "yes")                                      # Buffalo won the game
+    settle(wh, NFL_OTHER_TEAM, "Kansas City wins", "no")
+
+    orders = whales.largest(wh, window).set_index(["ticker", "taker_side"])
+    sweep = orders.loc[(NFL, "yes")]                                            # 30,000 contracts for $12,300
+    assert sweep["outcome"] == "won" and sweep["profit"] == pytest.approx(30_000 - 12_300)
+    assert orders.loc[(NFL, "no"), "outcome"] == "lost" and orders.loc[(NFL, "no"), "profit"] == pytest.approx(-31_000)
+    assert orders.loc[(NFL_OTHER_TEAM, "yes"), "profit"] == pytest.approx(-15_000)
+    assert pd.isna(orders.loc[(NFL_YARDS, "no"), "outcome"]) and pd.isna(orders.loc[(BITCOIN, "no"), "profit"])
+    assert orders["title"].notna().sum() == 4                                   # the settled line kept the names
+
+    picks = whales.picks_by_game(wh, window).set_index("title")
+    assert picks.loc["Buffalo wins", "outcome"] == "won"
+    # Kansas City: the Yes on it and the No on Buffalo counted with it both lost.
+    kansas_city = picks.loc["Kansas City wins"]
+    assert kansas_city["outcome"] == "lost" and kansas_city["profit"] == pytest.approx(-46_000)
+    assert pd.isna(picks.loc["Travis Kelce: 50+ receiving yards", "outcome"])
+
+    found = whales.record(wh, window).set_index("series")
+    winner = found.loc["KXNFLGAME"]
+    assert (winner["orders"], winner["won"], winner["lost"], winner["not_settled"]) == (3, 1, 2, 0)
+    assert winner["win_rate"] == pytest.approx(1 / 3)
+    assert winner["dollars_paid"] == pytest.approx(12_300 + 31_000 + 15_000)
+    assert winner["break_even"] == pytest.approx(58_300 / 105_000)              # dollars paid over contracts bought
+    assert winner["profit"] == pytest.approx(17_700 - 46_000)
+    assert winner["return_on_dollars"] == pytest.approx(-28_300 / 58_300)
+    assert (found.loc["KXNFLRECYDS", "orders"], found.loc["KXNFLRECYDS", "not_settled"]) == (0, 1)
+    assert found.index[0] == "KXNFLGAME"                                        # the most dollars settled first
+    # The totals cover every series and are on every row: the yards market and Bitcoin are the two not settled.
+    assert set(found["all_orders"]) == {3} and set(found["all_not_settled"]) == {2}
+    assert found["all_profit"].iloc[0] == pytest.approx(-28_300)
+    assert found["all_win_rate"].iloc[0] == pytest.approx(1 / 3)
+    # Before kickoff only: every order here was placed in the hour before the game, and Bitcoin has no game.
+    before = whales.record(wh, window, "before kickoff")
+    assert sorted(before["series"]) == ["KXNFLGAME", "KXNFLRECYDS"] and before["all_not_settled"].iloc[0] == 1
+    with pytest.raises(ValueError):
+        whales.record(wh, window, "halftime")
 
 
 def test_missing_sources_names_the_live_tables_this_warehouse_has_not_loaded(wh):
