@@ -5,8 +5,14 @@ several resting offers prints as several trades in the same instant, so trades a
 bursts: the same market, the same side taken, the same second. A burst's size is what the taker paid:
 contracts times the price of the side taken (a contract pays $1, and the two prices sum to $1).
 
-Each function runs one query on raw.stream_kalshi_trades. The window ends at the newest trade loaded
-(newest_trade), not at the clock, so a load that is 30 minutes behind never shows as an empty half hour.
+The one-second rule splits an order that keeps trading into the next second, and joining seconds
+together does not fix it: during a game a busy market trades every second, so the chain never ends and
+many traders become one "whale". So the rule stays, and each whale also carries following_dollars: what
+the same side took on the same market in the CONTEXT_SECONDS seconds after it.
+
+Each function runs one query on raw.stream_kalshi_trades and creates nothing in the warehouse. The
+window ends at the newest trade loaded (newest_trade), not at the clock, so a load that is 30 minutes
+behind never shows as an empty half hour.
 """
 from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
 
@@ -18,6 +24,9 @@ import pandas as pd
 from warehouse.engine import Warehouse
 
 TICKER_PREFIX = re.compile(r"[A-Z0-9]*")  # a series prefix such as KXNFL: it goes into the SQL as text
+SOURCES = ("raw.stream_kalshi_trades", "raw.stream_kalshi_market_details")  # the live tables read here
+CONTEXT_SECONDS = 10  # how long after a whale's second the same side's other trades are added up
+ALL_MARKETS_MAX_HOURS = 6  # every Kalshi market together trades about a million times an hour
 
 
 @dataclass(frozen=True)
@@ -31,6 +40,13 @@ class Window:
     def __post_init__(self) -> None:
         if not TICKER_PREFIX.fullmatch(self.ticker_prefix):
             raise ValueError(f"not a ticker prefix: {self.ticker_prefix!r}")
+
+
+def missing_sources(wh: Warehouse) -> list[str]:
+    """The live tables these queries read that this warehouse has not loaded."""
+    have = set(wh.query("SELECT table_name FROM information_schema.tables WHERE LOWER(table_schema) = 'raw'")
+               ["table_name"].str.lower())
+    return [source for source in SOURCES if source.replace("raw.", "") not in have]
 
 
 def newest_trade(wh: Warehouse) -> pd.Timestamp | None:
@@ -75,13 +91,38 @@ FROM bursts""").iloc[0]
 
 
 def largest(wh: Warehouse, window: Window, limit: int = 200) -> pd.DataFrame:
-    """The window's whale bursts, largest first. One row per market x side taken x second."""
-    return wh.query(f"""{bursts_cte(window)}
-SELECT traded_utc, ticker, SPLIT_PART(ticker, '-', 1) AS series, taker_side, prints, contracts,
-       dollars / NULLIF(contracts, 0) AS average_price, dollars
-FROM bursts
-WHERE dollars >= {float(window.minimum_dollars)}
-ORDER BY dollars DESC, traded_utc DESC, ticker
+    """The window's whale bursts, largest first. One row per market x side taken x second.
+
+    title is Kalshi's name for the market, and game, kickoff_utc and phase ('before kickoff' or
+    'after kickoff') come from the game it is on. All four are empty for a market the quote capture
+    does not follow, which is every market outside the per-game NFL series.
+    following_dollars is what the same side took on the same market in the CONTEXT_SECONDS seconds
+    after the burst's own second, inside the window.
+    """
+    return wh.query(f"""{bursts_cte(window)},
+whales AS (
+    SELECT * FROM bursts WHERE dollars >= {float(window.minimum_dollars)}
+),
+followed AS (
+    SELECT w.ticker, w.taker_side, w.traded_utc, SUM(b.dollars) AS following_dollars
+    FROM whales w
+    JOIN bursts b ON b.ticker = w.ticker AND b.taker_side = w.taker_side
+                 AND b.traded_utc > w.traded_utc
+                 AND b.traded_utc <= DATEADD('second', {CONTEXT_SECONDS}, w.traded_utc)
+    GROUP BY w.ticker, w.taker_side, w.traded_utc
+)
+SELECT w.traded_utc, w.ticker, SPLIT_PART(w.ticker, '-', 1) AS series, l.title,
+       g.away_team || ' at ' || g.home_team AS game, g.kickoff_utc,
+       CASE WHEN g.kickoff_utc IS NULL THEN NULL
+            WHEN w.traded_utc < g.kickoff_utc THEN 'before kickoff' ELSE 'after kickoff' END AS phase,
+       w.taker_side, w.prints, w.contracts, w.dollars / NULLIF(w.contracts, 0) AS average_price, w.dollars,
+       COALESCE(f.following_dollars, 0) AS following_dollars
+FROM whales w
+LEFT JOIN followed f ON f.ticker = w.ticker AND f.taker_side = w.taker_side AND f.traded_utc = w.traded_utc
+LEFT JOIN stg.kalshi_live_markets l ON l.ticker = w.ticker
+LEFT JOIN mart.dim_market m ON m.ticker = w.ticker
+LEFT JOIN mart.dim_game g ON g.game_key = m.game_key
+ORDER BY w.dollars DESC, w.traded_utc DESC, w.ticker
 LIMIT {int(limit)}""")
 
 

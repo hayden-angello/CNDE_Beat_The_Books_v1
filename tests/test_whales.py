@@ -2,12 +2,13 @@
 import pandas as pd
 import pytest
 
-from warehouse import whales
+from warehouse import SQL_DIR, whales
 from warehouse.engine import Warehouse
 
 NFL = "KXNFLGAME-26DEC07BUFKC-BUF"
 BITCOIN = "KXBTC15M-26DEC0412-B98000"
 NOON = pd.Timestamp("2026-12-04 12:00:00")
+KICKOFF = NOON + pd.Timedelta(hours=1)
 # trade_id, ticker, seconds after noon, yes price, contracts, side taken
 TRADES = [
     ("sweep-1", NFL, 0.10, 0.40, 10_000, "yes"),      # one order taking three offers in the same second:
@@ -20,18 +21,42 @@ TRADES = [
 ]
 
 
+def rows_of(trades):
+    return [(trade_id, ticker, NOON + pd.Timedelta(seconds=seconds), NOON + pd.Timedelta(seconds=seconds + 2),
+             yes_price, 1 - yes_price, contracts, side, "bid" if side == "yes" else "ask", side, False, "part-1")
+            for trade_id, ticker, seconds, yes_price, contracts, side in trades]
+
+
+def insert(warehouse, rows):
+    warehouse.conn.executemany("INSERT INTO raw.stream_kalshi_trades VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+
+
 @pytest.fixture()
 def wh(tmp_path):
     warehouse = Warehouse("duckdb", tmp_path / "whales.duckdb")
-    warehouse.run("CREATE SCHEMA IF NOT EXISTS raw")
+    for schema in ("raw", "stg", "mart"):
+        warehouse.run(f"CREATE SCHEMA IF NOT EXISTS {schema}")
     warehouse.run("CREATE TABLE raw.stream_kalshi_trades (trade_id VARCHAR, ticker VARCHAR, created_utc TIMESTAMP, "
                   "received_utc TIMESTAMP, yes_price DOUBLE, no_price DOUBLE, contracts DOUBLE, taker_side VARCHAR, "
                   "taker_book_side VARCHAR, taker_outcome_side VARCHAR, is_block_trade BOOLEAN, _part VARCHAR)")
-    rows = [(trade_id, ticker, NOON + pd.Timedelta(seconds=seconds), NOON + pd.Timedelta(seconds=seconds + 2),
-             yes_price, 1 - yes_price, contracts, side, "bid" if side == "yes" else "ask", side, False, "part-1")
-            for trade_id, ticker, seconds, yes_price, contracts, side in TRADES]
+    rows = rows_of(TRADES)
     rows.append(rows[0][:3] + (NOON + pd.Timedelta(seconds=300),) + rows[0][4:11] + ("part-2",))  # delivered twice
-    warehouse.conn.executemany("INSERT INTO raw.stream_kalshi_trades VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+    insert(warehouse, rows)
+    # The market's details as the quote capture lands them (an older copy and the latest), and its game.
+    warehouse.run("CREATE TABLE raw.stream_kalshi_market_details (received_utc TIMESTAMP, series VARCHAR, ticker VARCHAR, "
+                  "event_ticker VARCHAR, title VARCHAR, subtitle VARCHAR, status VARCHAR, result VARCHAR, "
+                  "strike_type VARCHAR, floor_strike DOUBLE, open_utc TIMESTAMP, close_utc TIMESTAMP, volume DOUBLE, "
+                  "_part VARCHAR)")
+    for hours_before, title in ((30, "Buffalo"), (1, "Buffalo wins")):
+        warehouse.conn.execute(
+            "INSERT INTO raw.stream_kalshi_market_details VALUES (?, 'KXNFLGAME', ?, 'KXNFLGAME-26DEC07BUFKC', ?, 'Buffalo', "
+            "'active', '', 'structured', NULL, ?, ?, 0, 'part-1')",
+            [NOON - pd.Timedelta(hours=hours_before), NFL, title, NOON - pd.Timedelta(days=7), NOON + pd.Timedelta(days=3)])
+    warehouse.run((SQL_DIR / "staging" / "04_kalshi_live_markets.sql").read_text(encoding="utf-8"))
+    warehouse.run("CREATE TABLE mart.dim_market (ticker VARCHAR, game_key INTEGER)")
+    warehouse.run("CREATE TABLE mart.dim_game (game_key INTEGER, away_team VARCHAR, home_team VARCHAR, kickoff_utc TIMESTAMP)")
+    warehouse.conn.execute("INSERT INTO mart.dim_market VALUES (?, 7)", [NFL])
+    warehouse.conn.execute("INSERT INTO mart.dim_game VALUES (7, 'BUF', 'KC', ?)", [KICKOFF])
     yield warehouse
     warehouse.close()
 
@@ -73,6 +98,38 @@ def test_hours_add_up_to_the_summary(wh):
     assert list(hours["hour_utc"]) == [NOON - pd.Timedelta(days=1), NOON]
     assert hours["whale_bursts"].tolist() == [1, 2]
     assert hours["dollars"].sum() == pytest.approx(whales.summary(wh, window)["dollars"])
+
+
+def test_a_whale_carries_its_market_name_its_game_and_whether_it_came_before_kickoff(wh):
+    insert(wh, rows_of([("in-game", NFL, 2 * 3600.0, 0.50, 30_000, "yes")]))  # $15,000, an hour after kickoff
+    window = whales.Window(until=whales.newest_trade(wh), hours=3, minimum_dollars=10_000)
+    found = whales.largest(wh, window).set_index("dollars")
+    early, late, bitcoin = found.loc[12_300.0], found.loc[15_000.0], found.loc[20_000.0]
+    assert (early["title"], early["game"], early["phase"]) == ("Buffalo wins", "BUF at KC", "before kickoff")
+    assert early["kickoff_utc"] == KICKOFF and late["phase"] == "after kickoff"
+    # A market the quote capture does not follow has no name and no game here, and is still listed.
+    assert pd.isna(bitcoin["title"]) and pd.isna(bitcoin["game"]) and pd.isna(bitcoin["phase"])
+
+
+def test_following_dollars_is_the_same_side_on_the_same_market_in_the_next_ten_seconds(wh):
+    insert(wh, rows_of([
+        ("follow-1", NFL, 3.20, 0.40, 1_000, "yes"),       # $400, counted
+        ("follow-2", NFL, 10.90, 0.40, 2_000, "yes"),      # $800: second 10 is the last one counted
+        ("too-late", NFL, 11.00, 0.40, 5_000, "yes"),      # second 11
+        ("other-way", NFL, 2.00, 0.40, 5_000, "no"),       # the other side
+        ("elsewhere", BITCOIN, 4.00, 0.50, 5_000, "yes"),  # another market
+    ]))
+    found = whales.largest(wh, last_hour(wh, 10_000)).set_index("ticker")
+    assert found.loc[NFL, "following_dollars"] == pytest.approx(4 + 400 + 800)  # with the $4 trade at second 5
+    assert found.loc[NFL, "dollars"] == pytest.approx(12_300)                     # the whale itself is unchanged
+    assert found.loc[BITCOIN, "following_dollars"] == 0                           # nothing followed it
+
+
+def test_missing_sources_names_the_live_tables_this_warehouse_has_not_loaded(wh):
+    assert whales.missing_sources(wh) == []
+    wh.run("DROP VIEW stg.kalshi_live_markets")
+    wh.run("DROP TABLE raw.stream_kalshi_market_details")
+    assert whales.missing_sources(wh) == ["raw.stream_kalshi_market_details"]
 
 
 def test_an_empty_table_has_no_newest_trade_and_a_prefix_must_be_a_prefix(wh):
