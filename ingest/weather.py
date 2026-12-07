@@ -8,7 +8,8 @@ during the game. The archive accepts dates from 2016, but wind, gusts and precip
 before the 2018 season, so those seasons are not requested. A season's file is kept once stored
 and pulled again only when a game has been played after its last hour, which happens every week
 of the current season. Upcoming games, within 15 days, use the live forecast and are replaced on
-every run. The live endpoint rejects a later end date.
+every run. The live endpoint rejects a later end date. An endpoint that fails three requests in
+a row is not asked again in that run.
 A request covers the kickoff hour and the next two hours in UTC, which for a night game is the
 calendar day after the schedule's game date.
 A dome is not handled here: this is the forecast at the stadium.
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import Counter
 from pathlib import Path
 
 import pandas as pd
@@ -34,6 +36,7 @@ HOURLY = "wind_speed_10m,wind_gusts_10m,precipitation"
 FIRST_SEASON = 2018  # earlier seasons return hours whose wind and precipitation are entirely null
 LIVE_DAYS = 15  # the live endpoint rejects an end date further out than this
 WINDOW_HOURS = 2  # the kickoff hour plus the two hours after it
+GIVE_UP_AFTER = 3  # failed requests in a row before an endpoint is left alone for the rest of the run
 
 
 def load_games() -> pd.DataFrame:
@@ -131,19 +134,33 @@ def download(specs: pd.DataFrame, fetch, directory: Path) -> tuple[int, int]:
     A stored archive file is kept while it reaches the last hour of the request's end date. A
     finished season's file always does. The current season's stops short as soon as a later home
     game is played, and is then pulled again, so that game keeps its forecast.
+
+    A failed fetch has already been retried for about a minute. So once GIVE_UP_AFTER requests in a
+    row have failed at one endpoint (the live forecast or the archive), the rest of that endpoint's
+    requests are not sent in this run, and those grounds keep the file they had.
     """
     written = skipped = 0
+    failed_in_a_row, not_sent = Counter(), Counter()
     for spec in specs.itertuples(index=False):
+        endpoint = "live forecast" if spec.live else "forecast archive"
         path = directory / spec.name
         through = None if spec.live else stored_through(path)
         if through is not None and through >= f"{spec.end}T23:00":
             skipped += 1
             continue
+        if failed_in_a_row[endpoint] >= GIVE_UP_AFTER:
+            not_sent[endpoint] += 1
+            continue
         payload = fetch(spec.lat, spec.lon, spec.start, spec.end, bool(spec.live))
         if payload is None:
+            failed_in_a_row[endpoint] += 1
             continue
+        failed_in_a_row[endpoint] = 0
         save_response(path, payload)
         written += 1
+    for endpoint, count in not_sent.items():
+        log.warning("%s: %d requests in a row failed, so %d more were not sent; those grounds keep the file they had",
+                    endpoint, GIVE_UP_AFTER, count)
     return written, skipped
 
 

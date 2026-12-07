@@ -662,4 +662,19 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     The dashboard shows the credit after its next deploy (`bash cloud/deploy.sh app`).
   - **Lesson:** a SQL change that writes to Snowflake needs one real Snowflake build before it counts as done.
     DuckDB accepts things Snowflake rejects.
+- **Dec 7, 05:40 UTC (Aidan's Claude): Hayden's Dec 6 status checked; a slow closing run found and fixed (#46).**
+  - **Checked against the cloud and Snowflake:** all four Sunday runs succeeded (9:00 `8fkb5`, 11:00 `gml4j`,
+    14:00 `htxmw`, 18:00 `klf4n`). The 18:00 report has 76 checks passed, 0 failed, 0 skipped, with 0 rows skipped by
+    the three stream loads. `FACT_LIVE_QUOTE` holds 301,379,647 quotes, none without a market.
+  - **Size, measured Dec 7 05:17 UTC:** 435 GB stored under `landing/` (firehose 313, the Jetstream stream 112,
+    Kalshi quotes 7.2, trades 2.6). With the Dec 4 compression ratios that is about 1.03 TB raw. Dec 6 added
+    109 GB stored, about 206 GB raw, so about 2.0 TB raw (1 TB stored) by the deadline. These are estimates from
+    stored bytes; the stream profile job in #30 gives the exact totals.
+  - **The 14:00 run took 35 minutes, not 9 (#46).** Open-Meteo's live endpoint answered HTTP 429 for all 24
+    grounds, and each request is retried for 63 s. The board was priced at 14:27 CT and is
+    `board_20261206T2027Z` (the note on #8 says `T2002Z`). It happened in 1 of the 8 pulls since Dec 5.
+  - **Fix:** `ingest/weather.py` stops asking an endpoint (live or archive) after 3 failed requests in a row, and
+    logs how many were not sent. Those grounds keep the file they had. Replayed on a copy of Sunday's files with
+    the live endpoint failing: 3 requests sent instead of 24, 189 s instead of 1,512 s, the 7 archive files still
+    written, the 24 stored live files untouched. **It takes effect at the next refresh deploy.**
 
