@@ -6,7 +6,8 @@ import pytest
 
 from ingest import LANDING
 from ingest.stadiums import coordinates
-from ingest.weather import download, request_dates, request_specs, response_name, save_response, stored_through
+from ingest.weather import (GIVE_UP_AFTER, download, request_dates, request_specs, response_name, save_response,
+                            stored_through)
 from evaluation.yards_eval import weather_decision
 from pipeline.features import GROUP_WEATHER, attach_weather, expected_roof, load_weather, windy_outdoor_games
 from pipeline.silver import SILVER, build_dim_game, build_fact_kickoff_weather
@@ -112,6 +113,60 @@ def test_a_stored_file_with_no_wind_in_its_last_hours_is_pulled_again(tmp_path):
     path.write_text("{not json", encoding="utf-8")
     assert stored_through(path) is None
     assert download(specs, lambda *args: _day("2026-11-29"), tmp_path) == (1, 0)
+
+
+GROUNDS = ["GB", "CHI", "BUF", "DEN", "PIT", "SEA", "KC", "CLE"]
+
+
+def _home_games(kickoff, prefix):
+    return pd.DataFrame([{"game_id": f"{prefix}_{team}", "season": 2026, "home_team": team, "stadium": None,
+                          "kickoff_utc": pd.Timestamp(kickoff, tz="UTC")} for team in GROUNDS])
+
+
+def test_an_endpoint_that_keeps_failing_is_left_alone_after_three_requests(tmp_path, caplog):
+    # Dec 6: the live endpoint rate-limited all 24 grounds. Each failure is a minute of retries, so the board was 25 minutes late.
+    specs = request_specs(_home_games("2026-12-06 18:00", "next"), pd.Timestamp("2026-12-05 18:00", tz="UTC"))
+    assert specs["live"].all() and len(specs) == len(GROUNDS)
+    last = tmp_path / specs["name"].iloc[-1]
+    save_response(last, _day("2026-12-06", wind=4.0))
+    asked = []
+
+    def rate_limited(lat, lon, start, end, live):
+        asked.append((lat, lon))
+        return None
+
+    with caplog.at_level("WARNING", logger="weather"):
+        assert download(specs, rate_limited, tmp_path) == (0, 0)
+    assert len(asked) == GIVE_UP_AFTER
+    assert f"{len(GROUNDS) - GIVE_UP_AFTER} more were not sent" in caplog.text
+    assert json.loads(last.read_text(encoding="utf-8"))["hourly"]["wind_speed_10m"][0] == 4.0  # the earlier forecast stays
+
+
+def test_a_failing_archive_does_not_stop_the_live_forecast(tmp_path):
+    now = pd.Timestamp("2026-12-05 18:00", tz="UTC")
+    games = pd.concat([_home_games("2026-11-29 18:00", "played"), _home_games("2026-12-06 18:00", "next")])
+    specs = request_specs(games, now)
+    asked = []
+
+    def archive_down(lat, lon, start, end, live):
+        asked.append(live)
+        return _day("2026-12-06") if live else None
+
+    assert download(specs, archive_down, tmp_path) == (len(GROUNDS), 0)
+    assert asked.count(False) == GIVE_UP_AFTER and asked.count(True) == len(GROUNDS)
+
+
+def test_a_request_that_works_starts_the_count_of_failures_again(tmp_path):
+    specs = request_specs(_home_games("2026-12-06 18:00", "next"), pd.Timestamp("2026-12-05 18:00", tz="UTC"))
+    answers = [None, None, _day("2026-12-06"), None, None, _day("2026-12-06"), None, None]
+    asked = []
+
+    def flaky(lat, lon, start, end, live):
+        asked.append((lat, lon))
+        return answers[len(asked) - 1]
+
+    assert download(specs, flaky, tmp_path) == (2, 0)
+    assert len(asked) == len(GROUNDS)  # never three failures in a row, so every ground is asked
 
 
 def test_silver_keeps_the_three_hour_window_and_leaves_a_missing_gust_missing(tmp_path):
