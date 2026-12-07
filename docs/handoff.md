@@ -91,8 +91,8 @@ anything longer into a script in the repo, then run that.
 |---|---|---|
 | `mvm-capture` (Cloud Run service, always on) | Full Bluesky stream + Kalshi quotes every 15 s for 32 per-game NFL series + every Kalshi trade on every market (the public trade tape, read every 2 s; since Dec 3) → `gs://cnde-btb-127429465661/landing/`; scores the tone of NFL posts | `bash cloud/deploy.sh capture-status`; `python3 -m stream.profile gs://cnde-btb-127429465661/landing` |
 | `mvm-firehose` (Cloud Run service, always on, since Dec 4) | Bluesky's raw firehose (the relay's CBOR stream, several times Jetstream's bytes), landed untouched for volume → `landing/bluesky_firehose/`. Nothing downstream parses it; `stream.profile` counts it from the manifests. | `bash cloud/deploy.sh status` (files today) |
-| Snowflake tasks | Load the three stream tables (NFL posts, Kalshi quotes, every Kalshi trade) every 30 min; refresh the full-stream external table hourly | Snowsight → `MARKET_VS_MODEL.RAW` → Tasks |
-| `mvm-refresh` (Cloud Run job) + 4 Cloud Scheduler timers | Board Thu/Sun 9:00; closing prices before kickoffs; Kalshi + Silver/Gold + grading Tue/Fri 6:00 (Chicago time). Rebuilds Snowflake and its checks every run. | Cloud Run → Jobs → mvm-refresh → Executions; or `gcloud logging read 'resource.labels.job_name=mvm-refresh' --freshness 2h --limit 20 --format='value(textPayload)'` |
+| Snowflake tasks | Load the four stream tables (NFL posts, Kalshi quotes, every Kalshi trade, and each quoted market's details since Dec 6) every 30 min; refresh the full-stream external table hourly | Snowsight → `MARKET_VS_MODEL.RAW` → Tasks |
+| `mvm-refresh` (Cloud Run job) + 4 Cloud Scheduler timers | Board Thu/Sun 9:00; closing prices before kickoffs; Kalshi + Silver/Gold + grading Tue/Fri 6:00 (Chicago time). Every mode also pulls the kickoff forecast from Open-Meteo (since Dec 5; a failed pull keeps the previous file). Rebuilds Snowflake and its checks every run. | Cloud Run → Jobs → mvm-refresh → Executions; or `gcloud logging read 'resource.labels.job_name=mvm-refresh' --freshness 2h --limit 20 --format='value(textPayload)'` |
 | `mvm-oltp` (Cloud SQL Postgres) | The operational store (boards, quotes, tracked picks) | `bash cloud/cloudsql_up.sh` is safe to rerun |
 | `mvm-app` (Cloud Run, private) | Dashboard on Snowflake | `gcloud run services proxy mvm-app --region us-east1 --port 8080`, then Web Preview → 8080 |
 
@@ -142,7 +142,11 @@ reads and writes it. For local work you can download it with
   table against the manifests: for each complete day, its rows should equal the manifests' events. All three
   do since the Dec 4 repair of the NFL posts (#27).
   - `COPY_HISTORY` shows it sooner: a file whose status is not `Loaded`, or an `ERROR_COUNT` above 0, is a
-    skipped row. Nothing checks this on a schedule yet.
+    skipped row. The reconciliation reads it on every Snowflake build (`stream_checks` in `warehouse/check.py`,
+    three checks under "Live stream parts to RAW"), once the refresh job is redeployed with it.
+  - A skipped row turns the run red, and keeps it red for 13 days (as far back as Snowflake's history goes).
+    Fix the load, insert the skipped rows as #27 did, then move `STREAM_LOADS_COUNTED_FROM` in that file to the
+    time of the repair.
 - **A raw stream table can hold the same event twice.** The capture re-delivers a few events around a
   reconnect (17,995 of the 4.67 million NFL rows on Dec 4, nearly all deletions). The rows match the files, and
   staging keeps one of each, so count posts in `stg`, not in `raw`.
@@ -540,3 +544,122 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     17,000 deletions). They are in the files too; see section 4.
   - Still open: nothing checks on a schedule that a load skipped no rows. `ON_ERROR = CONTINUE` stays, so the
     next malformed field would be skipped the same quiet way.
+- **Dec 4 (Alex's Claude): #29, every live Kalshi quote joins a market** (branch `claude/charming-carson-m3lfo0`,
+  not merged or deployed). Since the capture went to 32 series, quotes of the 29 new ones had `market_key = -1`.
+  - The capture's `kalshi_market_details` stream is now loaded too: `RAW.STREAM_KALSHI_MARKET_DETAILS` (a few
+    fields of each market: ticker, event, title, strike, open and close, result, volume).
+  - `stg.kalshi_live_markets` keeps each market's latest details. `sql/mart/05b_dim_market_live.sql` adds the
+    markets the backfill doesn't list to `dim_market`, after the backfilled keys, with `source = 'live_capture'`.
+    Each is matched to its game by the event code (`26DEC06NYJMIA`: date and teams; Kalshi spells JAC and LAR).
+    Their family is the series name (`spread`, `total`, `td`, ...). `mart.dim_market_live` lists just these.
+  - Player markets added this way have no `gsis_id`: player matching stays in Python, for the 3 backfilled series.
+  - The reconciliation now compares `raw.kalshi_markets` with the backfilled rows only (`source = 'backfill'`).
+  - The DuckDB tests couldn't run in that session (no DuckDB there). **Run `pytest -q tests/test_stream.py
+    tests/test_warehouse.py` before merging.**
+  - **To deploy:** in Snowflake as `MVM_LOADER`, run the new `CREATE TABLE STREAM_KALSHI_MARKET_DETAILS` and the
+    `CREATE OR REPLACE PROCEDURE LOAD_STREAMS` from `sql/snowflake/stream_ingest.sql` (check the live procedure
+    matches the repo first, as for the trades). The first load reads every details part since Nov 17. Then
+    `bash cloud/deploy.sh refresh`. Check after the next build:
+    `SELECT COUNT_IF(market_key = -1), COUNT(*) FROM MART.FACT_LIVE_QUOTE` (the first number should be near 0).
+- **Dec 4 evening, 04:40 UTC Dec 5 (Aidan's Claude): the marts hold the restored posts; a check for skipped rows.**
+  - Ran `grade` (`mvm-refresh-4vlh9`, 7 min, no failed steps; 64 checks passed, 0 skipped) so `mart.fact_team_buzz`
+    picks up the posts #27 restored.
+  - **What changed in `fact_team_buzz`,** for the same period (through 19:15 UTC Dec 4):
+
+    | | Before | After |
+    |---|---|---|
+    | Posts counted per team | 454,597 | 522,666 (+15.0%) |
+    | Team x 15-minute windows | 44,219 | 46,506 (2,287 new; 25,379 gained posts) |
+    | Mean tone | 0.0141 | 0.0169 |
+    | Positive share / negative share | 29.2% / 35.9% | 30.1% / 35.3% |
+
+  - **The restored posts are not like the rest** (51,176 posts after deletions, 10.6% of all posts):
+    - 39% carry a link, against 4% of the others; 2.6% are replies, against 13%;
+    - 5,135 accounts wrote them, and the 100 busiest wrote 52%. They read as news and feed accounts;
+    - their tone is more positive: mean 0.039 against 0.011;
+    - the share varies by team, from 7.6% (ARI) to 19.2% (KC), and by day, from 6% to 32%.
+    - For #7 (tone vs. price): a team's tone now mixes fans with feeds. Compare with and without posts that
+      set no language (`langs IS NULL` in `stg.bluesky_nfl_posts`) before reading a result into it.
+  - **PR #33:** the reconciliation fails when a stream load skipped a row (section 4). It needs
+    `bash cloud/deploy.sh refresh` to take effect; the report then shows 3 more checks (76 with the
+    kickoff-weather checks that merged later).
+- **Dec 5 (Alex's Claude): #28, a finding from the trade tape** (same branch, not merged).
+  - Two named queries: `kalshi_trades_by_kickoff` (NFL contracts per game in 15-minute windows, 24 h before to
+    4 h after kickoff, over games the tape covers end to end) and `kalshi_flow_lead_lag` (in 5-minute windows,
+    does the price move the way net taker flow pushed, in the same window, the next one or the one before?).
+  - `python -m evaluation.trade_flow --target snowflake` writes `reports/trade_flow.md`, `trade_flow.json` and
+    `figures/trade_flow.png`, with the slide sentences written from the numbers. **Run it after Monday's games**:
+    the tape started Dec 3, so before Sunday no game is covered end to end. Thursday's game still feeds the
+    lead/lag result.
+  - Uses `dim_market` for each trade's game, so with #29 deployed it covers all 32 series, not just 3.
+  - The 4 report tests pass; the 2 DuckDB query tests in `tests/test_trade_flow.py` need a run with DuckDB.
+- **Dec 5 (Alex's Claude): #7, tone vs. price** (same branch, not merged).
+  - `buzz_vs_price` now carries each window's tone (`avg_sentiment`, the positive and negative shares).
+  - New named query `tone_vs_price`: for each team's game-winner market, 24 h before to 4 h after kickoff, in
+    15-minute windows with 5+ scored posts, does a change in fan tone move the same way as the price in the same
+    window, the next one (mood leads) or the one before (mood follows)?
+  - `python -m evaluation.tone_vs_price --target snowflake` writes `reports/tone_vs_price.md`, its JSON and
+    `figures/tone_vs_price.png`, with the slide sentence and the VADER caveat. Run it after Monday's games.
+  - 3 of its tests pass here; the DuckDB query test needs a run with DuckDB.
+- **Dec 6, 05:30 UTC (Aidan's Claude): review of the kickoff-weather work, and three fixes (not deployed yet).**
+  - Where it stood: Nisshanth's weather work (PR #35) was deployed on Dec 5 at 23:54 UTC, before it merged:
+    refresh job redeployed, `rebuild` run `mvm-refresh-6pmmp` (12 min, no failed steps, 73 checks passed),
+    dashboard revision `mvm-app-00007-wc9`. `fact_kickoff_weather` has 2,449 games. The review's findings are
+    issues #36 to #41.
+  - **#36: the forecast is out of the yardage model again.** `reports/yards_eval.md` says "Nothing is added"
+    (Brier +0.00011, interval -0.00007 to +0.00029), but `model_features()` returned the two weather columns, so
+    the board was priced with them. They stay on the feature table, in the warehouse and on the dashboard.
+  - **#38: a played game keeps its forecast.** This season's forecast files were stored once and never pulled
+    again, so a game lost its row in `fact_kickoff_weather` once it kicked off. A stored file is now pulled again
+    when a game was played after its last hour. `grade` pulls the forecast before Silver, like the other modes.
+  - **#37: an unplayed game under a retractable roof is no longer scored as outdoors.** The schedule lists no
+    roof for those games (home games of ARI, ATL, DAL, HOU, IND). `features.expected_roof` fills it with the
+    ground's usual roof in earlier games, for the yardage model, the game model and the forecast columns.
+    - On the 343 such games of 2018-2025 the rule is right in 81.3%; "outdoors" was right in 12.0%.
+    - Game totals for those games were 4.29 points low on average scored as outdoors, 2.43 with the rule.
+      Receiving and rushing yards barely move.
+    - `dim_game.roof` in Silver and the warehouse still shows the schedule's blank.
+  - **To deploy:** merge, then `bash cloud/deploy.sh refresh` from `main` (an Owner). The Sunday 9:00 CT board
+    uses whatever is deployed at that time.
+  - Local tests: 119 passed, 7 skipped, 3 failed. The 3 fail on `main` too: they read a local warehouse built
+    before Dec 5, which has no weather table (#39).
+  - Not done here: #39, the weather docs and the Open-Meteo credit (#40), the follow-ups in #41.
+- **Dec 6, 05:40 UTC (Aidan's Claude): the three weather fixes are merged and deployed. #39 has a PR (#43).**
+  - PR #42 merged at 05:22 UTC (`3a14796`). Its description has the reasons for undoing `6b3e23a` (weather in
+    the yardage model) and the way back: `git revert b97be77`, then `bash cloud/deploy.sh refresh`.
+  - **Refresh job redeployed from `3a14796`** (generation 17). Checked with a `rebuild` run, `mvm-refresh-ggwwl`:
+    11 min, no failed steps, reconciliation 73 passed, 0 failed, 0 skipped.
+    - Forecast pull: 27 written (the live files), 290 season files kept. `fact_kickoff_weather` has 2,450 games.
+    - Roof rule: 13 unplayed games had no roof listed, all filled as closed. In Snowflake, DET at ATL has a
+      28.4 mph gust in the forecast and 0 in its players' windy column; HOU at PIT and WAS at TEN keep theirs.
+    - The Sunday 9:00 CT board is the first board built on this code. `pipeline.board` did not run in the check.
+  - **Deploying the refresh job from Git Bash on Windows changes one setting.** Git Bash rewrote
+    `SNOWFLAKE_PRIVATE_KEY_FILE=/secrets/snowflake.p8` into a Windows path, which would have failed every
+    Snowflake build. It was caught before any run by comparing the job with the last good run, and fixed with
+    `gcloud run jobs update mvm-refresh --update-env-vars`. Cloud Shell is not affected. From Git Bash:
+    - run the deploy as `MSYS2_ARG_CONV_EXCL="GCS_BUCKET=;/secrets" bash cloud/deploy.sh refresh`;
+    - then compare `gcloud run jobs describe mvm-refresh` with the last good execution's settings.
+  - #39: PR #43 keeps `fact_kickoff_weather` in the warehouse when no forecast is stored. Not deployed;
+    production already has the table.
+  - #33 (stream-load check) is rebased onto `main` locally and passes (35 passed, 1 skipped). Not pushed yet.
+- **Dec 6 afternoon (Hayden's Claude): #34 merged and deployed; a Snowflake-only bug in it fixed (#44); #8 and #29 closed.**
+  - **Sunday (#8):** the 9:00 `board` (`mvm-refresh-8fkb5`) and the 11:00 and 14:00 `close` runs succeeded. Every Dec 6
+    board is `friday` only (884, 902 and 418 picks); the 11:00 board was priced at 11:02 CT, before the noon games.
+  - **#34 review:** clean merge with #33; full suite 132 passed, 6 skipped. The only 3 failures also fail on `main`
+    (a local warehouse from before Dec 5). Approved and merged.
+  - **#34 deploy, Snowflake:** checked that the live `LOAD_STREAMS` matched `main` before #34, then ran only its
+    `CREATE TABLE STREAM_KALSHI_MARKET_DETAILS` and `CREATE OR REPLACE PROCEDURE LOAD_STREAMS` as `MVM_LOADER`.
+    The 14:42 CT task loaded 1,292,453 details rows.
+  - **#34 deploy, refresh job:** redeployed from `7b4a63c` (this also took #33 and #43 live). The check run
+    `mvm-refresh-8ljhp` **failed in `warehouse.build`**: Snowflake sized `'backfill' AS source` to VARCHAR(8), so 05b's
+    `'live_capture'` did not fit. DuckDB ignores VARCHAR lengths, so no test saw it. The board and grading steps ran;
+    Snowflake kept the 14:00 tables. **PR #44** casts the literal and adds a test that a mart table built with
+    `CREATE ... AS` and later inserted into has no bare text literal column. Redeployed from `c3aa391`.
+  - **Verified:** `grade` run `mvm-refresh-b2cml` succeeded. Reconciliation 76 passed, 0 failed, 0 skipped.
+    `FACT_LIVE_QUOTE`: 0 of 297,175,619 quotes without a market (168,146,901 before). `DIM_MARKET`: 47,933
+    backfilled and 11,326 live-capture markets, all matched to a game.
+  - **#40:** the weather docs and the Open-Meteo credit (README, slides outline, this file, the dashboard caption).
+    The dashboard shows the credit after its next deploy (`bash cloud/deploy.sh app`).
+  - **Lesson:** a SQL change that writes to Snowflake needs one real Snowflake build before it counts as done.
+    DuckDB accepts things Snowflake rejects.
+

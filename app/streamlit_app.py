@@ -29,10 +29,12 @@ BOARD_SQL = """
     SELECT k.board_id, p.full_name AS player, p.position, g.away_team || ' at ' || g.home_team AS game,
            k.family, k.is_alt, k.line, k.side, k.book, k.price, k.breakeven, k.model_p_side, k.edge, k.model_yards,
            k.flags, k.is_unflagged, k.is_tracked, k.result, k.actual_yards, k.profit_units, k.closing_price, k.clv,
-           k.line_move_toward_pick, k.priced_utc, g.kickoff_utc, k.gsis_id
+           k.line_move_toward_pick, k.priced_utc, g.kickoff_utc, k.gsis_id,
+           w.wind_mph, w.gust_mph, w.precip_mm
     FROM mart.fact_pick k
     JOIN mart.dim_player p ON p.player_key = k.player_key
     JOIN mart.dim_game g ON g.game_key = k.game_key
+    LEFT JOIN mart.fact_kickoff_weather w ON w.game_key = g.game_key
     WHERE k.board_id = (SELECT MAX(board_id) FROM mart.fact_pick) AND k.edge > 0
     QUALIFY ROW_NUMBER() OVER (PARTITION BY k.gsis_id, k.family, k.side ORDER BY k.edge DESC) = 1
     ORDER BY k.edge DESC"""
@@ -108,10 +110,15 @@ def board_tab() -> None:
     tiles[1].metric("Largest edge", f"{shown['edge'].max():+.1%}" if len(shown) else "none")
     tiles[2].metric("Graded so far", f"{int(shown['result'].isin(['won', 'lost']).sum()):,}")
     tiles[3].metric("Tracked", f"{int(shown['is_tracked'].sum()):,}")
-    columns = ["player", "position", "game", "market", "bet", "price", "book", "breakeven", "model_p_side", "edge",
-               "model_yards", "flags", "result", "actual_yards", "clv", "line_move_toward_pick"]
+    columns = ["player", "position", "game", "wind_mph", "gust_mph", "precip_mm", "market", "bet", "price", "book",
+               "breakeven", "model_p_side", "edge", "model_yards", "flags", "result", "actual_yards", "clv",
+               "line_move_toward_pick"]
     st.dataframe(shown[columns], hide_index=True, use_container_width=True, column_config={
         **percent(["breakeven", "model_p_side", "edge", "clv"]),
+        "wind_mph": st.column_config.NumberColumn("Wind (mph)", format="%.1f",
+                                                  help="Max sustained wind over the kickoff hour and the next two."),
+        "gust_mph": st.column_config.NumberColumn("Gust (mph)", format="%.1f"),
+        "precip_mm": st.column_config.NumberColumn("Precip (mm)", format="%.1f"),
         "price": st.column_config.NumberColumn("Price", format="%+d"),
         "model_p_side": st.column_config.NumberColumn("Model", format="percent"),
         "breakeven": st.column_config.NumberColumn("Break-even", format="percent"),
@@ -213,6 +220,19 @@ def pipeline_tab() -> None:
         tiles[1].metric("Reconciliation checks passed", f"{recon['passed']} of {recon['passed'] + recon['failed']}")
         tiles[2].metric("Failed", recon["failed"])
         tiles[3].metric("Skipped", recon["skipped"])
+    st.markdown("**Kickoff forecast**")
+    st.caption("One row per game the forecast file covers. Wind is the max sustained speed, gust the max gust, "
+               "and precipitation the total over the kickoff hour and the next two. A dome is not zeroed here. "
+               "[Weather data by Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).")
+    forecast = run_named("kickoff_weather")
+    if forecast is None or forecast.empty:
+        st.info("No kickoff forecast has been loaded yet.")
+    else:
+        st.dataframe(forecast, hide_index=True, use_container_width=True, height=320, column_config={
+            "wind_mph": st.column_config.NumberColumn("Wind (mph)", format="%.1f"),
+            "gust_mph": st.column_config.NumberColumn("Gust (mph)", format="%.1f"),
+            "precip_mm": st.column_config.NumberColumn("Precip (mm)", format="%.1f"),
+            "hours_returned": st.column_config.NumberColumn("Hours", format="%.0f")})
     st.markdown("**What is in the warehouse**")
     st.dataframe(run_named("data_profile"), hide_index=True, use_container_width=True,
                  column_config={"row_count": st.column_config.NumberColumn("Rows", format="localized")})

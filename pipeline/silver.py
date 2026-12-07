@@ -1,6 +1,7 @@
 """Build Silver tables from landing/ (Bronze input) into data/silver/*.parquet.
 
-Tables: dim_team, dim_game, dim_player (SCD2), fact_player_game, dim_market, fact_market_price.
+Tables: dim_team, dim_game, dim_player (SCD2), fact_player_game, fact_kickoff_weather,
+dim_market, fact_market_price.
 Run: python -m pipeline.silver
 This local pandas version is the reference implementation; the Databricks notebooks
 port the same logic to PySpark over the Volume.
@@ -11,10 +12,13 @@ import json
 import logging
 import re
 import unicodedata
+from pathlib import Path
 
 import pandas as pd
 
 from ingest import LANDING, REPO_ROOT
+from ingest.stadiums import coordinates
+from ingest import weather as weather_ingest
 
 log = logging.getLogger("silver")
 
@@ -57,7 +61,11 @@ def normalize_name(name: str) -> str:
 # ---------- nflverse side ----------
 
 def build_dim_game() -> pd.DataFrame:
-    """One row per game with kickoff in UTC and de-vigged closing moneyline probability."""
+    """One row per game with kickoff in UTC and de-vigged closing moneyline probability.
+
+    Coach, weekday, kickoff time, location, and stadium stay on the row for the schedule flags.
+    They are not model inputs.
+    """
     games = pd.read_csv(NFLVERSE / "games" / "games.csv")
     games = games[games["season"] >= FIRST_SEASON].copy()
     kickoff_local = pd.to_datetime(games["gameday"] + " " + games["gametime"])
@@ -72,8 +80,70 @@ def build_dim_game() -> pd.DataFrame:
     keep = ["game_id", "season", "game_type", "week", "gameday", "kickoff_utc", "away_team",
             "home_team", "away_score", "home_score", "result", "total", "home_win", "spread_line",
             "total_line", "home_moneyline", "away_moneyline", "vegas_home_prob", "away_rest",
-            "home_rest", "div_game", "roof"]
+            "home_rest", "div_game", "roof", "home_coach", "away_coach", "weekday", "gametime",
+            "location", "stadium"]
     return games[keep].reset_index(drop=True)
+
+
+def build_fact_kickoff_weather(games: pd.DataFrame | None = None, responses: Path | None = None,
+                               now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """One row per game the forecast files actually cover. The dome rule is not applied here.
+
+    wind_mph is the max sustained wind over the kickoff hour and the next two, gust_mph the max
+    gust, and precip_mm the sum. A gust the file does not have stays missing. hours_returned is
+    how many of those three hours were in the file. Seasons before the archive has wind are absent.
+    """
+    games = weather_ingest.load_games() if games is None else games
+    responses = weather_ingest.RESPONSES if responses is None else responses
+    now = pd.Timestamp.now(tz="UTC") if now is None else now
+    horizon = now + pd.Timedelta(days=weather_ingest.LIVE_DAYS)
+    cached: dict[str, dict] = {}
+    rows = []
+    for game in games.itertuples(index=False):
+        if int(game.season) < weather_ingest.FIRST_SEASON:
+            continue
+        point = coordinates(game.home_team, int(game.season), getattr(game, "stadium", None))
+        if point is None:
+            continue
+        kickoff = pd.Timestamp(game.kickoff_utc).tz_convert("UTC")
+        window_end = kickoff.floor("h") + pd.Timedelta(hours=weather_ingest.WINDOW_HOURS)
+        live = kickoff > now and window_end <= horizon
+        if kickoff > now and not live:
+            continue
+        name = weather_ingest.response_name(point[0], point[1], None if live else int(game.season), live)
+        if name not in cached:
+            path = responses / name
+            cached[name] = json.loads(path.read_text()) if path.exists() else {}
+        summary = _window(cached[name], kickoff)
+        if summary is None:
+            continue
+        rows.append({"game_id": game.game_id, **summary})
+    columns = ["game_id", "wind_mph", "gust_mph", "precip_mm", "hours_returned"]
+    frame = pd.DataFrame(rows, columns=columns)
+    frame["hours_returned"] = frame["hours_returned"].astype("int64")
+    return frame
+
+
+def _window(payload: dict, kickoff: pd.Timestamp) -> dict | None:
+    """Max wind, max gust, and total precipitation across the three kickoff hours."""
+    hourly = payload.get("hourly") or {}
+    times = [str(t)[:16] for t in hourly.get("time") or []]
+    index = {t: i for i, t in enumerate(times)}
+    start = kickoff.tz_convert("UTC").floor("h")
+    found = [index[label] for h in range(3)
+             if (label := (start + pd.Timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M")) in index]
+    if not found:
+        return None
+
+    def present(name: str) -> list[float]:
+        series = hourly.get(name) or []
+        return [float(series[i]) for i in found if i < len(series) and series[i] is not None]
+
+    wind, gust, precip = present("wind_speed_10m"), present("wind_gusts_10m"), present("precipitation")
+    return {"wind_mph": max(wind) if wind else None,
+            "gust_mph": max(gust) if gust else None,
+            "precip_mm": sum(precip) if precip else None,
+            "hours_returned": len(found)}
 
 
 def moneyline_to_prob(moneyline: pd.Series) -> pd.Series:
@@ -285,6 +355,7 @@ def dollars(block: dict, field: str) -> float | None:
 
 
 def main() -> None:
+    save("fact_kickoff_weather", build_fact_kickoff_weather())
     dim_game = build_dim_game()
     save("dim_game", dim_game)
     save("dim_team", build_dim_team(dim_game))

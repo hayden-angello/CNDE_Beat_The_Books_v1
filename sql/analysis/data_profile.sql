@@ -15,6 +15,10 @@ SELECT 'dim_player', 'player version (type 2)', COUNT(*), NULL, NULL FROM mart.d
 UNION ALL
 SELECT 'dim_game', 'game', COUNT(*), MIN(kickoff_utc), MAX(kickoff_utc) FROM mart.dim_game
 UNION ALL
+SELECT 'fact_kickoff_weather', 'game kickoff forecast', COUNT(*), MIN(g.kickoff_utc), MAX(g.kickoff_utc)
+FROM mart.fact_kickoff_weather w
+JOIN mart.dim_game g ON g.game_key = w.game_key
+UNION ALL
 SELECT 'dim_team', 'team', COUNT(*), NULL, NULL FROM mart.dim_team
 UNION ALL
 SELECT 'dim_date', 'day', COUNT(*), NULL, NULL FROM mart.dim_date

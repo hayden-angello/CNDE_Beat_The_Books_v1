@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from warehouse import REPORTS, STAGE_DIR, build, export, queries
+from warehouse import REPORTS, SQL_DIR, STAGE_DIR, build, check, export, queries
 from warehouse.engine import Warehouse, statements
 
 KICKOFF = pd.Timestamp("2026-09-13 17:00")
@@ -73,15 +73,17 @@ def league(tmp_path, monkeypatch):
         "away_team": ["AAA", "CCC"], "home_team": ["BBB", "BBB"], "away_score": [17.0, np.nan],
         "home_score": [20.0, np.nan], "result": [3.0, np.nan], "total": [37.0, np.nan], "home_win": [1.0, np.nan],
         "spread_line": [2.5, 1.0], "total_line": [44.5, 41.5], "home_moneyline": [-140.0, -115.0],
-        "away_moneyline": [120.0, -105.0], "vegas_home_prob": [0.57, 0.51], "away_rest": 7, "home_rest": 7,
-        "div_game": 0, "roof": "outdoors"})
+        "away_moneyline": [120.0, -105.0], "vegas_home_prob": [0.57, 0.51], "away_rest": 7,
+        "home_rest": [14, 7], "div_game": 0, "roof": "outdoors",
+        "home_coach": ["Old", "New"], "away_coach": ["A", "C"], "weekday": "Sunday", "gametime": "13:00",
+        "location": "Home", "stadium": "Nowhere"})
     rosters = pd.DataFrame(
         roster("00-1", "Traded Receiver", "AAA", range(1, 5)) + roster("00-1", "Traded Receiver", "AAA", [5], "CUT")
         + roster("00-1", "Traded Receiver", "CCC", [5, 6]) + roster("00-2", "Steady Receiver", "BBB", range(1, 7))
         + roster("00-4", "Healthy Scratch", "AAA", range(1, 7)) + roster("", "No Id", "AAA", [1]))
     tables = {
         "calendar_dates": pd.DataFrame({"calendar_date": pd.date_range("2026-09-01", "2026-10-31").date}),
-        "nfl_games": games, "nfl_rosters_weekly": rosters,
+        "nfl_games": games, "nfl_stadiums": export.nfl_stadiums(), "nfl_rosters_weekly": rosters,
         "nfl_player_stats": pd.DataFrame([stat_line("00-1", "AAA", "BBB", 80), stat_line("00-2", "BBB", "AAA", 40),
                                           stat_line("00-9", "AAA", "BBB", 12)]),
         "nfl_injuries": pd.DataFrame([{"season": 2026, "week": 1, "game_type": "REG", "team": "AAA", "gsis_id": "00-4",
@@ -111,6 +113,8 @@ def league(tmp_path, monkeypatch):
         "board_picks": pd.DataFrame([pick(PLAYED, "00-1", 60.5, "over", 120), pick(PLAYED, "00-1", 80.0, "under", -110),
                                      pick(PLAYED, "00-2", 45.5, "over", -110), pick(PLAYED, "00-4", 20.5, "under", -110),
                                      pick(UPCOMING, "00-1", 60.5, "under", -110)]),
+        "kickoff_weather": pd.DataFrame({"game_id": [PLAYED], "wind_mph": [9.9], "gust_mph": [19.5],
+                                         "precip_mm": [0.0], "hours_returned": [3]}),
     }
     stage = tmp_path / "stage"
     stage.mkdir()
@@ -121,6 +125,42 @@ def league(tmp_path, monkeypatch):
     loaded = build.load_raw(wh)
     steps = build.run_layers(wh, set(loaded))
     yield wh, steps
+    wh.close()
+
+
+def test_sql_schedule_flags_follow_the_hand_built_games(league):
+    wh, _ = league
+    flags = wh.query("SELECT game_id, bye_diff, west_to_east_early, new_hc, home_coach "
+                     "FROM mart.dim_game").set_index("game_id")
+    assert flags.loc[PLAYED, "bye_diff"] == 1 and flags.loc[PLAYED, "new_hc"] == 0
+    assert flags.loc[UPCOMING, "bye_diff"] == 0 and flags.loc[UPCOMING, "new_hc"] == 1
+    assert flags["west_to_east_early"].tolist() == [0, 0]
+    assert flags.loc[UPCOMING, "home_coach"] == "New"
+
+
+@pytest.mark.skipif(not (STAGE_DIR / "model_game_features.parquet").exists()
+                    or not (STAGE_DIR / "kickoff_weather.parquet").exists(),
+                    reason="weather and schedule stage files not built")
+def test_sql_schedule_flags_match_python_on_the_real_schedule(tmp_path):
+    from warehouse.engine import Warehouse
+
+    wh = Warehouse("duckdb", tmp_path / "flags.duckdb")
+    export.calendar_dates().to_parquet(tmp_path / "calendar_dates.parquet", index=False)
+    for name in ("nfl_games", "nfl_stadiums", "kickoff_weather", "model_game_features"):
+        wh.load_raw(name, STAGE_DIR / f"{name}.parquet")
+    wh.load_raw("calendar_dates", tmp_path / "calendar_dates.parquet")
+    for filename in ("01_dim_team.sql", "02_dim_date.sql", "03_dim_game.sql", "18_fact_kickoff_weather.sql"):
+        wh.run((SQL_DIR / "mart" / filename).read_text(encoding="utf-8"))
+    sql = wh.query("SELECT game_id, bye_diff, west_to_east_early, new_hc FROM mart.dim_game")
+    pandas_flags = pd.read_parquet(STAGE_DIR / "model_game_features.parquet")
+    both = pandas_flags.merge(sql, on="game_id", suffixes=("_py", "_sql"))
+    assert len(both) == len(pandas_flags) == 3300
+    for column in ("bye_diff", "west_to_east_early", "new_hc"):
+        assert (both[f"{column}_py"] - both[f"{column}_sql"]).abs().sum() == 0, column
+    assert wh.scalar("SELECT COUNT(*) FROM mart.fact_kickoff_weather") == 2446
+    lambeau = wh.query("SELECT wind_mph, gust_mph, precip_mm FROM mart.fact_kickoff_weather "
+                       "WHERE game_id = '2021_14_CHI_GB'").iloc[0]
+    assert lambeau.tolist() == [9.9, 19.5, 0.0]
     wh.close()
 
 
@@ -199,15 +239,85 @@ def test_a_query_whose_source_is_not_collected_says_so(league):
         queries.run(wh, "book_disagreement")
 
 
+def test_the_kickoff_forecast_is_a_warehouse_table(league):
+    wh, _ = league
+    profile = queries.run(wh, "data_profile").set_index("table_name")
+    assert profile.loc["fact_kickoff_weather", "row_count"] == 1
+    forecast = queries.run(wh, "kickoff_weather").set_index("game_id")
+    assert forecast.loc[PLAYED, ["wind_mph", "gust_mph", "precip_mm", "hours_returned"]].tolist() == [9.9, 19.5, 0.0, 3]
+
+
+def test_a_warehouse_with_no_forecast_stored_still_has_the_weather_table(league, tmp_path, monkeypatch):
+    # The edge board and the data profile read mart.fact_kickoff_weather without asking whether it exists.
+    wh, _ = league
+    monkeypatch.setattr(export, "SILVER", tmp_path / "silver_without_weather")
+    stored_nothing = export.kickoff_weather()
+    assert len(stored_nothing) == 0
+    assert list(stored_nothing.columns) == ["game_id", "wind_mph", "gust_mph", "precip_mm", "hours_returned"]
+    export.utc_naive(stored_nothing).to_parquet(build.STAGE_DIR / "kickoff_weather.parquet", index=False)
+    loaded = build.load_raw(wh)
+    steps = build.run_layers(wh, set(loaded))
+    assert loaded["kickoff_weather"] == 0
+    assert not any("kickoff_weather" in step["file"] and "skipped" in step for step in steps)
+    assert wh.scalar("SELECT COUNT(*) FROM mart.fact_kickoff_weather") == 0
+    profile = queries.run(wh, "data_profile").set_index("table_name")
+    assert profile.loc["fact_kickoff_weather", "row_count"] == 0
+    assert queries.run(wh, "kickoff_weather").empty
+    picks = wh.query("SELECT k.board_id, w.wind_mph FROM mart.fact_pick k JOIN mart.dim_game g ON g.game_key = k.game_key "
+                     "LEFT JOIN mart.fact_kickoff_weather w ON w.game_key = g.game_key")
+    assert len(picks) == 5 and picks["wind_mph"].isna().all()
+    # The load check totals a column of each stage file; a table with no rows totals zero on both sides.
+    monkeypatch.setattr(check, "STAGE_DIR", build.STAGE_DIR)
+    checks = check.Checks()
+    check.load_checks(wh, checks, {"kickoff_weather": 0})
+    assert [row["passed"] for row in checks.rows] == [True, True]
+
+
 def test_every_analysis_query_runs_and_states_its_question(league):
     wh, _ = league
     for name in queries.names():
         assert len(queries.question(name)) > 40, name
-        if name in ("stream_throughput", "buzz_vs_price", "kalshi_trade_flow"):
-            continue                                                     # run in tests/test_stream.py on a captured stream
+        if name in ("stream_throughput", "buzz_vs_price", "kalshi_trade_flow", "kalshi_flow_lead_lag",
+                    "kalshi_trades_by_kickoff", "tone_vs_price"):
+            continue                                       # run in tests/test_stream.py and test_trade_flow.py
         if name == "firehose_volume":
             continue                                                     # Snowflake only: an external table on the bucket
         queries.run(wh, name)                                            # correct SQL on both engines' dialect path
+
+
+class LoadHistoryWarehouse:
+    """Stands in for Snowflake: answers the two queries the stream check sends."""
+    target = "snowflake"
+
+    def __init__(self, skipped_rows: dict[str, int]):
+        self.skipped_rows = skipped_rows
+
+    def query(self, sql: str) -> pd.DataFrame:
+        if "information_schema.tables" in sql:
+            return pd.DataFrame({"table_name": [name.upper() for name in self.skipped_rows]})
+        table = next(name for name in self.skipped_rows if f"RAW.{name.upper()}'" in sql)
+        return pd.DataFrame({"parts": [288], "loaded": [1000], "skipped": [self.skipped_rows[table]],
+                             "counted_from": ["2026-12-04 19:45"]})
+
+
+def test_a_stream_load_that_skipped_rows_fails_its_check():
+    from warehouse import check
+
+    checks = check.Checks()
+    check.stream_checks(LoadHistoryWarehouse({"stream_bluesky_nfl": 3, "stream_kalshi_quotes": 0}), checks)
+    by_table = {row["check"].split(":")[0]: row for row in checks.rows}
+    assert not by_table["raw.stream_bluesky_nfl"]["passed"] and by_table["raw.stream_bluesky_nfl"]["actual"] == 3
+    assert by_table["raw.stream_kalshi_quotes"]["passed"]
+    assert by_table["raw.stream_kalshi_trades"].get("skipped")           # not in this warehouse: skipped, not passed
+
+
+def test_the_stream_load_check_is_skipped_on_the_local_engine(league):
+    from warehouse import check
+
+    wh, _ = league
+    checks = check.Checks()
+    check.stream_checks(wh, checks)
+    assert [(row["kind"], row.get("skipped")) for row in checks.rows] == [("stream", True)]
 
 
 @pytest.mark.skipif(not (STAGE_DIR / "kalshi_candles.parquet").exists(), reason="warehouse stage files not built")
@@ -230,6 +340,56 @@ def test_real_build_reconciles_and_matches_the_committed_report(tmp_path):
         assert round(row.brier_model, 4) == report["brier_model"]
         assert round(row.brier_checkpoint, 4) == report["brier_checkpoint"]
     wh.close()
+
+
+def test_stage_files_carry_the_weather_and_the_schedule_flags():
+    from pipeline.features import GROUP_WEATHER
+    from pipeline.games import SCHEDULE_FEATURES
+
+    assert GROUP_WEATHER == ["windy_targets_last8", "precip_pass_rate_last8"]
+    assert all(column in export.FEATURE_COLS for column in GROUP_WEATHER)
+    assert export.GAME_PREDICTION_COLS == ["game_id", "model_home_prob", "baseline_home_prob", "model_margin",
+                                           "model_total", "elo_home", "elo_away"]
+    assert set(GROUP_WEATHER + SCHEDULE_FEATURES).isdisjoint(export.GAME_PREDICTION_COLS)
+    assert "kickoff_weather" in export.TABLES and "model_game_features" in export.TABLES
+    weather_path = export.SILVER / "fact_kickoff_weather.parquet"
+    games_csv = export.REPO_ROOT / "landing" / "nflverse" / "games" / "games.csv"
+    if not weather_path.exists() or not games_csv.exists():
+        return
+    weather = export.kickoff_weather().set_index("game_id")
+    silver = pd.read_parquet(weather_path).set_index("game_id")
+    assert len(weather) == len(silver) == 2446
+    assert weather.loc["2021_14_CHI_GB", ["wind_mph", "gust_mph", "precip_mm"]].tolist() == [9.9, 19.5, 0.0]
+    flags = export.model_game_features().set_index("game_id")
+    assert list(flags.columns) == SCHEDULE_FEATURES
+    assert flags.loc["2015_05_BUF_TEN", "bye_diff"] == 1
+    assert flags.loc["2017_07_SEA_NYG", "west_to_east_early"] == 0
+    assert flags.loc["2022_01_SF_CHI", "new_hc"] == 1
+    assert flags.loc["2015_04_NYJ_MIA", "west_to_east_early"] == 0
+
+
+def test_stadium_stage_keeps_relocations_and_neutral_sites():
+    from ingest.stadiums import HOME_GROUNDS, NEUTRAL, coordinates
+
+    grounds = export.nfl_stadiums()
+    assert list(grounds.columns) == ["site", "team", "match_name", "first_season", "last_season",
+                                     "latitude", "longitude"]
+    assert len(grounds) == len(HOME_GROUNDS) + len(NEUTRAL)
+    assert "nfl_stadiums" in export.TABLES
+
+    def point(team, season):
+        row = grounds[(grounds["site"] == "home") & (grounds["team"] == team)
+                      & (grounds["first_season"] <= season) & (grounds["last_season"] >= season)].iloc[0]
+        return (row.latitude, row.longitude)
+
+    assert point("OAK", 2018) == coordinates("OAK", 2018)
+    assert point("LV", 2022) == coordinates("LV", 2022)
+    assert point("LA", 2018) != point("LA", 2024)
+    assert point("MIN", 2015) != point("MIN", 2016)
+    assert point("STL", 2015) == coordinates("STL", 2015)
+    wembley = grounds[grounds["match_name"] == "wembley"].iloc[0]
+    assert wembley.site == "neutral"
+    assert (wembley.latitude, wembley.longitude) == coordinates("CHI", 2026, "Wembley Stadium")
 
 
 def test_stream_rate_reads_the_capture_log(tmp_path, monkeypatch):
@@ -262,3 +422,24 @@ def test_eda_report_is_written_from_the_warehouse(tmp_path, monkeypatch):
         assert heading in text
     assert len(list((tmp_path / "figures").glob("eda_*.png"))) == 5  # no stream profile in tmp_path
     assert out["volume"]["candles"] == next(r["rows"] for r in out["shape"] if r["table"] == "kalshi_candles")
+
+
+def test_tables_that_get_inserted_into_have_no_bare_text_literal_columns():
+    """Snowflake sizes a column made from a bare text literal to that literal's length ('backfill' -> VARCHAR(8)),
+    so a later INSERT of a longer value fails there and nowhere else: DuckDB ignores VARCHAR lengths. A table built
+    with CREATE ... AS and then inserted into must CAST such a column. (Dec 6: dim_market.source broke the build.)"""
+    import re
+
+    from warehouse import SQL_DIR
+
+    files = sorted((SQL_DIR / "mart").glob("*.sql"))
+    targets = {m.group(1).lower() for f in files
+               for m in re.finditer(r"INSERT INTO\s+([\w.]+)", f.read_text(encoding="utf-8"), re.I)}
+    assert "mart.dim_market" in targets
+    for f in files:
+        text = f.read_text(encoding="utf-8")
+        for m in re.finditer(r"CREATE OR REPLACE TABLE\s+([\w.]+)\s+AS(.*?)(?:;|\Z)", text, re.I | re.S):
+            if m.group(1).lower() in targets:
+                code = "\n".join(line.split("--")[0] for line in m.group(2).splitlines())
+                bare = re.findall(r"(?<!CAST\()'[^']*'\s+AS\s+\w+", code, re.I)
+                assert not bare, f"{f.name}: {m.group(1)} has bare text literal columns {bare}; CAST them to VARCHAR"

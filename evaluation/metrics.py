@@ -49,3 +49,15 @@ def cluster_bootstrap_diff(loss_a: np.ndarray, loss_b: np.ndarray, clusters: np.
     diffs = (a[idx].sum(axis=1) - b[idx].sum(axis=1)) / n[idx].sum(axis=1)
     point = (a.sum() - b.sum()) / n.sum()
     return float(point), float(np.percentile(diffs, 2.5)), float(np.percentile(diffs, 97.5))
+
+
+def loss_change(loss_new: np.ndarray, loss_base: np.ndarray, clusters: np.ndarray) -> dict:
+    """Mean loss of the candidate minus the model it is compared with.
+
+    ``kept`` is true only when that difference's 95% interval lies entirely below zero.
+    """
+    point, low, high = cluster_bootstrap_diff(np.asarray(loss_new, dtype=float),
+                                              np.asarray(loss_base, dtype=float), np.asarray(clusters))
+    change = {"change": round(point, 5), "ci95": [round(low, 5), round(high, 5)]}
+    change["kept"] = change["ci95"][1] < 0
+    return change

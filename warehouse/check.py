@@ -3,10 +3,11 @@
 Run: python -m warehouse.check [--target snowflake]      (after warehouse.build)
 Writes reports/reconciliation.json and reports/reconciliation.md.
 
-Five kinds of check, in the order the data moves:
+Six kinds of check, in the order the data moves:
   source   landed files against the stage files (what was collected is what is staged)
   oltp     the operational store against RAW (every quote and pick made it across)
   load     stage files against RAW (what is staged is what the warehouse holds)
+  stream   the live streams' parts against RAW (Snowflake's load skipped no row)
   model    RAW against the star schema (no row lost or doubled by a join, keys are keys)
   python   the SQL build against the pandas pipeline (two implementations, one answer)
 
@@ -33,7 +34,7 @@ GOLD = REPO_ROOT / "data" / "gold"
 TOLERANCE = 1e-9
 # raw table -> a column whose total must survive the load
 TOTALS = {"kalshi_candles": "volume", "nfl_player_stats": "receiving_yards", "kalshi_markets": "threshold",
-          "nfl_games": "total", "odds_quotes": "line", "board_picks": "edge"}
+          "nfl_games": "total", "odds_quotes": "line", "board_picks": "edge", "kickoff_weather": "precip_mm"}
 # mart table -> the columns that identify one row (its grain)
 GRAINS = {"mart.dim_team": ["team_key"], "mart.dim_date": ["date_key"], "mart.dim_game": ["game_key"],
           "mart.dim_player": ["player_key"], "mart.dim_market": ["market_key"],
@@ -45,7 +46,15 @@ CONSERVED = [("mart.fact_market_price", "volume", "raw.kalshi_candles", "volume"
              ("mart.fact_player_game", "rushing_yards", "raw.nfl_player_stats", "rushing_yards"),
              ("mart.dim_market", "threshold", "raw.kalshi_markets", "threshold"),
              ("mart.dim_game", "total_points", "raw.nfl_games", "total")]
+# a fact that also holds rows from another source: compare only the rows that came from the raw table
+FROM_RAW_ONLY = {"mart.dim_market": "source = 'backfill'"}  # the rest are markets only the live capture saw
 MAX_UNKNOWN_PLAYER_SHARE = 0.005  # stat lines whose player never appears on a weekly roster
+# the raw tables Snowflake's 30-minute task copies from the bucket (sql/snowflake/stream_ingest.sql)
+STREAM_TABLES = ("stream_bluesky_nfl", "stream_kalshi_quotes", "stream_kalshi_trades")
+LOAD_HISTORY_DAYS = 13  # Snowflake keeps 14 days of load history and rejects a start older than that
+# The NFL-post load skipped rows until it was repaired at this time (issue #27). Those rows were restored, so
+# the history before it is not counted again.
+STREAM_LOADS_COUNTED_FROM = "2026-12-04 19:45:00 +0000"
 
 
 def close(a, b) -> bool:
@@ -102,13 +111,40 @@ def load_checks(wh: Warehouse, checks: Checks, staged: dict[str, int]) -> None:
     """Stage files against RAW: the same rows and the same totals."""
     for table, rows in staged.items():
         if table.startswith("stream_"):
-            continue  # loaded part by part from the bucket; checked against raw.stream_files below
+            continue  # loaded part by part from the bucket; stream_checks covers these
         checks.add("load", f"raw.{table}: rows", rows, int(wh.scalar(f"SELECT COUNT(*) FROM raw.{table}")))
         path, column = STAGE_DIR / f"{table}.parquet", TOTALS.get(table)
         if column and path.exists():
             in_file = float(pd.read_parquet(path, columns=[column])[column].sum())
             checks.add("load", f"raw.{table}: total {column}", round(in_file, 4),
-                       round(float(wh.scalar(f"SELECT SUM({column}) FROM raw.{table}")), 4))
+                       round(float(wh.scalar(f"SELECT COALESCE(SUM({column}), 0) FROM raw.{table}")), 4))
+
+
+def stream_checks(wh: Warehouse, checks: Checks) -> None:
+    """The live streams' parts against RAW. Snowflake's load skips a row it cannot parse and says nothing
+    (ON_ERROR = CONTINUE), so its load history is read for every part: no row skipped."""
+    if wh.target != "snowflake":
+        checks.skip("stream", "live streams: rows skipped by the load",
+                    "only Snowflake's load can skip a row; the local build reads each part itself")
+        return
+    in_raw = tables(wh, "raw")
+    for table in STREAM_TABLES:
+        if table not in in_raw:
+            checks.skip("stream", f"raw.{table}: rows skipped by the load", "the table is not in this warehouse")
+            continue
+        history = wh.query(
+            "WITH window_start AS (SELECT GREATEST("
+            f"'{STREAM_LOADS_COUNTED_FROM}'::TIMESTAMP_LTZ, "
+            f"DATEADD('day', -{LOAD_HISTORY_DAYS}, CURRENT_TIMESTAMP())) AS counted_from) "
+            "SELECT COUNT(*) AS parts, COALESCE(SUM(h.row_count), 0) AS loaded, "
+            "COALESCE(SUM(h.error_count), 0) AS skipped, "
+            "TO_CHAR(CONVERT_TIMEZONE('UTC', MAX(w.counted_from)), 'YYYY-MM-DD HH24:MI') AS counted_from "
+            "FROM window_start w LEFT JOIN TABLE(information_schema.copy_history("
+            f"TABLE_NAME => 'RAW.{table.upper()}', START_TIME => (SELECT counted_from FROM window_start))) h "
+            "ON TRUE").iloc[0]
+        checks.add("stream", f"raw.{table}: rows skipped by the load in the {int(history['parts']):,} parts "
+                   f"({int(history['loaded']):,} rows) loaded since {history['counted_from']} UTC",
+                   0, int(history["skipped"]))
 
 
 def model_checks(wh: Warehouse, checks: Checks) -> None:
@@ -120,11 +156,12 @@ def model_checks(wh: Warehouse, checks: Checks) -> None:
                               f"GROUP BY {', '.join(grain)} HAVING COUNT(*) > 1) d")
             checks.add("model", f"{table}: one row per {' x '.join(grain)}", 0, int(extra))
     for fact, column, raw, raw_column in CONSERVED:
+        where = f" WHERE {FROM_RAW_ONLY[fact]}" if fact in FROM_RAW_ONLY else ""
         for label, expr, raw_expr in (("rows", "COUNT(*)", "COUNT(*)"),
                                       (f"total {column}", f"SUM({column})", f"SUM({raw_column})")):
             checks.add("model", f"{fact} keeps every row of {raw}: {label}",
                        round(float(wh.scalar(f"SELECT {raw_expr} FROM {raw}")), 4),
-                       round(float(wh.scalar(f"SELECT {expr} FROM {fact}")), 4))
+                       round(float(wh.scalar(f"SELECT {expr} FROM {fact}{where}")), 4))
     checks.add("model", "dim_player: one current version per player",
                int(wh.scalar("SELECT COUNT(DISTINCT gsis_id) FROM mart.dim_player")),
                int(wh.scalar("SELECT COUNT(*) FROM mart.dim_player WHERE is_current")))
@@ -191,6 +228,20 @@ def python_checks(wh: Warehouse, checks: Checks) -> None:
                         "SQL by a fixed rule, so they are compared separately")
     else:
         checks.skip("python", "player versions vs pandas Silver", "data/silver is not on this machine")
+    if "model_game_features" in tables(wh, "raw") and "dim_game" in tables(wh, "mart"):
+        sql = wh.query("SELECT game_id, bye_diff, west_to_east_early, new_hc FROM mart.dim_game")
+        pandas_flags = wh.query("SELECT game_id, bye_diff, west_to_east_early, new_hc FROM raw.model_game_features")
+        both = pandas_flags.merge(sql, on="game_id", suffixes=("_py", "_sql"))
+        checks.add("python", "schedule flags: every Python game is in dim_game", len(pandas_flags), len(both))
+        for column in ("bye_diff", "west_to_east_early", "new_hc"):
+            gap = int((both[f"{column}_py"] - both[f"{column}_sql"]).abs().sum())
+            checks.add("python", f"schedule flags: games where SQL {column} differs from Python", 0, gap)
+    else:
+        checks.skip("python", "schedule flags vs pandas", "model_game_features is not loaded")
+    if "fact_kickoff_weather" in tables(wh, "mart"):
+        checks.add("python", "kickoff weather: every forecast row joins a game",
+                   int(wh.scalar("SELECT COUNT(*) FROM raw.kickoff_weather")),
+                   int(wh.scalar("SELECT COUNT(*) FROM mart.fact_kickoff_weather")))
 
 
 def oltp_checks(wh: Warehouse, checks: Checks) -> None:
@@ -224,7 +275,8 @@ def write(checks: Checks, target: str) -> dict:
            "passed": len(rows) - len(failed) - len(skipped)}
     (REPORTS / "reconciliation.json").write_text(json.dumps(out, indent=2, default=str), encoding="utf-8")
     titles = {"source": "Landed files to stage files", "oltp": "Operational store to the warehouse",
-              "load": "Stage files to RAW", "model": "RAW to the star schema",
+              "load": "Stage files to RAW", "stream": "Live stream parts to RAW",
+              "model": "RAW to the star schema",
               "python": "SQL against the pandas pipeline"}
     lines = ["# Reconciliation", "",
              f"Target: {target}. {out['passed']} checks passed, {out['failed']} failed, {out['skipped']} skipped. "
@@ -252,6 +304,7 @@ def run(wh: Warehouse, staged: dict[str, int] | None = None) -> dict:
     source_checks(checks)
     oltp_checks(wh, checks)
     load_checks(wh, checks, staged)
+    stream_checks(wh, checks)
     model_checks(wh, checks)
     python_checks(wh, checks)
     return write(checks, wh.target)

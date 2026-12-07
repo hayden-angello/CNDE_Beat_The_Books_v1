@@ -3,9 +3,9 @@
 -- Running since 17 Nov 2026 on gcs://cnde-btb-127429465661/landing/.
 --
 -- Two paths, chosen by size:
---   * bluesky_nfl, kalshi_quotes and kalshi_trades are slim, one short line per event. COPY INTO loads
---     each new part once (Snowflake keeps the load history), and a task runs it every 30 minutes while
---     the capture service writes.
+--   * bluesky_nfl, kalshi_quotes, kalshi_trades and kalshi_market_details are slim, one short line per
+--     event. COPY INTO loads each new part once (Snowflake keeps the load history), and a task runs it
+--     every 30 minutes while the capture service writes.
 --   * bluesky, the whole public stream, is about 15 GB a day. It is not copied: an external table
 --     reads it in place from the bucket, partitioned by day and hour, so a query that names a day
 --     reads only that day's files.
@@ -30,8 +30,15 @@ CREATE TABLE IF NOT EXISTS STREAM_KALSHI_TRADES (
     TRADE_ID VARCHAR, TICKER VARCHAR, CREATED_UTC TIMESTAMP_NTZ, RECEIVED_UTC TIMESTAMP_NTZ, YES_PRICE FLOAT,
     NO_PRICE FLOAT, CONTRACTS FLOAT, TAKER_SIDE VARCHAR, TAKER_BOOK_SIDE VARCHAR, TAKER_OUTCOME_SIDE VARCHAR,
     IS_BLOCK_TRADE BOOLEAN, _PART VARCHAR);
+-- A few fields of each Kalshi market the quote capture saw (first sighting, then hourly), so dim_market can
+-- name markets the hourly backfill has not listed, such as the 29 series added on 3 December (added Dec 4,
+-- 2026). On a setup that is already running, run this CREATE TABLE and the CREATE OR REPLACE PROCEDURE below.
+CREATE TABLE IF NOT EXISTS STREAM_KALSHI_MARKET_DETAILS (
+    RECEIVED_UTC TIMESTAMP_NTZ, SERIES VARCHAR, TICKER VARCHAR, EVENT_TICKER VARCHAR, TITLE VARCHAR,
+    SUBTITLE VARCHAR, STATUS VARCHAR, RESULT VARCHAR, STRIKE_TYPE VARCHAR, FLOOR_STRIKE FLOAT,
+    OPEN_UTC TIMESTAMP_NTZ, CLOSE_UTC TIMESTAMP_NTZ, VOLUME FLOAT, _PART VARCHAR);
 
--- The three loads, as one procedure so the task and a person run the same thing.
+-- The four loads, as one procedure so the task and a person run the same thing.
 CREATE OR REPLACE PROCEDURE LOAD_STREAMS()
 RETURNS VARCHAR LANGUAGE SQL AS
 $$
@@ -60,6 +67,16 @@ BEGIN
                $1:taker_book_side::VARCHAR, $1:taker_outcome_side::VARCHAR, $1:is_block_trade::BOOLEAN,
                METADATA$FILENAME
         FROM @STREAM_STAGE/kalshi_trades/)
+    PATTERN = '.*[.]jsonl[.]gz' ON_ERROR = CONTINUE;
+    COPY INTO STREAM_KALSHI_MARKET_DETAILS FROM (
+        SELECT CONVERT_TIMEZONE('UTC', $1:received_at::TIMESTAMP_TZ)::TIMESTAMP_NTZ, $1:series::VARCHAR,
+               $1:market:ticker::VARCHAR, $1:market:event_ticker::VARCHAR, $1:market:title::VARCHAR,
+               $1:market:yes_sub_title::VARCHAR, $1:market:status::VARCHAR, $1:market:result::VARCHAR,
+               $1:market:strike_type::VARCHAR, $1:market:floor_strike::FLOAT,
+               CONVERT_TIMEZONE('UTC', $1:market:open_time::TIMESTAMP_TZ)::TIMESTAMP_NTZ,
+               CONVERT_TIMEZONE('UTC', $1:market:close_time::TIMESTAMP_TZ)::TIMESTAMP_NTZ,
+               $1:market:volume_fp::FLOAT, METADATA$FILENAME
+        FROM @STREAM_STAGE/kalshi_market_details/)
     PATTERN = '.*[.]jsonl[.]gz' ON_ERROR = CONTINUE;
     RETURN 'loaded';
 END;

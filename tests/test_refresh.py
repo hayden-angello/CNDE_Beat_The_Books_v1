@@ -45,7 +45,8 @@ def test_the_closing_run_rebuilds_the_board_after_fresh_injuries_and_prices(monk
     monkeypatch.setenv("ODDS_API_KEY", "test")
     monkeypatch.setattr(refresh, "run", fake_run(calls))
     assert refresh.main("close", sync=False) == 0
-    assert calls == ["ingest.nflverse", "ingest.odds_api", "pipeline.odds", "pipeline.board", "warehouse.build"]
+    assert calls == ["ingest.nflverse", "ingest.weather", "ingest.odds_api", "pipeline.odds", "pipeline.board",
+                     "warehouse.build"]
 
 
 def test_a_failed_closing_pull_keeps_the_morning_board(monkeypatch):
@@ -54,6 +55,27 @@ def test_a_failed_closing_pull_keeps_the_morning_board(monkeypatch):
     monkeypatch.setattr(refresh, "run", fake_run(calls, failing={"ingest.odds_api"}))
     assert refresh.main("close", sync=False) == 1
     assert "pipeline.board" not in calls and calls[-1] == "warehouse.build"
+
+
+def test_the_forecast_is_pulled_before_silver_builds(monkeypatch, tmp_path):
+    monkeypatch.setenv("ODDS_API_KEY", "test")
+    (tmp_path / "KXNFLGAME").mkdir()
+    (tmp_path / "KXNFLGAME" / "one.json").write_text("{}")
+    monkeypatch.setattr(refresh, "KALSHI_HISTORY", tmp_path)
+    for mode in ("board", "rebuild", "full"):
+        calls = []
+        monkeypatch.setattr(refresh, "run", fake_run(calls))
+        assert refresh.main(mode, sync=False) == 0
+        assert calls.index("ingest.weather") < calls.index("pipeline.silver")
+        assert calls.index("pipeline.silver") < calls.index("pipeline.features")
+
+
+def test_every_run_that_builds_silver_pulls_the_forecast_first():
+    # Silver drops a played game its season's forecast file does not reach; the pull extends the file.
+    for mode, steps in refresh.STEPS.items():
+        modules = [step[1] for step in steps]
+        if "pipeline.silver" in modules:
+            assert modules.index("ingest.weather") < modules.index("pipeline.silver"), mode
 
 
 def test_every_mode_ends_with_the_warehouse(monkeypatch):

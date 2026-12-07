@@ -20,6 +20,7 @@ import pandas as pd
 
 from ingest import REPO_ROOT
 from pipeline import silver
+from pipeline.features import GROUP_WEATHER
 from warehouse import STAGE_DIR
 
 log = logging.getLogger("warehouse.export")
@@ -40,7 +41,7 @@ FEATURE_COLS = ["gsis_id", "game_id", "season", "week", "team", "position", "gam
                 "gameday_inactive", "listed", "recent", "report_code", "practice_code", "depth_rank",
                 "p_active_friday", "p_active_pregame", "games_prior", "days_since_last", "targets_last4",
                 "targets_last8", "receiving_yards_last4", "receiving_yards_last8", "carries_last4", "carries_last8",
-                "rushing_yards_last4", "rushing_yards_last8", "target_share_last8"]
+                "rushing_yards_last4", "rushing_yards_last8", "target_share_last8", *GROUP_WEATHER]
 QUOTE_COLS = ["fetched_at", "game_id", "book", "family", "is_alt", "gsis_id", "player_name", "line", "over_price",
               "under_price"]
 PICK_COLS = ["board_id", "fetched_at", "game_id", "gsis_id", "book", "family", "is_alt", "line", "side", "price",
@@ -62,6 +63,61 @@ def utc_naive(frame: pd.DataFrame) -> pd.DataFrame:
 
 def nfl_games() -> pd.DataFrame:
     return pd.read_parquet(SILVER / "dim_game.parquet")
+
+
+KICKOFF_WEATHER_TYPES = {"game_id": "string", "wind_mph": "float64", "gust_mph": "float64", "precip_mm": "float64",
+                         "hours_returned": "int64"}
+
+
+def kickoff_weather() -> pd.DataFrame:
+    """The silver kickoff summary, one row per game the forecast covers. Domes are not zeroed here.
+
+    Never None, unlike the optional sources: with no forecast stored this is a table with its
+    columns and no rows. The edge board and the data profile read mart.fact_kickoff_weather
+    without asking whether it exists, so it has to.
+    """
+    path = SILVER / "fact_kickoff_weather.parquet"
+    stored = pd.read_parquet(path) if path.exists() else None
+    if stored is not None and len(stored):
+        return stored
+    return pd.DataFrame({column: pd.Series(dtype=kind) for column, kind in KICKOFF_WEATHER_TYPES.items()})
+
+
+def model_game_features() -> pd.DataFrame | None:
+    """The schedule flags, and nothing the margin model is already using.
+
+    Probabilities stay in model_game_predictions. These three columns wait for games_eval.
+    """
+    from ingest import LANDING
+    from pipeline.games import SCHEDULE_FEATURES, add_schedule_flags
+
+    if not (LANDING / "nflverse" / "games" / "games.csv").exists():
+        return None
+    games = add_schedule_flags(silver.build_dim_game())
+    return games[["game_id", *SCHEDULE_FEATURES]]
+
+
+def nfl_stadiums() -> pd.DataFrame:
+    """Home grounds and neutral sites, the same points the forecast requests.
+
+    A neutral row matches when match_name is inside the stadium name, and that point is used
+    instead of the home team's ground.
+    """
+    from ingest.stadiums import HOME_GROUNDS, NEUTRAL
+
+    home = pd.DataFrame(HOME_GROUNDS, columns=["team", "first_season", "last_season", "latitude", "longitude"])
+    home.insert(0, "site", "home")
+    home["match_name"] = None
+    neutral = pd.DataFrame(list(NEUTRAL), columns=["match_name", "latitude", "longitude"])
+    neutral.insert(0, "site", "neutral")
+    neutral["team"] = None
+    neutral["first_season"] = pd.NA
+    neutral["last_season"] = pd.NA
+    columns = ["site", "team", "match_name", "first_season", "last_season", "latitude", "longitude"]
+    frame = pd.concat([home[columns], neutral[columns]], ignore_index=True)
+    frame["first_season"] = frame["first_season"].astype("Int64")
+    frame["last_season"] = frame["last_season"].astype("Int64")
+    return frame
 
 
 def nfl_rosters_weekly() -> pd.DataFrame:
@@ -151,6 +207,9 @@ def bluesky_team_mentions() -> pd.DataFrame | None:
 # raw table name -> builder; a builder returns None when its source has not been collected yet
 TABLES = {
     "nfl_games": nfl_games,
+    "nfl_stadiums": nfl_stadiums,
+    "kickoff_weather": kickoff_weather,
+    "model_game_features": model_game_features,
     "nfl_rosters_weekly": nfl_rosters_weekly,
     "nfl_player_stats": nfl_player_stats,
     "nfl_injuries": nfl_injuries,

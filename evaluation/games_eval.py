@@ -39,9 +39,37 @@ def american_profit(odds: pd.Series) -> pd.Series:
     return pd.Series(np.where(odds > 0, odds / 100.0, 100.0 / odds.abs()), index=odds.index)
 
 
-def walk_forward(games: pd.DataFrame, seasons: list[int]) -> pd.DataFrame:
-    scored = pd.concat([gm.predict_season(games, season) for season in seasons], ignore_index=True)
+def walk_forward(games: pd.DataFrame, seasons: list[int],
+                 margin_features: list[str] | None = None) -> pd.DataFrame:
+    scored = pd.concat([gm.predict_season(games, season, margin_features) for season in seasons], ignore_index=True)
     return scored[scored["result"].notna() & scored["spread_line"].notna()].reset_index(drop=True)
+
+
+def _home_win_loss(scored: pd.DataFrame) -> pd.DataFrame:
+    decided = scored[scored["result"] != 0].dropna(subset=["model_home_prob", "game_id"])
+    loss = metrics.brier(decided["model_home_prob"].to_numpy(), (decided["result"] > 0).astype(float).to_numpy())
+    return pd.DataFrame({"game_id": decided["game_id"].to_numpy(), "loss": loss})
+
+
+def schedule_flag_checks(games: pd.DataFrame, seasons: list[int]) -> dict:
+    """Each schedule flag added on its own, compared with the margin model.
+
+    A flag joins MARGIN_FEATURES only when its own interval is entirely below zero. The total
+    model is left unchanged.
+    """
+    base = _home_win_loss(walk_forward(games, seasons))
+    out = {}
+    for flag in gm.SCHEDULE_FEATURES:
+        alt = _home_win_loss(walk_forward(games, seasons, gm.MARGIN_FEATURES + [flag]))
+        paired = base.merge(alt, on="game_id", suffixes=("_base", "_flag"))
+        change = metrics.loss_change(paired["loss_flag"].to_numpy(), paired["loss_base"].to_numpy(),
+                                     paired["game_id"].to_numpy())
+        out[flag] = {"games": int(len(paired)),
+                     "brier": round(float(paired["loss_flag"].mean()), 5),
+                     "reference_brier": round(float(paired["loss_base"].mean()), 5),
+                     "brier_change": {"vs": "margin model", "change": change["change"], "ci95": change["ci95"]},
+                     "kept": change["kept"]}
+    return out
 
 
 def checkpoint_probabilities(seasons: list[int]) -> pd.DataFrame:
@@ -203,15 +231,30 @@ def write_markdown(out: dict) -> None:
     lines += ["", "## Win probability by season (Brier)", "", "| Season | Games | Model | Closing line |", "|---|---|---|---|"]
     for season, row in acc["win_prob_brier_by_season"].items():
         lines.append(f"| {season} | {row['games']} | {row['model']:.4f} | {row['line']:.4f} |")
+    flags = out.get("schedule_flags")
+    if flags:
+        lines += ["", "## Schedule flags, one at a time", "",
+                  "Each flag is added on its own to the margin model and compared with that model. A flag joins "
+                  "the margin model only when its interval is entirely below zero.", "",
+                  "| Flag | Games | Brier change (95% interval) |", "|---|---|---|"]
+        for flag, block in flags.items():
+            change = block["brier_change"]
+            lines.append(f"| `{flag}` | {block['games']:,} | {change['change']:+.5f} "
+                         f"({change['ci95'][0]:+.5f} to {change['ci95'][1]:+.5f}) |")
+        kept = [flag for flag, block in flags.items() if block["kept"]]
+        lines += ["", ("Joins the margin model: " + ", ".join(f"`{flag}`" for flag in kept) + ".") if kept
+                  else "No flag joins the margin model."]
     (REPORTS / "games_eval.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main(seasons: list[int]) -> None:
-    scored = walk_forward(gm.load_game_features(), seasons)
+    games = gm.load_game_features()
+    scored = walk_forward(games, seasons)
     scored = scored.merge(checkpoint_probabilities(seasons), on="game_id", how="left")
     out = {"setup": {"seasons": seasons, "first_train_season": gm.FIRST_TRAIN_SEASON,
                      "margin_features": gm.MARGIN_FEATURES, "total_features": gm.TOTAL_FEATURES},
-           "accuracy": accuracy(scored), "bets": simulate(scored), "beyond_the_line": beyond_the_line(scored)}
+           "accuracy": accuracy(scored), "bets": simulate(scored), "beyond_the_line": beyond_the_line(scored),
+           "schedule_flags": schedule_flag_checks(games, seasons)}
     (REPORTS / "games_eval.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     write_markdown(out)
     print((REPORTS / "games_eval.md").read_text())
