@@ -27,8 +27,33 @@ PLAYER_GAME_PATH = OUT_DIR / "player_game.parquet"
 UNMATCHED_KALSHI_PATH = OUT_DIR / "unmatched_kalshi.csv"
 UNMATCHED_DK_PATH = OUT_DIR / "unmatched_draftkings.csv"
 REPORT_PATH = REPO_ROOT / "reports" / "yardage_step1_id_match.md"
+FEATURE_PATH = OUT_DIR / "player_game_features.parquet"
+FEATURE_REPORT_PATH = REPO_ROOT / "reports" / "yardage_step2_features.md"
 
-MODEL_VERSION = "dist-step1"
+# Hours before kickoff used when that game has no DraftKings snapshot.
+DECISION_HOURS_BEFORE_KICKOFF = 26
+# Archive forecasts have no issue clock. Seven days before kickoff is before every
+# decision time these rules produce, and the file is a forecast, not a measurement.
+WEATHER_LEAD_DAYS = 7
+
+HALFLIFE_SHORT = 2
+HALFLIFE_LONG = 5
+SHRINK_CARRIES = 150
+SHRINK_TARGETS = 80
+INJURY_OUT = {"Out", "Doubtful"}
+
+# Timestamps that must be strictly before decision_ts whenever they are present.
+SOURCE_TIMESTAMPS = [
+    "stat_kickoff",
+    "team_stat_kickoff",
+    "def_stat_kickoff",
+    "depth_snapshot_utc",
+    "injury_modified_utc",
+    "weather_available_utc",
+    "line_available_utc",
+]
+
+MODEL_VERSION = "dist-step2"
 SEED = 0
 
 STAT_RUSH = "rush"
