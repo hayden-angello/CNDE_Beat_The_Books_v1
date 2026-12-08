@@ -11,8 +11,9 @@ page is `whale_tab` in `app/streamlit_app.py`. Numbers were measured on the team
 1. **The ten largest whale orders** in the window.
 2. **A card for each game** with the game's five largest picks, whatever the kind of market: winner,
    spread, total, touchdown scorer, yards.
-3. **How the whales' orders ended**: a record by kind of market, once Kalshi has settled the market.
-4. **Every whale order**, largest first, in an expander.
+3. **How the whales' orders ended**: a record by kind of market and by game, once Kalshi has settled the
+   market.
+4. **The 200 largest whale orders**, in an expander.
 
 The controls are the window (1, 3 or 7 days), the size that makes an order a whale ($1,000 to
 $100,000, default $10,000), whether the order was placed before or after kickoff, and a switch that
@@ -23,7 +24,7 @@ hides orders priced 95 cents or more.
 | Decision | Why | Measured |
 |---|---|---|
 | **A whale is an order, never a person.** | The tape carries no account. Nothing on the page can say two orders came from one trader. | `is_block_trade` was true once in 16.5 million trades (4 December), so Kalshi's own flag is no help. |
-| **Trades on the same market, the same side, in the same second are one order.** | An order that takes several resting offers prints as several trades. | One order printed as up to 743 trades (4 December). |
+| **Trades on the same market, the same side, in the same second are one order.** | An order that takes several resting offers prints as several trades. The tape cannot tell that case from several traders taking the same side in the same second, which is likelier during a game, when a score moves everyone at once. So "order" is our reading, and after-kickoff counts partly measure the crowd. | One second held up to 743 trades on one market and side (4 December). |
 | **Seconds are not joined into longer runs.** | During a game a busy market trades every second, so a run never ends and many traders become one "whale". | Joining seconds gave runs of 4.6 hours and a single "$10.6 million whale". |
 | **Each order shows what the same side took in the next 10 seconds.** | It answers what the one-second rule cannot: did the buying keep going? | 78% of the 200 largest NFL orders were followed by more of the same side, but the median was $2,310. |
 | **Dollars are contracts times the price of the side taken.** | It is what the taker paid. A contract pays $1 if the side is right. | |
@@ -34,6 +35,8 @@ hides orders priced 95 cents or more.
 | **No on one team's winner market counts as a pick on the other team.** | Each game has a winner market for each team, so the same bet shows up under two names. They differ only if the game ends in a tie. | |
 | **Orders are split into before and after kickoff, and the page opens on before.** | An order before kickoff is a view on the game. An order after kickoff also reacts to the score. | Of the 2,091 orders, 467 ($15.1 million) came before kickoff. |
 | **Nothing is stored. Each query runs on the raw trades.** | A table built at the refresh would be up to two days old; the tape is loaded every 30 minutes. | A 7-day query reads about 3.1 million NFL trades in under 5 seconds. |
+| **A market's game comes from `mart.dim_market`.** | It is the one place a Kalshi market is matched to a game. A refresh run rebuilds it (nine scheduled runs a week, at least one before every slate), so an order on a market listed since the last run has no game until the next one and shows only under "Any time". | On 7 December every whale order on a game market had its game; the 22 without one were on season-long markets. |
+| **A pick shows how it ended only when every order on it has settled.** | A pick can hold orders on two markets (Yes on one team, No on the other). Calling it won on the half that has a result would be a guess about the rest. | |
 | **A result is Kalshi's own settlement.** | Working it out from scores and box scores would repeat Kalshi's rules for 32 kinds of market and get some wrong. | See the next section. |
 | **An outcome is what the order returns if held until the market settles.** | It is the only outcome the tape supports: it does not say whether an order opened a position or closed one. | Profit is before Kalshi's fee. |
 | **The share of contracts that paid out is read beside the average price paid.** | Both are counted per contract, so their difference is the profit per contract. A count of orders won treats a $10,000 order like a $600,000 one, and cannot be read against a price. | After kickoff, 60.2% of the 1,624 settled orders won at an average price of 55.8 cents, yet they lost 2.0%, because only 54.7% of the contracts paid out. The first version of the page compared the 60% with the 56%. |
@@ -69,13 +72,27 @@ Orders of $10,000 or more, priced under 95 cents, on markets Kalshi has settled:
 | Before kickoff | 432 | 224 (51.9%) | 52.5% | 47.0% | $14.3 million | +$1.68 million (+11.7%) | 35 |
 | After kickoff | 1,624 | 977 (60.2%) | 54.7% | 55.8% | $41.5 million | -$0.85 million (-2.0%) | 0 |
 
-Read this as a first count, not a finding. It is one week of games (13 with settled orders), a few very
-large orders move the profit (the ten largest before kickoff made $0.94 million of the $1.68 million), and
-profit is before Kalshi's fee. Before kickoff, total-points and spread orders made the money and
-game-winner orders lost 10.6%.
+Read this as a first count, not a finding. The page shows the same record game by game, because that is
+the sample that counts:
+
+- **13 games, not 2,056 orders.** Orders on one game win or lose together: the winner, the spread and the
+  total all turn on the same score. Before kickoff the orders made money in 8 of the 13 games and one game
+  (GB at NO) made $1.27 million of the $1.68 million. After kickoff they made money in 9 of 13.
+- **Chance covers both results.** Drawing 13 games at random from these 13, with replacement, 20,000 times
+  puts 95% of the before-kickoff returns between -10% and +33%, and the after-kickoff returns between -13%
+  and +13%. Both ranges include zero. (The by-game table on the page is the input; the resampling was run
+  once, on 7 December.)
+- **A few orders carry it.** The ten largest before kickoff made $0.94 million of the $1.68 million.
+- **Fees are not taken off.** Kalshi's general taker fee is 7% of contracts times price times one minus
+  price. If that rate applies to these markets, which we have not checked series by series, it comes to
+  3.4% of the dollars paid before kickoff and 2.6% after: +11.7% becomes about +8.3%, and -2.0% about -4.7%.
+- **Many ways to slice it.** Seven sizes, three choices of when, and a price switch give a reader enough
+  cuts to find a flattering one. A split by kind of market (game-winner orders lost 10.6% before kickoff)
+  rests on even fewer games' worth of information.
 
 ## What the page does not say
 
-- It does not say the whales are right. The record is there so that can be checked, and it is days old.
+- It does not say the whales are right. The record is there so that can be checked, and after one week
+  of games it cannot tell a real edge from chance.
 - It does not follow a trader. Two orders may be one person or two.
 - It is not part of the model. No whale figure feeds a prediction or the edge board.

@@ -206,6 +206,10 @@ def test_a_settled_market_says_how_each_whale_order_on_it_ended(wh):
     assert whales.largest(wh, window)["outcome"].isna().all()                   # nothing has settled yet
     assert whales.record(wh, window)["all_orders"].iloc[0] == 0
     settle(wh, NFL, "Buffalo wins", "yes")                                      # Buffalo won the game
+    # Kansas City's pick now holds a settled order (the No on Buffalo) and one that is not (the Yes on its own
+    # market). A pick is not called lost on part of it.
+    half = whales.picks_by_game(wh, window).set_index("title").loc["Kansas City wins"]
+    assert pd.isna(half["outcome"]) and pd.isna(half["profit"]) and half["orders"] == 2
     settle(wh, NFL_OTHER_TEAM, "Kansas City wins", "no")
 
     orders = whales.largest(wh, window).set_index(["ticker", "taker_side"])
@@ -241,6 +245,15 @@ def test_a_settled_market_says_how_each_whale_order_on_it_ended(wh):
     assert found["all_profit"].iloc[0] == pytest.approx(-28_300)
     assert found["all_win_rate"].iloc[0] == pytest.approx(1 / 3)
     assert found["all_paid_out_rate"].iloc[0] == pytest.approx(30_000 / 105_000)
+    assert pd.isna(found.loc["KXNFLRECYDS", "paid_out_rate"])                   # nothing settled: no rate, not 0%
+    # The same orders by game: one game, the same sums, with the unsettled yards order counted beside them.
+    by_game = whales.record_by_game(wh, window)
+    assert list(by_game["game"]) == ["BUF at KC"]
+    game = by_game.iloc[0]
+    assert (game["orders"], game["won"], game["lost"], game["not_settled"]) == (3, 1, 2, 1)
+    assert game["profit"] == pytest.approx(-28_300) and game["dollars_paid"] == pytest.approx(58_300)
+    assert (game["paid_out_rate"] - game["break_even"]) * 105_000 == pytest.approx(game["profit"])
+    assert whales.record_by_game(wh, window, "after kickoff").empty
     # Before kickoff only: every order here was placed in the hour before the game, and Bitcoin has no game.
     before = whales.record(wh, window, "before kickoff")
     assert sorted(before["series"]) == ["KXNFLGAME", "KXNFLRECYDS"] and before["all_not_settled"].iloc[0] == 1

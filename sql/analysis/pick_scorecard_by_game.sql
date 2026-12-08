@@ -13,7 +13,7 @@ picks AS (
     SELECT *
     FROM last_board
     WHERE edge > 0
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY board_id, gsis_id, family, side ORDER BY edge DESC) = 1
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY board_id, gsis_id, family, side ORDER BY edge DESC, book, line) = 1
 )
 SELECT g.kickoff_utc, g.away_team || ' at ' || g.home_team AS game,
        COUNT(*) AS picks,
@@ -21,10 +21,10 @@ SELECT g.kickoff_utc, g.away_team || ' at ' || g.home_team AS game,
        COUNT_IF(k.result = 'won') AS won,
        COUNT_IF(k.result = 'lost') AS lost,
        COUNT_IF(k.result IN ('push', 'void')) AS push_or_void,
-       DIV0(COUNT_IF(k.result = 'won'), COUNT_IF(k.result IN ('won', 'lost'))) AS hit_rate,
+       COUNT_IF(k.result = 'won') / NULLIF(COUNT_IF(k.result IN ('won', 'lost')), 0) AS hit_rate,
        AVG(IFF(k.result IN ('won', 'lost'), k.breakeven, NULL)) AS breakeven_needed,
        SUM(k.profit_units) AS profit_units,
-       DIV0(SUM(k.profit_units), COUNT_IF(k.result IN ('won', 'lost'))) AS roi
+       SUM(k.profit_units) / NULLIF(COUNT_IF(k.result IN ('won', 'lost')), 0) AS roi
 FROM picks k
 JOIN mart.dim_game g ON g.game_key = k.game_key
 GROUP BY g.kickoff_utc, g.away_team, g.home_team

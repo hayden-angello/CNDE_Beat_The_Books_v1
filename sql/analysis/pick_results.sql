@@ -15,7 +15,7 @@ picks AS (
     SELECT *
     FROM last_board
     WHERE edge > 0
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY board_id, gsis_id, family, side ORDER BY edge DESC) = 1
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY board_id, gsis_id, family, side ORDER BY edge DESC, book, line) = 1
 )
 SELECT g.kickoff_utc, g.away_team || ' at ' || g.home_team AS game,
        COALESCE(p.full_name, k.gsis_id) AS player,

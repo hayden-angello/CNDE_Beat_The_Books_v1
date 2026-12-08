@@ -89,7 +89,7 @@ anything longer into a script in the repo, then run that.
 
 | Piece | What it does | Check it |
 |---|---|---|
-| `mvm-capture` (Cloud Run service, always on) | Full Bluesky stream + Kalshi quotes every 15 s for 32 per-game NFL series + every Kalshi trade on every market (the public trade tape, read every 2 s; since Dec 3) → `gs://cnde-btb-127429465661/landing/`; scores the tone of NFL posts | `bash cloud/deploy.sh capture-status`; `python3 -m stream.profile gs://cnde-btb-127429465661/landing` |
+| `mvm-capture` (Cloud Run service, always on) | Full Bluesky stream + Kalshi quotes every 15 s for 32 per-game NFL series (since Dec 7 also each market's result, asked once an hour) + every Kalshi trade on every market (the public trade tape, read every 2 s; since Dec 3) → `gs://cnde-btb-127429465661/landing/`; scores the tone of NFL posts | `bash cloud/deploy.sh capture-status`; `python3 -m stream.profile gs://cnde-btb-127429465661/landing` |
 | `mvm-firehose` (Cloud Run service, always on, since Dec 4) | Bluesky's raw firehose (the relay's CBOR stream, several times Jetstream's bytes), landed untouched for volume → `landing/bluesky_firehose/`. Nothing downstream parses it; `stream.profile` counts it from the manifests. | `bash cloud/deploy.sh status` (files today) |
 | Snowflake tasks | Load the four stream tables (NFL posts, Kalshi quotes, every Kalshi trade, and each quoted market's details since Dec 6) every 30 min; refresh the full-stream external table hourly | Snowsight → `MARKET_VS_MODEL.RAW` → Tasks |
 | `mvm-refresh` (Cloud Run job) + 4 Cloud Scheduler timers | Board Thu/Sun 9:00; closing prices before kickoffs; Kalshi + Silver/Gold + grading Tue/Fri 6:00 (Chicago time). Every mode also pulls the kickoff forecast from Open-Meteo (since Dec 5; a failed pull keeps the previous file). Rebuilds Snowflake and its checks every run. | Cloud Run → Jobs → mvm-refresh → Executions; or `gcloud logging read 'resource.labels.job_name=mvm-refresh' --freshness 2h --limit 20 --format='value(textPayload)'` |
@@ -210,16 +210,17 @@ Done or dropped:
 
 Who is picking up what. Replace an entry when it is done; the history goes in the turn log.
 
-### Aidan (from Dec 4)
+### Aidan (from Dec 8)
 
-Owner on the Google Cloud project since Dec 2, so he deploys his own merged changes. Done since Dec 3: the
-capture shutdown fix, the trade stream, the timed query (#4), PRs #22 to #25 (merged Dec 4), and the NFL-posts
-repair in Snowflake (#27). Picking up:
+Deploys his own merged changes. Done since Dec 4: the weather review and its fixes (#42, #43), the stream-load
+check (#33), the forecast give-up rule (#46, #47), the capture's settled results (#49), and the whale watcher
+tab with the edge board and scorecard additions (#50). Picking up:
 
-1. Map the 29 new quote series (#29): section 5, item 2.
+1. More data sources for the raw and processed totals: to be discussed with the team first.
 2. Optional: process a slice of the raw firehose (#31).
 
-(#2 was deployed and verified by Hayden's Claude on Dec 4.)
+The dashboard service `mvm-app` still runs the Dec 6 image. `bash cloud/deploy.sh app` puts #50 on it; #30
+already lists a dashboard redeploy.
 
 Done from the Nov 25 list: getting in, the Nov 25 rebuild check, the Dec 1 report refresh. Kept for reference:
 
@@ -686,4 +687,60 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - **Not yet seen in production:** Open-Meteo answered every request in that run, so the rule from #46 had
     nothing to do. It is covered by three tests and the replay in #46. After a pull that fails, the log line to
     look for is `requests in a row failed, so N more were not sent`.
-
+- **Dec 8, 00:30 UTC (Aidan's Claude): the capture records how markets settled (#49, deployed); the whale watcher and dashboard filters (#50).**
+  - **#49 merged and `mvm-capture` redeployed from `edb6f38`:** revision `mvm-capture-00006-7zc`. Its settings
+    were compared with revision 00005: environment, limits, scaling, service account and command are the same.
+    Only the image changed. `mvm-firehose` was not touched.
+  - **What #49 does:** once an hour the capture asks each of its 32 series for the markets Kalshi has settled and
+    writes each one, once, to the `kalshi_market_details` stream it already had (`follow_settlements` in
+    `stream/kalshi.py`). No new table, no SQL change, and the quote poll keeps its pace. The first ask after a
+    start reaches back 8 days.
+  - **Handover, no gap:** the old revision stopped at 23:35:55 UTC, 8 seconds after the new one started.
+    - Quotes: 9,284 a minute and 128 polls a minute, every minute from 23:32 to 23:39.
+    - Trades: every minute present. The new revision resumed the tape from 23:33:59, so 28,793 trades were
+      delivered twice; the staging view and the whale queries keep one row per `trade_id`.
+    - Bluesky resumed from the saved position. No warning or error in the new revision's log.
+  - **Results in Snowflake:** the first pass wrote 14,682 settled markets in about 40 seconds with no rate limiting.
+    The part loaded 17,003 of 17,003 rows, 0 skipped. `stg.kalshi_live_markets` went from 1 result in 18,996
+    NFL markets to 4,492 yes, 10,094 no, 96 scalar and 7,253 still open.
+  - **One real Snowflake build for #49:** the scheduled 00:15 UTC closing run `mvm-refresh-kqgzx` finished in 10
+    minutes, 76 checks passed, 0 failed, 0 skipped. `mart.dim_market_live.result`, which no market had filled
+    before, now reads 4,013 yes, 9,383 no, 82 scalar and 2,345 still open.
+  - **#50, the dashboard** (not deployed to `mvm-app` yet):
+    - **Whale watcher tab:** large orders on Kalshi's NFL markets, from the trade tape on demand. Nothing is
+      stored and there is no new Snowflake object. [`whale_watcher.md`](whale_watcher.md) records every
+      definition, the reason for it and the number it was chosen from.
+    - **Edge board:** a game picker and a player search; the five largest edges on the over and the under of
+      each market; "Browse a game", every contract the books priced for one game beside the model's line.
+    - **Scorecard:** the picks split by game and listed pick by pick. Two new named queries,
+      `pick_scorecard_by_game` and `pick_results`; a test adds each up to `pick_scorecard`.
+  - **Two mistakes of mine, found by running the whale record on real results, and fixed in #50:**
+    - The size and price tests compared sums of floats. 59 winner-market orders sit exactly on a limit, and
+      the same query on unchanged data returned 1,599 settled orders, then 1,598. They are now compared in
+      whole cents, and a test holds two orders at exactly 95 cents that summed to either side of it.
+    - The record showed the share of orders won beside the average price paid per contract, so "60% won, 56%
+      needed" sat beside a loss. It now shows the share of contracts that paid out beside that price.
+  - **First whale results, Dec 3 to 7 (13 games played, before fees, a first count and not a finding):**
+    - Before kickoff: 432 settled orders, 52.5% of contracts paid out at an average price of 47.0 cents,
+      +$1.68 million on $14.3 million (+11.7%).
+    - After kickoff: 1,624 orders, 54.7% against 55.8 cents, -$0.85 million on $41.5 million (-2.0%).
+  - **A reviewer with no context read the whale code before the merge.** Fixed from its list:
+    - a pick showed Won or Lost while some of its orders were unsettled; it now waits for all of them;
+    - two captions said "orders of $10,000 or more" while the 95-cent switch was also leaving orders out;
+    - a game with nothing graded showed a 0% hit rate in `pick_scorecard_by_game`; it is now empty;
+    - the record is now also shown game by game, with the plain statement that 13 games is the sample.
+    - Checked and clear: `taker_side` equals `taker_outcome_side` on all 3.2 million NFL trades; every table
+      the queries join to has one row per key; no whale order is on a market settled `scalar`.
+    - Known limit, written on the page and in `whale_watcher.md`: a market listed since the last refresh has
+      no game until the next one.
+  - **One line changed in `sql/analysis/pick_scorecard.sql` (not mine):** the best contract per side is now
+    ordered `edge DESC, book, line`. 34 of the 486 picks have two contracts tied for the best edge, 21 of
+    them at different lines, and the tie was broken by whatever order the engine returned. No tied pair
+    differs in result or profit today, so the scorecard's numbers did not move (486 picks, 124 won, 117
+    lost, -2.79 units, before and after). Without it the two new queries could disagree with the scorecard.
+  - **Tests:** 156 passed, 5 skipped on a freshly downloaded lake (the slow real-build test deselected).
+    - Two tests in `tests/test_warehouse.py` held the weather table at exactly 2,446 rows, its size on Dec 5.
+      It is 2,451 now and grows weekly, so both failed on any fresh lake. They now check that the fact keeps
+      every staged row and that the count has not shrunk.
+  - **For whoever does #28:** the whale record is one finding from the trade tape, with its query and tests.
+    Aidan has not decided whether it is the #28 deliverable.

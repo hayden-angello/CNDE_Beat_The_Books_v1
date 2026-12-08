@@ -54,7 +54,8 @@ MARKET_KINDS = {"GAME": "Game winner", "": "Winner", "SPREAD": "Spread", "TOTAL"
 BOARD_SQL = """
     SELECT k.board_id, p.full_name AS player, p.position, g.away_team || ' at ' || g.home_team AS game,
            g.away_team, g.home_team, mg.model_home_prob, mg.model_margin, mg.model_total,
-           ROW_NUMBER() OVER (PARTITION BY k.gsis_id, k.family, k.side ORDER BY k.edge DESC) AS rank_for_side,
+           ROW_NUMBER() OVER (PARTITION BY k.gsis_id, k.family, k.side
+                              ORDER BY k.edge DESC, k.book, k.line) AS rank_for_side,
            k.family, k.is_alt, k.line, k.side, k.book, k.price, k.breakeven, k.model_p_side, k.edge, k.model_yards,
            k.flags, k.is_unflagged, k.is_tracked, k.result, k.actual_yards, k.profit_units, k.closing_price, k.clv,
            k.line_move_toward_pick, k.priced_utc, g.kickoff_utc, k.gsis_id,
@@ -369,9 +370,7 @@ def scorecard_tab() -> None:
     by_game = run_named("pick_scorecard_by_game")
     if by_game is not None and len(by_game):
         st.markdown("**Game by game**")
-        games = by_game.assign(day=central(by_game["kickoff_utc"]),
-                               hit_rate=by_game["hit_rate"].where(by_game["won"] + by_game["lost"] > 0),
-                               roi=by_game["roi"].where(by_game["won"] + by_game["lost"] > 0))
+        games = by_game.assign(day=central(by_game["kickoff_utc"]))
         st.dataframe(games[["day", "game", "picks", "still_open", "won", "lost", "push_or_void", "hit_rate",
                             "breakeven_needed", "profit_units", "roi"]],
                      hide_index=True, use_container_width=True, height=320, column_config={
@@ -443,7 +442,8 @@ def whale_results(hours: int, minimum_dollars: float, price_below: float | None,
         whole_tape = whales.Window(newest, WHALE_RECORD_HOURS, minimum_dollars, "KXNFL", price_below)
         return {"until": newest, "summary": whales.summary(wh, window),
                 "picks": whales.picks_by_game(wh, window, phase), "largest": whales.largest(wh, window, phase=phase),
-                "record": whales.record(wh, whole_tape, phase)}
+                "record": whales.record(wh, whole_tape, phase),
+                "record_by_game": whales.record_by_game(wh, whole_tape, phase)}
     finally:
         wh.close()
 
@@ -532,8 +532,8 @@ def whale_game_card(place, game: str, picks: pd.DataFrame, placed: str) -> None:
         "ended": st.column_config.TextColumn("Ended", help="Won or lost once Kalshi has settled the market.")})
 
 
-def whale_record(record: pd.DataFrame, placed: str, minimum: float) -> None:
-    """Under the game cards: how every whale order on the tape ended, by kind of market."""
+def whale_record(record: pd.DataFrame, by_game: pd.DataFrame, placed: str, sized: str) -> None:
+    """Under the game cards: how every whale order on the tape ended, by kind of market and by game."""
     st.markdown(f"**How the whales' orders ended** (orders placed {placed}, since the tape began)")
     if record.empty or not amount(record["all_orders"].iloc[0]):
         st.info("No whale order is on a market with a result loaded yet. The capture records how a market settled "
@@ -544,7 +544,7 @@ def whale_record(record: pd.DataFrame, placed: str, minimum: float) -> None:
     tiles[0].metric("Settled whale orders", f"{int(amount(totals['all_orders'])):,}",
                     help=f"{int(amount(totals['all_won'])):,} won and {int(amount(totals['all_lost'])):,} lost "
                          f"({amount(totals['all_win_rate']):.0%} of orders, whatever their size). "
-                         f"{int(amount(totals['all_not_settled'])):,} more are on markets with no result yet.")
+                         f"{int(amount(totals['all_not_settled'])):,} more have no yes or no result yet.")
     tiles[1].metric("Contracts that paid out", f"{amount(totals['all_paid_out_rate']):.1%}",
                     help="Of every contract these orders bought, the share that paid its $1. A large order counts "
                          "for more than a small one, as it does in the profit.")
@@ -560,16 +560,18 @@ def whale_record(record: pd.DataFrame, placed: str, minimum: float) -> None:
         "orders": record["orders"],
         "won": record["won"],
         "lost": record["lost"],
-        "paid_out_rate": record["paid_out_rate"].where(record["orders"] > 0),
-        "break_even": record["break_even"].where(record["orders"] > 0),
+        "paid_out_rate": record["paid_out_rate"],
+        "break_even": record["break_even"],
         "dollars_paid": record["dollars_paid"],
         "profit": record["profit"],
-        "return_on_dollars": record["return_on_dollars"].where(record["orders"] > 0),
+        "return_on_dollars": record["return_on_dollars"],
         "not_settled": record["not_settled"],
     })
-    st.dataframe(table, hide_index=True, use_container_width=True, column_config={
+    columns = {
         **percent(["paid_out_rate", "break_even", "return_on_dollars"]),
         "market": "Market",
+        "day": st.column_config.DatetimeColumn("Game day", format="ddd MMM D"),
+        "game": "Game",
         "orders": st.column_config.NumberColumn("Settled orders"),
         "won": "Won",
         "lost": "Lost",
@@ -582,12 +584,24 @@ def whale_record(record: pd.DataFrame, placed: str, minimum: float) -> None:
         "dollars_paid": st.column_config.NumberColumn("Dollars paid", format="dollar"),
         "profit": st.column_config.NumberColumn("Profit", format="dollar", help=WHALE_PROFIT_HELP),
         "return_on_dollars": st.column_config.NumberColumn("Return", format="percent"),
-        "not_settled": st.column_config.NumberColumn("Not settled yet")})
-    st.caption(f"Every order of ${minimum:,.0f} or more from {clock(totals['first_order_utc'])} to "
+        "not_settled": st.column_config.NumberColumn(
+            "No yes or no result", help="Orders on a game still to be played, on a result not loaded yet, or on "
+                                        "a market Kalshi settled as neither yes nor no.")}
+    st.dataframe(table, hide_index=True, use_container_width=True, column_config=columns)
+    st.caption(f"Every order of {sized} from {clock(totals['first_order_utc'])} to "
                f"{clock(totals['last_order_utc'])} Central, whatever the window above. An outcome is what the order "
                "returns if it is held until the market settles. The tape does not say whether an order opened a "
                "position or closed one, so this is not any one trader's profit. Won and lost count orders; the "
                "two percentages count contracts, so a few very large orders can turn a winning count into a loss.")
+    played = by_game[by_game["orders"] > 0]
+    st.markdown(f"**The same orders, game by game** ({len(played)} games with a settled order)")
+    st.dataframe(by_game.assign(day=central(by_game["kickoff_utc"]))[
+                     ["day", "game", "orders", "won", "lost", "paid_out_rate", "break_even", "dollars_paid", "profit",
+                      "return_on_dollars", "not_settled"]],
+                 hide_index=True, use_container_width=True, height=320, column_config=columns)
+    st.caption("Orders on one game win or lose together: the winner, the spread and the total all turn on the same "
+               f"score. So the sample here is {len(played)} games, not {int(amount(totals['all_orders'])):,} orders, "
+               "and one game can decide the total. Too few to say large orders beat their prices or do not.")
 
 
 def whale_tab() -> None:
@@ -610,10 +624,11 @@ def whale_tab() -> None:
                 "The cloud warehouse loads it every 30 minutes.")
         return
     totals, picks, largest = results["summary"], results["picks"], results["largest"]
+    sized = f"${minimum:,.0f} or more" + (f" priced under {near_certain}" if hide_certain else "")
     st.caption(f"Kalshi's NFL markets, {hours_label(hours)} up to the newest trade loaded "
                f"({clock(results['until'])} Central): {int(amount(totals['trades'])):,} trades and "
-               f"${amount(totals['dollars']):,.0f} paid by the side that took each trade. Orders of ${minimum:,.0f} or "
-               f"more were {amount(totals['whale_share_of_dollars']):.0%} of those dollars. A whale here is an "
+               f"${amount(totals['dollars']):,.0f} paid by the side that took each trade. Orders of {sized} "
+               f"were {amount(totals['whale_share_of_dollars']):.0%} of those dollars. A whale here is an "
                "order, never a person: Kalshi's public tape names no trader.")
     when = {"Before kickoff": "before kickoff", "After kickoff": "after kickoff", "Any time": "at any time"}[placed]
     if picks.empty:
@@ -627,15 +642,16 @@ def whale_tab() -> None:
         tiles[3].metric("Biggest pick", f"${amount(top['dollars']):,.0f}",
                         help=f"{top['pick_side'].capitalize()} on {top['title'] or top['ticker']}, {top['game']}")
         st.markdown(f"**The {min(TOP_WHALE_ORDERS, len(largest))} largest whale orders** (placed {when})")
-        st.caption("Each row is one order. The game cards under it add up every whale order on the same pick.")
+        st.caption("Each row is one order: every trade on that market and side in one second. The game cards "
+                   "under it add up every whale order on the same pick.")
         whale_orders_table(largest.head(TOP_WHALE_ORDERS))
         st.markdown(f"**What the whales took, game by game** (orders placed {when}, newest kickoff first)")
         names = picks["game"].drop_duplicates().tolist()
         for row_start in range(0, len(names), 2):
             for place, game in zip(st.columns(2), names[row_start:row_start + 2]):
                 whale_game_card(place, game, picks[picks["game"] == game], when)
-    whale_record(results["record"], when, minimum)
-    with st.expander(f"Every whale order placed {when}, largest first (up to {len(largest)})"):
+    whale_record(results["record"], results["record_by_game"], when, sized)
+    with st.expander(f"The {len(largest)} largest whale orders placed {when}"):
         whale_orders_table(largest, height=420)
         st.caption("With \"Any time\" chosen this list also holds orders on NFL markets that have no game, such as "
                    "a season award. An order placed before or after kickoff is always on a game.")
@@ -644,7 +660,9 @@ def whale_tab() -> None:
             "- **A pick** is a market and the side taken on it: Yes on \"Green Bay wins\", or No on a player's "
             "\"50+ receiving yards\". Whale dollars adds up every whale order on that pick.\n"
             "- **One order, several trades.** An order that takes several resting offers prints as several trades. "
-            "Trades on the same market, on the same side, in the same second are counted as one order.\n"
+            "Trades on the same market, on the same side, in the same second are counted as one order. Several "
+            "traders taking the same side in the same second are counted as one order too, which is likelier "
+            "during a game, when a score moves everyone at once.\n"
             "- **Dollars** are the number of contracts times the price of the side taken. A contract pays $1 if "
             "that side is right, so an order at 73¢ risks 73¢ to win 27¢.\n"
             "- **Game winners.** Each game has a market for each team, so No on one team is counted as a pick on "
@@ -652,10 +670,14 @@ def whale_tab() -> None:
             f"- **Near-certain orders.** An order priced {near_certain} or more is left out unless the switch above "
             "is off.\n"
             "- **How an order ended.** Once Kalshi settles a market, an order on the side that was right won and "
-            "is paid $1 a contract. The record under the game cards adds these up and reads the win rate against "
-            "the price paid.\n"
-            "- **Big money is not smart money.** This page shows where large orders went, and the record shows how "
-            "often they were right.")
+            "is paid $1 a contract. The record under the game cards adds these up and reads the share of "
+            "contracts that paid out against the price paid. A pick shows how it ended only when every order on "
+            "it has settled.\n"
+            "- **A market listed since the last refresh** has no game here until the next one, so an order on it "
+            "appears only with \"Any time\" chosen.\n"
+            "- **Big money is not smart money.** This page shows where large orders went and how those orders "
+            "ended. It covers few games, the orders on one game win or lose together, and Kalshi's fee is not "
+            "taken off, so it does not show that large orders beat their prices.")
 
 
 def pipeline_tab() -> None:
