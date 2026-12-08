@@ -110,16 +110,18 @@ reads and writes it. For local work you can download it with
 
 ## 4. Known issues and gotchas
 
-- **The dashboard's Snowflake session is not limited to `MVM_READER`** (found Dec 8, not changed).
-  - `MVM_READER` has no `USAGE` on the `RAW` schema: with that role alone, `SELECT ... FROM raw.stream_kalshi_trades`
-    fails with "Schema RAW does not exist or not authorized".
-  - The service user `MVM_SERVICE` holds both `MVM_READER` and `MVM_LOADER`, and the deployed dashboard reads
-    `raw.*` without error. So its sessions must have `MVM_LOADER` active as a secondary role. That last step is
-    an inference: nobody on the team can describe the user to see its default secondary roles.
-  - The dashboard only runs `SELECT`s, so nothing is broken. But "the dashboard cannot change the warehouse"
-    (`build_so_far.md`, section 7) rests on the app's code, not on the role. Check it before it goes on a slide.
-  - To make it true: an admin grants `USAGE` on schema `RAW` to `MVM_READER`, and the app's connection runs
-    `USE SECONDARY ROLES NONE`. The refresh job signs in with `MVM_LOADER` as its role and is not affected.
+- **The dashboard's Snowflake session was not limited to `MVM_READER`** (found Dec 8 by Aidan, fixed Dec 8).
+  - Cause: `MVM_READER` had no `USAGE` on `RAW`, because `RAW` was created before the setup's
+    "future schemas" grant. The dashboard still read `raw.*` because Snowflake turns on every role a user
+    holds as a secondary role, and the service user `MVM_SERVICE` also holds `MVM_LOADER`, which can write.
+  - Fix, part 1 (Snowflake, an admin): `USAGE` on `RAW` and `SELECT` on its tables, external tables and views for
+    `MVM_READER`, now in `cloud/snowflake_setup.sql`. New `RAW` tables are covered by the database-level future
+    grant, so never add a schema-level future grant on `RAW`: it would replace that grant there.
+  - Fix, part 2 (code): `Warehouse(read_only=True)`, used by the app and the MCP server, runs
+    `USE SECONDARY ROLES NONE`, so the session holds `MVM_READER` alone. The refresh job (`MVM_LOADER`) is unchanged.
+  - Order matters: grants first, then deploy the app. The other order cuts the dashboard off from `raw.*`.
+  - People in Snowsight still get secondary roles (see section 1). Run `USE SECONDARY ROLES NONE` to work as
+    `MVM_READER` alone.
 - **Kalshi rate-limits Google Cloud addresses** on its history endpoints (HTTP 429), but the Tuesday/Friday
   `full` run gets through by retrying.
   - The Dec 1 run added 352,156 hourly prices: `raw.kalshi_candles` went from 2,579,620 to 2,931,776 rows.

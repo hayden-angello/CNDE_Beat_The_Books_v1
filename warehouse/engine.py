@@ -61,7 +61,7 @@ class Warehouse:
             # read-only connections can be open in several processes at once (app, MCP server) and cannot write
             self.conn = duckdb.connect(str(self.path), read_only=read_only)
         else:
-            self.conn = connect_snowflake()
+            self.conn = connect_snowflake(read_only=read_only)
             self.stage = setting("SNOWFLAKE_STAGE")  # an external stage on Cloud Storage, if one is set up
 
     # ---------- running SQL ----------
@@ -137,8 +137,13 @@ def snowflake_columns(parquet: Path) -> str:
     return ", ".join(columns)
 
 
-def connect_snowflake():
-    """Connect with the settings in .env. Nothing here is ever logged or committed."""
+def connect_snowflake(read_only: bool = False):
+    """Connect with the settings in .env. Nothing here is ever logged or committed.
+
+    read_only: the session keeps only its primary role (the app and the MCP server sign in as MVM_READER).
+    Snowflake turns on every other role granted to the user as a secondary role by default, and the service user
+    also holds MVM_LOADER, which can write. With secondary roles off, the role alone decides what the session can do.
+    """
     import snowflake.connector  # installed only where the cloud target is used
 
     # the connector logs every HTTP call at INFO; keep the app, the build and the MCP server's stderr readable
@@ -160,5 +165,7 @@ def connect_snowflake():
         params["password"] = secret
     conn = snowflake.connector.connect(**{k: v for k, v in params.items() if v})
     # the database is created once by an admin (cloud/snowflake_setup.sql); the loader role only uses it
+    if read_only:
+        conn.cursor().execute("USE SECONDARY ROLES NONE")
     conn.cursor().execute(f"USE DATABASE {params['database']}")
     return conn
