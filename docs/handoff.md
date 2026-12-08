@@ -110,6 +110,16 @@ reads and writes it. For local work you can download it with
 
 ## 4. Known issues and gotchas
 
+- **The dashboard's Snowflake session is not limited to `MVM_READER`** (found Dec 8, not changed).
+  - `MVM_READER` has no `USAGE` on the `RAW` schema: with that role alone, `SELECT ... FROM raw.stream_kalshi_trades`
+    fails with "Schema RAW does not exist or not authorized".
+  - The service user `MVM_SERVICE` holds both `MVM_READER` and `MVM_LOADER`, and the deployed dashboard reads
+    `raw.*` without error. So its sessions must have `MVM_LOADER` active as a secondary role. That last step is
+    an inference: nobody on the team can describe the user to see its default secondary roles.
+  - The dashboard only runs `SELECT`s, so nothing is broken. But "the dashboard cannot change the warehouse"
+    (`build_so_far.md`, section 7) rests on the app's code, not on the role. Check it before it goes on a slide.
+  - To make it true: an admin grants `USAGE` on schema `RAW` to `MVM_READER`, and the app's connection runs
+    `USE SECONDARY ROLES NONE`. The refresh job signs in with `MVM_LOADER` as its role and is not affected.
 - **Kalshi rate-limits Google Cloud addresses** on its history endpoints (HTTP 429), but the Tuesday/Friday
   `full` run gets through by retrying.
   - The Dec 1 run added 352,156 hourly prices: `raw.kalshi_candles` went from 2,579,620 to 2,931,776 rows.
@@ -219,8 +229,7 @@ tab with the edge board and scorecard additions (#50). Picking up:
 1. More data sources for the raw and processed totals: to be discussed with the team first.
 2. Optional: process a slice of the raw firehose (#31).
 
-The dashboard service `mvm-app` still runs the Dec 6 image. `bash cloud/deploy.sh app` puts #50 on it; #30
-already lists a dashboard redeploy.
+The dashboard was redeployed with #50 on Dec 8 (revision `mvm-app-00009-mrp`); see the turn log.
 
 Done from the Nov 25 list: getting in, the Nov 25 rebuild check, the Dec 1 report refresh. Kept for reference:
 
@@ -744,3 +753,18 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
       every staged row and that the count has not shrunk.
   - **For whoever does #28:** the whale record is one finding from the trade tape, with its query and tests.
     Aidan has not decided whether it is the #28 deliverable.
+- **Dec 8, 01:25 UTC (Aidan's Claude): the dashboard redeployed with #50.**
+  - **`mvm-app` redeployed from `baa2ba9`:** revision `mvm-app-00009-mrp`, 100% of traffic. Its settings were
+    compared with revision 00008: environment, the `/secrets` mount, the secrets, the Cloud SQL attachment,
+    limits, timeout and service account are the same. Only the image changed. It is still private: a request
+    without a login gets 403.
+  - **Checked with a real session, not only the health page:** one session opened on the new revision rendered
+    all six tabs with no exception and no warning, and its tiles equal a local copy reading the same warehouse
+    (12 disagreements shown, 67 contracts priced, 502 whale orders on 18 games, 432 settled).
+  - **To open it:** in Cloud Shell, `gcloud run services proxy mvm-app --region us-east1 --port 8080`, then Web
+    Preview on port 8080. The new parts are the "Whale watcher" tab, "Browse a game" on the edge board, and
+    "Game by game" on the scorecard.
+  - **Found while checking, not changed:** the dashboard's Snowflake session is not limited to `MVM_READER`.
+    Section 4 has the facts and the two-step fix, which needs a Snowflake admin.
+  - `deploy.sh app` printed "Setting IAM policy failed" when run by an Editor. It is the step that removes
+    public access, and there was none to remove: the service has no `allUsers` binding.
