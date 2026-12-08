@@ -229,7 +229,10 @@ def test_a_settled_market_says_how_each_whale_order_on_it_ended(wh):
     assert winner["win_rate"] == pytest.approx(1 / 3)
     assert winner["dollars_paid"] == pytest.approx(12_300 + 31_000 + 15_000)
     assert winner["break_even"] == pytest.approx(58_300 / 105_000)              # dollars paid over contracts bought
+    assert winner["paid_out_rate"] == pytest.approx(30_000 / 105_000)           # only the sweep's contracts paid
     assert winner["profit"] == pytest.approx(17_700 - 46_000)
+    # Per contract, what paid out minus what was paid is the profit: the two rates are like for like.
+    assert (winner["paid_out_rate"] - winner["break_even"]) * 105_000 == pytest.approx(winner["profit"])
     assert winner["return_on_dollars"] == pytest.approx(-28_300 / 58_300)
     assert (found.loc["KXNFLRECYDS", "orders"], found.loc["KXNFLRECYDS", "not_settled"]) == (0, 1)
     assert found.index[0] == "KXNFLGAME"                                        # the most dollars settled first
@@ -237,11 +240,35 @@ def test_a_settled_market_says_how_each_whale_order_on_it_ended(wh):
     assert set(found["all_orders"]) == {3} and set(found["all_not_settled"]) == {2}
     assert found["all_profit"].iloc[0] == pytest.approx(-28_300)
     assert found["all_win_rate"].iloc[0] == pytest.approx(1 / 3)
+    assert found["all_paid_out_rate"].iloc[0] == pytest.approx(30_000 / 105_000)
     # Before kickoff only: every order here was placed in the hour before the game, and Bitcoin has no game.
     before = whales.record(wh, window, "before kickoff")
     assert sorted(before["series"]) == ["KXNFLGAME", "KXNFLRECYDS"] and before["all_not_settled"].iloc[0] == 1
     with pytest.raises(ValueError):
         whales.record(wh, window, "halftime")
+
+
+def test_an_order_priced_at_exactly_the_limit_is_always_left_out(wh):
+    # Five prints at 95 cents in one second: one order of $22,345.29 at exactly 95 cents. Added up as floats,
+    # these dollars come to a hair under 0.95 times these contracts, and the second set to a hair over, so a
+    # float comparison shows one and hides the other. Neither is under 95 cents.
+    a_hair_under = [8810.04, 1372.66, 7867.75, 3316.87, 2154.04]
+    a_hair_over = [4911.7, 1313.66, 6345.73, 7116.57, 5584.21]
+    insert(wh, rows_of([(f"under-{i}", NFL, 400.0, 0.95, contracts, "yes") for i, contracts in enumerate(a_hair_under)]
+                       + [(f"over-{i}", NFL_OTHER_TEAM, 400.0, 0.95, contracts, "yes")
+                          for i, contracts in enumerate(a_hair_over)]))
+    window = whales.Window(until=whales.newest_trade(wh), hours=1, minimum_dollars=10_000, price_below=0.95)
+    at_the_limit = whales.largest(wh, window)
+    assert not (at_the_limit["traded_utc"] == NOON + pd.Timedelta(seconds=400)).any()
+    # With no price limit both are whale orders, and one cent more of limit lets both in.
+    for price_below in (None, 0.96):
+        window = whales.Window(until=whales.newest_trade(wh), hours=1, minimum_dollars=10_000, price_below=price_below)
+        found = whales.largest(wh, window)
+        assert (found["traded_utc"] == NOON + pd.Timedelta(seconds=400)).sum() == 2
+    # The size test is in cents too: an order of exactly its own dollars is a whale at that minimum.
+    dollars = float(found.loc[found["ticker"] == NFL, "dollars"].iloc[0])
+    window = whales.Window(until=whales.newest_trade(wh), hours=1, minimum_dollars=round(dollars, 2))
+    assert NFL in set(whales.largest(wh, window)["ticker"])
 
 
 def test_missing_sources_names_the_live_tables_this_warehouse_has_not_loaded(wh):

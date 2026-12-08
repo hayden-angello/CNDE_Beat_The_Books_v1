@@ -91,10 +91,16 @@ bursts AS (
 
 
 def is_whale(window: Window) -> str:
-    """The SQL test that makes a burst a whale: it paid enough, at a price under the window's limit if it has one."""
-    test = f"dollars >= {float(window.minimum_dollars)}"
+    """The SQL test that makes a burst a whale: it paid enough, at a price under the window's limit if it has one.
+
+    Both tests compare whole numbers: dollars in cents, the average price in hundredths of a cent. A burst's
+    dollars and contracts are sums of floats, and many orders are priced at exactly the limit (every print at
+    95 cents). Compared as floats, such an order lands on either side of the limit by rounding error, and
+    not on the same side every time the query runs.
+    """
+    test = f"ROUND(dollars * 100) >= {round(float(window.minimum_dollars) * 100)}"
     if window.price_below is not None:
-        test += f" AND dollars < {float(window.price_below)} * contracts"
+        test += f" AND ROUND(DIV0(dollars, contracts) * 10000) < {round(float(window.price_below) * 10000)}"
     return test
 
 
@@ -249,9 +255,12 @@ def record(wh: Warehouse, window: Window, phase: str | None = None) -> pd.DataFr
 
     orders, won and lost count the orders whose market has settled yes or no. not_settled counts the rest:
     a game still to be played, a result not loaded yet, or a market Kalshi settled another way.
-    win_rate reads against break_even, the average price paid for a contract on those orders: paying
-    73 cents needs 73% of them to win. profit is dollars returned minus dollars paid, before Kalshi's
-    fee, and return_on_dollars is profit over dollars_paid.
+    paid_out_rate is the share of the contracts bought that paid their $1. It reads against break_even,
+    the average price paid for a contract: both are per contract, so profit is their difference times the
+    contracts bought. win_rate is the share of orders that won, whatever their size, so it does not read
+    against break_even: a few large losing orders can outweigh many small winning ones.
+    profit is dollars returned minus dollars paid, before Kalshi's fee, and return_on_dollars is profit
+    over dollars_paid.
     The all_ columns are the same sums over every series, and are the same on every row.
     One row per series with a whale order in the window, the most dollars settled first.
     """
@@ -276,16 +285,19 @@ by_series AS (
            COUNT_IF(outcome IS NULL) AS not_settled,
            COALESCE(SUM(IFF(outcome IS NULL, NULL, dollars)), 0) AS dollars_paid,
            COALESCE(SUM(IFF(outcome IS NULL, NULL, contracts)), 0) AS contracts,
+           COALESCE(SUM(IFF(outcome = 'won', contracts, NULL)), 0) AS contracts_paid_out,
            COALESCE(SUM(profit), 0) AS profit,
            MIN(traded_utc) AS first_order_utc, MAX(traded_utc) AS last_order_utc
     FROM judged
     {placed_when}
     GROUP BY series
 )
-SELECT series, orders, won, lost, DIV0(won, orders) AS win_rate, DIV0(dollars_paid, contracts) AS break_even,
+SELECT series, orders, won, lost, DIV0(won, orders) AS win_rate,
+       DIV0(contracts_paid_out, contracts) AS paid_out_rate, DIV0(dollars_paid, contracts) AS break_even,
        dollars_paid, profit, DIV0(profit, dollars_paid) AS return_on_dollars, not_settled,
        SUM(orders) OVER () AS all_orders, SUM(won) OVER () AS all_won, SUM(lost) OVER () AS all_lost,
        DIV0(SUM(won) OVER (), SUM(orders) OVER ()) AS all_win_rate,
+       DIV0(SUM(contracts_paid_out) OVER (), SUM(contracts) OVER ()) AS all_paid_out_rate,
        DIV0(SUM(dollars_paid) OVER (), SUM(contracts) OVER ()) AS all_break_even,
        SUM(dollars_paid) OVER () AS all_dollars_paid, SUM(profit) OVER () AS all_profit,
        DIV0(SUM(profit) OVER (), SUM(dollars_paid) OVER ()) AS all_return_on_dollars,

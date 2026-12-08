@@ -542,13 +542,17 @@ def whale_record(record: pd.DataFrame, placed: str, minimum: float) -> None:
     totals = record.iloc[0]
     tiles = st.columns(4)
     tiles[0].metric("Settled whale orders", f"{int(amount(totals['all_orders'])):,}",
-                    help=f"{int(amount(totals['all_not_settled'])):,} more are on markets with no result yet.")
-    tiles[1].metric("Won", f"{amount(totals['all_win_rate']):.0%}",
-                    help=f"{int(amount(totals['all_won'])):,} won and {int(amount(totals['all_lost'])):,} lost. The "
-                         f"prices paid needed {amount(totals['all_break_even']):.0%} to break even.")
-    tiles[2].metric("Needed to break even", f"{amount(totals['all_break_even']):.0%}",
-                    help="The average price paid for a contract. Paying 60¢ needs 60% of the orders to win.")
-    tiles[3].metric("Profit", f"${amount(totals['all_profit']):+,.0f}",
+                    help=f"{int(amount(totals['all_won'])):,} won and {int(amount(totals['all_lost'])):,} lost "
+                         f"({amount(totals['all_win_rate']):.0%} of orders, whatever their size). "
+                         f"{int(amount(totals['all_not_settled'])):,} more are on markets with no result yet.")
+    tiles[1].metric("Contracts that paid out", f"{amount(totals['all_paid_out_rate']):.1%}",
+                    help="Of every contract these orders bought, the share that paid its $1. A large order counts "
+                         "for more than a small one, as it does in the profit.")
+    tiles[2].metric("Average price paid", f"{amount(totals['all_break_even']):.1%}",
+                    help="Per contract, so it is the share that has to pay out to break even. The orders made "
+                         "money only if the tile to the left is higher.")
+    profit = amount(totals["all_profit"])
+    tiles[3].metric("Profit", f"{'-' if profit < 0 else '+'}${abs(profit):,.0f}",
                     help=f"On ${amount(totals['all_dollars_paid']):,.0f} paid, a return of "
                          f"{amount(totals['all_return_on_dollars']):+.1%}. " + WHALE_PROFIT_HELP)
     table = pd.DataFrame({
@@ -556,7 +560,7 @@ def whale_record(record: pd.DataFrame, placed: str, minimum: float) -> None:
         "orders": record["orders"],
         "won": record["won"],
         "lost": record["lost"],
-        "win_rate": record["win_rate"].where(record["orders"] > 0),
+        "paid_out_rate": record["paid_out_rate"].where(record["orders"] > 0),
         "break_even": record["break_even"].where(record["orders"] > 0),
         "dollars_paid": record["dollars_paid"],
         "profit": record["profit"],
@@ -564,14 +568,17 @@ def whale_record(record: pd.DataFrame, placed: str, minimum: float) -> None:
         "not_settled": record["not_settled"],
     })
     st.dataframe(table, hide_index=True, use_container_width=True, column_config={
-        **percent(["win_rate", "break_even", "return_on_dollars"]),
+        **percent(["paid_out_rate", "break_even", "return_on_dollars"]),
         "market": "Market",
         "orders": st.column_config.NumberColumn("Settled orders"),
         "won": "Won",
         "lost": "Lost",
-        "win_rate": st.column_config.NumberColumn("Win rate", format="percent"),
-        "break_even": st.column_config.NumberColumn("Needed to break even", format="percent",
-                                                    help="The average price paid for a contract on these orders."),
+        "paid_out_rate": st.column_config.NumberColumn(
+            "Contracts that paid out", format="percent",
+            help="The share of the contracts bought that paid $1. It is counted per contract, like the price."),
+        "break_even": st.column_config.NumberColumn(
+            "Average price paid", format="percent",
+            help="Per contract: the share that has to pay out to break even."),
         "dollars_paid": st.column_config.NumberColumn("Dollars paid", format="dollar"),
         "profit": st.column_config.NumberColumn("Profit", format="dollar", help=WHALE_PROFIT_HELP),
         "return_on_dollars": st.column_config.NumberColumn("Return", format="percent"),
@@ -579,7 +586,8 @@ def whale_record(record: pd.DataFrame, placed: str, minimum: float) -> None:
     st.caption(f"Every order of ${minimum:,.0f} or more from {clock(totals['first_order_utc'])} to "
                f"{clock(totals['last_order_utc'])} Central, whatever the window above. An outcome is what the order "
                "returns if it is held until the market settles. The tape does not say whether an order opened a "
-               "position or closed one, so this is not any one trader's profit.")
+               "position or closed one, so this is not any one trader's profit. Won and lost count orders; the "
+               "two percentages count contracts, so a few very large orders can turn a winning count into a loss.")
 
 
 def whale_tab() -> None:

@@ -98,7 +98,7 @@ Each tool has one job:
 | **Snowflake** | The warehouse: RAW, staging views and a star schema with a type 2 player dimension. All analysis is SQL here. | `sql/`, `warehouse/` |
 | **Docker** | One image runs every job: pipeline, app, MCP server, capture | `Dockerfile`, `docker-compose.yml` |
 | **Cloud Run** | Runs the live capture around the clock, and serves the dashboard | `stream/`, `cloud/capture_up.sh`, `cloud/deploy.sh app` |
-| **Streamlit** | The dashboard on the warehouse: edge board, scorecard, model vs. market, pipeline health | `app/` |
+| **Streamlit** | The dashboard on the warehouse: edge board, scorecard, model vs. market, whale watcher, pipeline health | `app/` |
 | **Claude over MCP** | Read-only exploration of the warehouse in plain language | `mcp_server/` |
 
 The SQL is written once, in Snowflake's dialect. Locally the same files run on a DuckDB file (translated by
@@ -129,7 +129,7 @@ and compares the SQL build with the pandas pipeline row for row.
 
 | Source | How we get it | Size and rate | Our rights | What makes it hard |
 |---|---|---|---|---|
-| **Kalshi** NFL markets | Public REST API, no login: `ingest/kalshi_backfill.py` for history; live polling in `stream/kalshi.py` on Cloud Run | 41,361 markets and 2,474,065 hourly prices in 38,205 JSON files (1.0 GB), July 2025 to now, for the 3 series the model prices; live quotes every 15 seconds, around the clock, for every open market in 32 per-game NFL series (3 until 3 December) | Kalshi's Developer Agreement and Data Terms; coursework only, not redistributed | Player names come in Kalshi's own ticker format; rungs are added during games; 80% of hourly candles have no trade |
+| **Kalshi** NFL markets | Public REST API, no login: `ingest/kalshi_backfill.py` for history; live polling in `stream/kalshi.py` on Cloud Run | 41,361 markets and 2,474,065 hourly prices in 38,205 JSON files (1.0 GB), July 2025 to now, for the 3 series the model prices; live quotes every 15 seconds, around the clock, for every open market in 32 per-game NFL series (3 until 3 December), and since 7 December each market's result within about an hour of Kalshi settling it | Kalshi's Developer Agreement and Data Terms; coursework only, not redistributed | Player names come in Kalshi's own ticker format; rungs are added during games; 80% of hourly candles have no trade |
 | **Kalshi** trades | Public trade tape, no login: `stream/kalshi_trades.py` on Cloud Run, read every 2 seconds | Every trade on every Kalshi market, not only NFL: 235 to 330 trades a second on the evening of 3 December, about 330 bytes each, so roughly 7 to 10 GB of raw JSON a day; about 2% are NFL | Kalshi's Developer Agreement and Data Terms; coursework only, not redistributed | Never miss or double-count a trade: each read overlaps the last and drops ids already written, and a restart reads on from the newest trade it saved |
 | **Bluesky** posts | Jetstream WebSocket, public: `stream/` on Cloud Run, always on | The whole public network: 504 million events in the first 14.5 days (17 Nov to 1 Dec), 404 a second on average, 304 GB raw and 84 GB compressed (`reports/stream_profile.json`). The slim NFL stream kept 3.7 million of them: posts naming a team (about 1 event in 9) and every post deletion on the network, so a deleted post can be dropped | Public posts; deletions are honored in staging as Bluesky's developer guidelines require | Free text; team nicknames are ambiguous; it never stops; a restart must not leave a hole |
 | **Bluesky** raw firehose | The relay's CBOR WebSocket, public: `stream/firehose.py`, its own Cloud Run service, since 4 December | The same network activity in its original signed form, about 5 KB an event: about 150 GB raw (about 95 GB compressed) a day. Landed untouched; nothing downstream parses it yet | Public data; kept only for the course | Binary frames, not text; it barely compresses; a reconnect replays the part that was open |
@@ -220,6 +220,24 @@ from `reports/market_eval.md`, not from judgment.
 
 Sportsbooks void a player prop when the player does not play, so the board's probabilities
 assume he plays and the chance that he sits is shown as a caution instead of being multiplied in.
+
+On the dashboard the board compares the model with sportsbook prices, not with Kalshi (that is the
+"Model vs. market" tab). Under the main table it lists the five largest edges on the over and on the
+under of each market, and "Browse a game" shows every contract the books priced for one game, with an
+edge or without, beside the model's own line for that game. The table can be narrowed to a game or a
+player.
+
+## Reading the scorecard and the whale watcher
+
+The scorecard grades each pick at the price on the last board saved before kickoff. Under its summary
+it splits the same picks by game and lists individual picks with the yards the player finished from
+the line. `sql/analysis/pick_results.sql` and `pick_scorecard_by_game.sql` are those two lists, and a
+test adds each of them up to `pick_scorecard`.
+
+The whale watcher reads Kalshi's public trade tape for large orders on NFL markets: what they took in
+each game, and how those orders ended once the market settled. A whale is an order, never a person.
+[`docs/whale_watcher.md`](docs/whale_watcher.md) has the definitions, the reasons for them and the
+numbers they were chosen from.
 
 ## How the yardage model is judged
 
