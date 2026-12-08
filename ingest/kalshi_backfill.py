@@ -135,7 +135,8 @@ def fetch_candles_batch(session: RateLimitedSession, records: list[dict]) -> int
 BATCH_SIZE = 25
 
 
-def backfill_candles(session: RateLimitedSession, workers: int, tier: str) -> None:
+def backfill_candles(session: RateLimitedSession, workers: int, tier: str,
+                     tickers: set[str] | None = None) -> int:
     """Fetch candles for every traded market in one tier not already on disk, game markets first.
 
     Live tier uses the batch endpoint grouped by event; historical tier has no batch
@@ -143,7 +144,10 @@ def backfill_candles(session: RateLimitedSession, workers: int, tier: str) -> No
     """
     records = [r for r in load_markets() if r["tier"] == tier]
     traded = [r for r in records if market_volume(r["market"]) > 0]
-    log.info("%s tier: %d markets, %d skipped with zero volume", tier, len(records), len(records) - len(traded))
+    if tickers is not None:
+        traded = [r for r in traded if r["market"]["ticker"] in tickers]
+    log.info("%s tier: %d markets, %d skipped with zero volume or outside the ticker list",
+             tier, len(records), len(records) - len(traded))
     todo = [r for r in traded
             if not (CANDLES_DIR / r["series"] / f"{r['market']['ticker']}.json").exists()]
     todo.sort(key=lambda r: (SERIES.index(r["series"]), r["market"]["event_ticker"]))
@@ -180,10 +184,16 @@ if __name__ == "__main__":
     parser.add_argument("--tier", choices=TIERS, default="live", help="candles only")
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--rate", type=float, default=5.0, help="max requests per second")
+    parser.add_argument("--tickers", type=Path, default=None,
+                        help="candles only: a text file of tickers to fetch, one per line")
     args = parser.parse_args()
     client = RateLimitedSession(max_per_second=args.rate)
     if args.step == "markets":
         backfill_markets(client)
     else:
+        wanted = None
+        if args.tickers is not None:
+            wanted = {line.strip() for line in Path(args.tickers).read_text(encoding="utf-8").splitlines()
+                      if line.strip()}
         # a non-zero exit tells a scheduled run the history is incomplete, so it keeps the last Silver
-        raise SystemExit(1 if backfill_candles(client, args.workers, args.tier) else 0)
+        raise SystemExit(1 if backfill_candles(client, args.workers, args.tier, wanted) else 0)

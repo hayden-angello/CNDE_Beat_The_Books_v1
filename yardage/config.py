@@ -56,6 +56,26 @@ SOURCE_TIMESTAMPS = [
 MODEL_VERSION = "dist-step2"
 SEED = 0
 
+# Market pricing. The primary bet is a 3 point edge after the taker fee.
+# The report also scores 0, 2 and 5 points. One contract quote uses the same
+# 100-contract fee rounding as evaluation.market, then the fee per contract.
+EDGE_PRIMARY = 0.03
+EDGE_GRID = (0.0, 0.02, 0.03, 0.05)
+FEE_CONTRACTS = 100
+MAX_SPREAD = 0.10
+KELLY_FRACTION = 0.25
+KELLY_CAP = 0.02
+QUANTILE_PATH = OUT_DIR / "quantile_predictions.parquet"
+MARKET_EVAL_PATH = OUT_DIR / "market_eval.parquet"
+MARKET_EVAL_REPORT = REPO_ROOT / "reports" / "yardage_step4_market.md"
+KALSHI_TICKER_PATH = OUT_DIR / "kalshi_eval_tickers.txt"
+
+# Monte Carlo. N draws per player-game. The per-play bank is a weighted resample.
+N_SIMS = 10_000
+PLAY_BANK = 64
+SIM_PATH = OUT_DIR / "sim_predictions.parquet"
+SIM_REPORT = REPO_ROOT / "reports" / "yardage_step5_simulation.md"
+
 STAT_RUSH = "rush"
 STAT_REC = "rec"
 FAMILY_TO_STAT = {"rush_yds": STAT_RUSH, "rec_yds": STAT_REC}
