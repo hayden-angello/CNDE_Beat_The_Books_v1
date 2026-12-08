@@ -585,7 +585,9 @@ def run(landing: str, out: str, start: date, end: date, hours: list[int] | None 
         raise ValueError("--out must not be inside landing/: stream.profile would count these files as landed")
     task, tasks = int(os.environ.get("CLOUD_RUN_TASK_INDEX", 0)), int(os.environ.get("CLOUD_RUN_TASK_COUNT", 1))
     run_id = os.environ.get("CLOUD_RUN_EXECUTION") or f"local-{datetime.now(timezone.utc):%Y%m%dT%H%M%S}"
-    pairs = [(feed, hour) for hour in hours_between(start, end, hours or list(range(24))) for feed in feeds]
+    # every firehose hour first, then Jetstream's: dealt out in turn, each task gets as few of the slow firehose
+    # hours as possible (hour by hour, an even task count would give the even tasks only firehose hours)
+    pairs = [(feed, hour) for feed in feeds for hour in hours_between(start, end, hours or list(range(24)))]
     jobs = [(landing, out, feed, hour.isoformat(), force, task, tasks, run_id) for feed, hour in shard(pairs, task, tasks)]
     log.info("task %d of %d: %d feed-hours of %d", task + 1, tasks, len(jobs), len(pairs))
     started, results = time.monotonic(), []

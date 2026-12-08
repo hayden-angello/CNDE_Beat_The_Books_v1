@@ -375,3 +375,15 @@ def test_the_reconciliation_compares_the_two_feeds():
     checks = check.Checks()
     check.feed_checks(FakeSnowflake(None), checks)
     assert checks.rows[0]["skipped"]
+
+
+def test_the_slow_firehose_hours_are_spread_evenly_across_tasks(tmp_path, monkeypatch):
+    dealt = []
+    monkeypatch.setattr(fd, "decode_hour", lambda job: dealt.append(job) or {"skipped": True, "feed": job[2], "hour_utc": job[3]})
+    for task in range(16):
+        monkeypatch.setenv("CLOUD_RUN_TASK_INDEX", str(task))
+        monkeypatch.setenv("CLOUD_RUN_TASK_COUNT", "16")
+        before = len(dealt)
+        fd.run(str(tmp_path / "landing"), str(tmp_path / "derived"), date(2026, 12, 5), date(2026, 12, 5), workers=1)
+        assert sum(job[2] == "firehose" for job in dealt[before:]) in (1, 2)
+    assert len(dealt) == 48
