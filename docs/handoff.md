@@ -93,7 +93,7 @@ anything longer into a script in the repo, then run that.
 | `mvm-firehose` (Cloud Run service, always on, since Dec 4) | Bluesky's raw firehose (the relay's CBOR stream, several times Jetstream's bytes), landed untouched for volume → `landing/bluesky_firehose/`. Nothing downstream parses it; `stream.profile` counts it from the manifests. | `bash cloud/deploy.sh status` (files today) |
 | `mvm-news` (Cloud Run service, always on, since Dec 8) | GDELT's Web News NGrams feed as published (one row for every word of every online news article, about 65 GB of raw JSON a day) → `landing/gdelt_news/`, and its rows from NFL articles → `landing/gdelt_nfl/`. Not loaded into Snowflake yet. | `bash cloud/deploy.sh status` (files today); `gcloud run services logs read mvm-news --region us-east1 --limit 5` |
 | `mvm-polymarket` (Cloud Run service, always on, since Dec 8) | Polymarket's NFL events, markets and order books every 5 minutes, and every trade on every Polymarket market as two tapes (one row a trade, one row a wallet in it) → `landing/polymarket_events/`, `polymarket_markets/`, `polymarket_books/`, `polymarket_trades/`, `polymarket_fills/`, about 23 GB of raw JSON a day. Each tape's place is saved in `landing/_state/`, so a restart reads on from it. Not loaded into Snowflake yet. | `bash cloud/deploy.sh status`; `gcloud run services logs read mvm-polymarket --region us-east1 --limit 8` (one rate line a stream a minute) |
-| `mvm-news-history` and `mvm-kalshi-history` (Cloud Run jobs, one-time, started Dec 8) | The NFL rows of GDELT's files back to June 2025 → `landing/gdelt_nfl/`; every past trade of the three Kalshi series the model prices, for markets closed since August 2025 → `landing/kalshi_trades_history/`. A rerun of either goes on from what has landed (`bash cloud/deploy.sh news-history`, `bash cloud/deploy.sh kalshi-history`). | Cloud Run → Jobs → Executions; the Kalshi job logs a summary line per series when it ends |
+| `mvm-news-history`, `mvm-news-whole` and `mvm-kalshi-history` (Cloud Run jobs, one-time, started Dec 8) | `mvm-news-whole`: GDELT's whole files from 1 September 2026 → `landing/gdelt_news/` (`bash cloud/deploy.sh news-whole`). The NFL rows of GDELT's files back to June 2025 → `landing/gdelt_nfl/`; every past trade of the three Kalshi series the model prices, for markets closed since August 2025 → `landing/kalshi_trades_history/`. A rerun of either goes on from what has landed (`bash cloud/deploy.sh news-history`, `bash cloud/deploy.sh kalshi-history`). | Cloud Run → Jobs → Executions; the Kalshi job logs a summary line per series when it ends |
 | Snowflake tasks | Load the four stream tables (NFL posts, Kalshi quotes, every Kalshi trade, and each quoted market's details since Dec 6) every 30 min; refresh the full-stream external table hourly | Snowsight → `MARKET_VS_MODEL.RAW` → Tasks |
 | `mvm-refresh` (Cloud Run job) + 4 Cloud Scheduler timers | Board Thu/Sun 9:00; closing prices before kickoffs; Kalshi + Silver/Gold + grading Tue/Fri 6:00 (Chicago time). Every mode also pulls the kickoff forecast from Open-Meteo (since Dec 5; a failed pull keeps the previous file). Rebuilds Snowflake and its checks every run. | Cloud Run → Jobs → mvm-refresh → Executions; or `gcloud logging read 'resource.labels.job_name=mvm-refresh' --freshness 2h --limit 20 --format='value(textPayload)'` |
 | `mvm-oltp` (Cloud SQL Postgres) | The operational store (boards, quotes, tracked picks) | `bash cloud/cloudsql_up.sh` is safe to rerun |
@@ -113,8 +113,8 @@ reads and writes it. For local work you can download it with
 
 ## 4. Known issues and gotchas
 
-- **The streams added on Dec 8 are landed, not loaded.** `gdelt_news`, `gdelt_nfl`, the five `polymarket_*`
-  streams and `kalshi_trades_history` are in the bucket only; no Snowflake table reads them yet.
+- **The streams added on Dec 8 are loaded into `RAW` (`sql/snowflake/collector_ingest.sql`) but nothing in Silver
+  or Gold reads them yet,** and the local DuckDB loader does not know them.
   - Two rules their loads must keep (`docs/new_collectors.md` has the reasons): `kalshi_trades_history` holds a
     market's trades twice when the job read it again, so keep one row per `trade_id`. Polymarket trade rows have
     no id and true repeats exist, so never deduplicate them by content: each second of a tape is in one part only.
@@ -824,7 +824,7 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     keep). No existing service was changed or redeployed.
   - Credit: each always-on service is about $1.75 a day at Cloud Run's listed prices; the GDELT history job is 16
     tasks for about 16 hours, about $18; the Kalshi job is one task for under a day, under $2.
-- **Dec 8, 22:30 UTC (Aidan's Claude): the new streams load into Snowflake (`sql/snowflake/collector_ingest.sql`, run once on the team account as `MVM_LOADER`).**
+- **Dec 8, 22:10 UTC (Aidan's Claude): the new streams load into Snowflake (`sql/snowflake/collector_ingest.sql`, run once on the team account as `MVM_LOADER`).**
   - New in `RAW`: `STREAM_KALSHI_TRADES_HISTORY`, `STREAM_POLYMARKET_TRADES`, `_FILLS`, `_EVENTS`, `_MARKETS` (price
     and state fields only), `_BOOKS` (both sides kept as arrays), `STREAM_GDELT_NFL` (every row), and the external
     table `GDELT_NEWS` over the whole feed (always filter by `DT` and `HR`). Views: `KALSHI_TRADES_HISTORY` (one row
@@ -838,7 +838,24 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - First real run: 8,643,553 Kalshi history trades from 42 parts (all ids distinct, no null id or time), 40,933
     Polymarket trades, 109,010 fills, 3,044 event lines, 106,162 market lines, 84,880 books (none crossed, none
     repeated). `GDELT_NEWS` read 9 files and 8,312,820 rows for one hour. The GDELT NFL copy of the whole history
-    was started through its task at 22:25 UTC and had not finished when this was written.
+    was started through its task at about 22:08 UTC and had not finished when this was written.
   - Not done: the local DuckDB loader (`warehouse/stream_load.py`) does not know these streams, and nothing in
     Silver or Gold reads them yet.
+- **Dec 8, 22:45 UTC (Aidan's Claude): GDELT's whole files for the 2026 season, and checks on what is running.**
+  - Aidan decided to keep GDELT's whole files from 1 September 2026, not only the NFL rows: it is the largest
+    source we hold, and whole files are what a better matcher would need. `stream/gdelt.py backfill` takes
+    `--stream gdelt_news`; job `mvm-news-whole` (execution `mvm-news-whole-x5hlm`, 16 tasks) started 22:38 UTC and
+    landed 48 files in its first minute. About 18,000 files, about 6.4 TB raw and 0.5 to 1.3 TB stored expected.
+  - The bucket, measured 22:00 to 22:22 UTC: 660.1 GB stored (raw firehose 495.1, full Bluesky stream 121.2, GDELT
+    NFL rows 21.0, GDELT whole feed 9.2, Kalshi quotes 7.7, Kalshi trades 3.6). By each stream's compression ratio
+    that is about 1.66 TB raw, growing about 270 GB raw a day.
+  - Snowflake at 22:42 UTC: `STREAM_GDELT_NFL` holds 761,315,668 rows from 84,456 parts over 513 days. One day
+    checked against the collector's log: 9 July 2025 has 1,142,087 rows in both, so no file was loaded twice.
+    `STREAM_KALSHI_TRADES_HISTORY` holds 13,582,126 rows. The new tasks' first runs succeeded.
+  - Polymarket's first hourly pass over closed markets (22:35 UTC) wrote 76 of 7,716 markets again: closed markets
+    are not rewritten every hour.
+  - Still running when this was written: `mvm-news-history` (3 of 16 tasks finished, none failed) and
+    `mvm-kalshi-history` (market 703 of 1,146 in the first of three series, 14.2 million trades, no rate-limit
+    reply, no failed market; it had not yet reached markets settled after Kalshi's cut-off). `mvm-capture` ran at
+    303 Kalshi quotes a second with no failure line.
 
