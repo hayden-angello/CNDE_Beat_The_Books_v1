@@ -46,6 +46,11 @@ with a citation of the GDELT Project (https://www.gdeltproject.org/).
 **Not checked yet:** the matcher's precision over a larger hand-read sample, and whether the rule misses
 NFL articles that name only players. Both are for the warehouse step.
 
+**A gap in the source:** GDELT's server holds no Web News NGrams files for late June 2025: at least 22 June to
+1 July. Asked directly on 8 December, three hours of each of six days in that span returned no file, while
+7 June and 9 July returned 7 to 9 files an hour. The history job logs such a day as "0 files landed". It is
+the offseason, so no game week is affected.
+
 ## 2. Polymarket (`stream/polymarket.py`)
 
 Polymarket is a prediction market like Kalshi, settled on a public blockchain. Three of its REST services
