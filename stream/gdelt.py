@@ -98,6 +98,7 @@ LIVE_RECENT_MINUTES = 60  # every pass looks this far back
 LIVE_DEEP_MINUTES = 24 * 60  # the first pass and one every few hours look this far back: late files, restarts
 LIVE_DEEP_EVERY_SECONDS = 3 * 3600
 LIVE_FILE_TRIES = 3  # passes in which one file may fail before it is left until the next long look back
+HISTORY_MAX_FAILED_FILES = 20  # a history task stops once this many files could not be landed: something is wrong
 SHUTDOWN_WAIT_SECONDS = 3  # of Cloud Run's 10 s after SIGTERM
 
 # nflverse team code -> the club's full name, and its own site. stream/nfl_terms.py holds nicknames only.
@@ -132,7 +133,6 @@ TEAM_NAME = re.compile("|".join(list(TEAM_NAMES.values())
 ROW_HINT = re.compile(b"NFL|" + TEAM_NAME.pattern)  # one cheap test per row; the exact tests run only on a hit
 SITE_ENDINGS = tuple(f".{site}".encode() for site in TEAM_SITES.values())
 URL_FIELD = re.compile(rb'"url":\s*"((?:[^"\\]|\\.)*)"')
-NO_TAIL = b"\x00"  # no row ends with this, so the first row of a file always counts as a new article
 
 
 class Unavailable(Exception):
@@ -315,16 +315,16 @@ def find_nfl_articles(published: Path) -> Scan:
     before" is one comparison of the row's ending; the address is only searched for when that fails. If GDELT
     ever orders rows or fields differently this stays correct and only gets slower."""
     scan = Scan()
-    tail, reasons = NO_TAIL, None
+    tail, reasons = None, None  # tail None: no article in hand, so the next row's address is always looked for
     with gzip.open(published, "rb") as rows:
         for row in bounded_rows(rows):
             scan.rows += 1
             scan.raw_bytes += len(row)
-            if not row.endswith(tail):
+            if tail is None or not row.endswith(tail):
                 found = URL_FIELD.search(row)
                 if found is None:
                     scan.rows_without_url += 1
-                    tail, reasons = NO_TAIL, None
+                    tail, reasons = None, None
                     continue
                 tail = row[found.start():]
                 url = found.group(1)
@@ -361,15 +361,15 @@ def write_nfl_rows(published: Path, kept: dict[bytes, list[str]], stamp: str, ta
     tagged). `repaired` counts kept rows holding half of a two-part character (an emoji cut at a word's edge),
     which cannot be written as UTF-8: the row is kept and that half is written as "?"."""
     counts = Counter(rows=0, kept=0, not_kept=0, unreadable=0, repaired=0, raw_bytes=0)
-    tail, why = NO_TAIL, None
+    tail, why = None, None
     with gzip.open(published, "rb") as rows, gzip.open(target, "wb", compresslevel=6) as out:
         for row in bounded_rows(rows):
             counts["rows"] += 1
-            if not row.endswith(tail):
+            if tail is None or not row.endswith(tail):
                 found = URL_FIELD.search(row)
                 if found is None:
                     counts["unreadable"] += 1
-                    tail, why = NO_TAIL, None
+                    tail, why = None, None
                     continue
                 tail = row[found.start():]
                 why = kept.get(found.group(1))
@@ -493,19 +493,24 @@ def collect_counted(sink, source: Gdelt, stamp: str, streams: tuple[str, ...], t
     counts = Counter(files=1)
     for stream, manifest in manifests.items():
         counts.update({f"{stream}_files": 1, f"{stream}_events": manifest["events"],
-                       f"{stream}_raw_bytes": manifest["raw_bytes"], f"{stream}_gz_bytes": manifest["gz_bytes"]})
+                       f"{stream}_raw_bytes": manifest["raw_bytes"], f"{stream}_gz_bytes": manifest["gz_bytes"],
+                       f"{stream}_rows_unreadable": manifest.get("rows_unreadable", 0)})
     return counts
 
 
 def land_minutes(sink, source: Gdelt, moments: list[datetime], streams: tuple[str, ...],
                  tmp_dir: str | None = None, halted: threading.Event | None = None,
-                 failures: Counter | None = None) -> Counter:
+                 failures: Counter | None = None, max_failed: int | None = None) -> Counter:
     """Land, in the order given, every published file among these minutes that is not landed yet for every
     stream asked for. A minute already landed costs nothing: it is neither asked for nor fetched.
 
     `failures` (the live service passes one) counts, per file, the passes in which it could not be landed. A
     file that has failed LIVE_FILE_TRIES times is skipped and counted as given_up, so one broken file is not
-    fetched again on every pass; whoever owns the counter decides when to forget it."""
+    fetched again on every pass; whoever owns the counter decides when to forget it.
+
+    `failed` counts every minute that is still owed; `unanswered` is the part of it where GDELT could not even
+    be asked whether a file exists. Once more than `max_failed` files could not be landed, the rest are left
+    for next time: many failures in a row mean something is wrong, and reading on would only repeat it."""
     now = utc_now()
     moments = [moment for moment in moments if moment <= now]
     done = {(stream, day): landed(sink, stream, day)
@@ -526,11 +531,13 @@ def land_minutes(sink, source: Gdelt, moments: list[datetime], streams: tuple[st
     with ThreadPoolExecutor(PROBE_THREADS) as pool:
         published = list(pool.map(lambda want: is_published(source, want[0]), wanted))
     for (stamp, missing), there in zip(wanted, published):
+        too_many_failed = max_failed is not None and totals["failed"] - totals["unanswered"] > max_failed
         if there is None:
             totals["failed"] += 1
+            totals["unanswered"] += 1
         elif not there:
             totals["no_file"] += 1
-        elif halted is not None and halted.is_set():
+        elif too_many_failed or (halted is not None and halted.is_set()):
             totals["left_for_next_time"] += 1
         else:
             counts = collect_counted(sink, source, stamp, missing, tmp_dir)
@@ -579,8 +586,13 @@ def backfill(sink, source: Gdelt, start: datetime, end: datetime, tmp_dir: str |
     totals = Counter()
     for number, day in enumerate(days, 1):
         started = time.monotonic()
-        counts = land_minutes(sink, source, day_minutes(day, start, end), (NFL,), tmp_dir)
+        counts = land_minutes(sink, source, day_minutes(day, start, end), (NFL,), tmp_dir,
+                              max_failed=HISTORY_MAX_FAILED_FILES)
         totals.update(counts)
+        could_not_land = totals["failed"] - totals["unanswered"]
+        if could_not_land > HISTORY_MAX_FAILED_FILES:
+            raise RuntimeError(f"{could_not_land} files could not be landed; this task stops so the cause can be "
+                               "found. Files already landed are kept, and a rerun skips them.")
         log.info("%s done (%d of %d days) in %.0f s: %d files landed, %d landed before, %d failed, %d NFL rows, "
                  "%.1f MB raw", day, number, len(days), time.monotonic() - started, counts["files"],
                  counts["already_landed"], counts["failed"], counts[f"{NFL}_events"], counts[f"{NFL}_raw_bytes"] / 1e6)
@@ -624,8 +636,8 @@ class Live:
                 failures.clear()  # every long look back gives a file that kept failing a fresh set of tries
             start = look_back_start(now, deep, covered_until)
             try:
-                counts = land_minutes(self.sink, self.source, minutes_between(start, now), (NEWS, NFL),
-                                      self.tmp_dir, self.halted, failures)
+                counts = land_minutes(self.sink, self.source, minutes_between(start, now)[::-1], (NEWS, NFL),
+                                      self.tmp_dir, self.halted, failures)  # newest first: live means recent
             except Exception:
                 log.exception("the pass failed; the next one covers the same minutes")
             else:
@@ -634,7 +646,9 @@ class Live:
                 log.info("pass from %s: %s", f"{start:%Y-%m-%d %H:%M}", json.dumps(counts))
                 if deep and not counts["left_for_next_time"]:
                     deep_due = time.monotonic() + LIVE_DEEP_EVERY_SECONDS
-                if not counts["failed"] and not counts["left_for_next_time"]:
+                # a file that could not be landed keeps the look back open until it lands or is given up on; a
+                # minute GDELT could not be asked about does not, since the next passes ask again anyway
+                if counts["failed"] == counts["unanswered"] and not counts["left_for_next_time"]:
                     covered_until = now
             self.halted.wait(self.poll_seconds)
 

@@ -475,3 +475,44 @@ def test_a_live_pass_never_looks_back_more_than_a_day():
     assert gdelt.look_back_start(now, False, now - timedelta(hours=3)) == now - timedelta(hours=4)  # no gap behind
     assert gdelt.look_back_start(now, False, now - timedelta(days=9)) == now - timedelta(hours=24)  # but bounded
 
+
+# ---------- what the second review found ----------
+class Unreachable(FakeGdelt):
+    """A file server that cannot be asked about some minutes at all."""
+
+    def __init__(self, files, broken):
+        super().__init__(files)
+        self.broken = broken
+
+    def size(self, stamp):
+        if stamp in self.broken:
+            raise RuntimeError("GDELT answered HTTP 403")
+        return super().size(stamp)
+
+
+def test_a_minute_gdelt_cannot_be_asked_about_is_owed_but_told_apart_from_a_file_that_failed(tmp_path):
+    unasked = "20250907170500"
+    source = Unreachable({STAMP: published(ROWS)}, {unasked})
+    counts = gdelt.land_minutes(LocalSink(tmp_path), source, minutes_of_quarter_hour(), (gdelt.NFL,))
+    assert counts["files"] == 1 and counts["failed"] == 1 and counts["unanswered"] == 1  # still owed: history retries
+
+
+def test_a_history_task_stops_once_many_files_could_not_be_landed(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLOUD_RUN_TASK_INDEX", raising=False)
+    monkeypatch.delenv("CLOUD_RUN_TASK_COUNT", raising=False)
+    monkeypatch.setattr(gdelt, "HISTORY_MAX_FAILED_FILES", 2)
+    stamps = [f"202509071{hour}0100" for hour in range(10)] + [f"202509061{hour}0100" for hour in range(10)]
+    source = FakeGdelt({stamp: b"not a gzip file" for stamp in stamps})
+    with pytest.raises(RuntimeError):
+        gdelt.backfill(LocalSink(tmp_path), source, gdelt.parse_moment("2025-09-06"),
+                       gdelt.parse_moment("2025-09-07", end_of_day=True))
+    assert len(source.downloaded) == 3  # it stopped at the third failure of the first day and never read the second
+
+
+def test_a_broken_piece_ending_in_a_zero_byte_does_not_stop_the_read(tmp_path):
+    path = tmp_path / "published.json.gz"
+    path.write_bytes(gzip.compress(b'the NFL in a piece with no address\x00\n' + (ROWS[0] + "\n" + ROWS[1] + "\n").encode()))
+    scan = gdelt.find_nfl_articles(path)
+    counts = gdelt.write_nfl_rows(path, scan.nfl_articles(), STAMP, tmp_path / "part.jsonl.gz")
+    assert scan.rows == 3 and scan.rows_without_url == 1 and counts["unreadable"] == 1 and counts["kept"] == 2
+
