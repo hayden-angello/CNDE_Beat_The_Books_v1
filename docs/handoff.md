@@ -824,4 +824,21 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     keep). No existing service was changed or redeployed.
   - Credit: each always-on service is about $1.75 a day at Cloud Run's listed prices; the GDELT history job is 16
     tasks for about 16 hours, about $18; the Kalshi job is one task for under a day, under $2.
+- **Dec 8, 22:30 UTC (Aidan's Claude): the new streams load into Snowflake (`sql/snowflake/collector_ingest.sql`, run once on the team account as `MVM_LOADER`).**
+  - New in `RAW`: `STREAM_KALSHI_TRADES_HISTORY`, `STREAM_POLYMARKET_TRADES`, `_FILLS`, `_EVENTS`, `_MARKETS` (price
+    and state fields only), `_BOOKS` (both sides kept as arrays), `STREAM_GDELT_NFL` (every row), and the external
+    table `GDELT_NEWS` over the whole feed (always filter by `DT` and `HR`). Views: `KALSHI_TRADES_HISTORY` (one row
+    per trade id), `POLYMARKET_TRADES` and `POLYMARKET_FILLS` (each second from one part), `POLYMARKET_BOOK_TOP`.
+  - Their own procedures and tasks (`LOAD_COLLECTOR_STREAMS_EVERY_30_MIN`, `LOAD_GDELT_NFL_EVERY_30_MIN`,
+    `REFRESH_GDELT_NEWS_HOURLY`), so a fault in a new load cannot stop `LOAD_STREAMS`. The existing objects were
+    not changed.
+  - Every load's SELECT was run read-only against landed files first. That found order books sending "" for a
+    missing price, which a plain cast rejects (the row would have been skipped): those three fields go through
+    `NULLIF(..., '')`.
+  - First real run: 8,643,553 Kalshi history trades from 42 parts (all ids distinct, no null id or time), 40,933
+    Polymarket trades, 109,010 fills, 3,044 event lines, 106,162 market lines, 84,880 books (none crossed, none
+    repeated). `GDELT_NEWS` read 9 files and 8,312,820 rows for one hour. The GDELT NFL copy of the whole history
+    was started through its task at 22:25 UTC and had not finished when this was written.
+  - Not done: the local DuckDB loader (`warehouse/stream_load.py`) does not know these streams, and nothing in
+    Silver or Gold reads them yet.
 
