@@ -770,3 +770,16 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     Section 4 has the facts and the two-step fix, which needs a Snowflake admin.
   - `deploy.sh app` printed "Setting IAM policy failed" when run by an Editor. It is the step that removes
     public access, and there was none to remove: the service has no `allUsers` binding.
+- **Dec 8, ~02:00 UTC (Hayden + Hayden's Claude): the dashboard's Snowflake session is read-only by role (#52).**
+  - Hayden ran the `RAW` grants for `MVM_READER` as `ACCOUNTADMIN` (now also in `cloud/snowflake_setup.sql`).
+    His check: as `MVM_READER` with no secondary roles, a read worked and `DELETE ... WHERE 1 = 0` was refused.
+  - #52 merged (`094feef`). From Cloud Shell, as the service user with `SNOWFLAKE_ROLE=MVM_READER` and
+    `Warehouse(read_only=True)`, the session held `MVM_READER` with no secondary roles. It read every `RAW` table
+    the dashboard uses, including the external `BLUESKY_FIREHOSE`, and was refused a `DELETE` in `RAW`, a `DELETE`
+    in `MART` and a `CREATE TABLE`.
+  - Dashboard redeployed: revision `mvm-app-00010-wss`. All six tabs load, Whale watcher included (it reads
+    `raw.stream_kalshi_trades`: 3.38M trades in its 7-day window).
+  - **Still stale, for #30:** the Data and pipeline tab shows "60 of 60, 1 skipped". That comes from the committed
+    `reports/snowflake/` copy baked into the image, not from Snowflake (76 passed, 0 skipped). Re-copy the reports,
+    then redeploy the app, before recording.
+
