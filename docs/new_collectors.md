@@ -22,12 +22,12 @@ the seven words before it and up to seven after it, the article's address and la
 
 | Stream | What lands | Where it goes |
 |---|---|---|
-| `gdelt_news` | Every published file, byte for byte, from 8 December on | Cloud Storage only |
+| `gdelt_news` | Every published file, byte for byte, from 1 September 2026 on | Cloud Storage only |
 | `gdelt_nfl` | Every row of every article about the NFL, from 1 June 2025 on, with `why`, `teams`, `sentiment` | Cloud Storage, then Snowflake |
 
 | Decision | Why | Measured |
 |---|---|---|
-| **The whole feed is kept going forward; history keeps only NFL rows.** | The live feed is kept whole, like the full Bluesky stream, so a better matcher (player names, for one) can be run again later. A history kept whole would be volume with no use, so it is not kept. | Six sampled days from 7 September 2025 to 2 December 2026: 172 to 199 files and 3.5 to 6.0 GB stored a day, about 65 GB raw. |
+| **The whole feed is kept from 1 September 2026 on; before that, only NFL rows.** (Aidan, 8 December) | No index says which articles are about the NFL, so a better matcher (player names, for one) can only be run again over whole files. The whole 2026 season is kept for that: the live service keeps each file from 8 December, and a second history job (`cloud/deploy.sh news-whole`) keeps the files from 1 September to then. It is also the largest source we hold, which the course weighs. Earlier history keeps NFL rows only. | Six sampled days from 7 September 2025 to 2 December 2026: 172 to 199 files and 3.5 to 6.0 GB stored a day, about 65 GB raw. The raw figure is large because every word's row repeats the words around it; the stored figure is the plain one. |
 | **Every file is downloaded and scanned.** | There is no index of NFL articles and a row is one word, so nothing short of reading each file finds them. | NFL articles are 0.4% to 1.3% of the bytes in season and 0.2% in June (six files). |
 | **An article is kept generously: the word NFL, "nfl" in its address, a club's full name, or a club's own site.** | Scanning the history again is expensive, and a stricter rule can be applied later in SQL. Every kept row carries `why`, the reasons its article was kept. | One quarter hour (6 December, 17:00 UTC): 25 articles kept; 17 are really about the NFL; the other 8 mention it in passing and hold 48% of the kept rows. Each of those 8 has 15 or fewer rows naming a team, against 19 to 356 for the real ones, so a count of team rows separates them. |
 | **A nickname alone is never a reason.** | "Giants" is a baseball team as often as not. | |

@@ -574,8 +574,10 @@ def day_minutes(day: date, start: datetime, end: datetime) -> list[datetime]:
     return minutes_between(max(first, start), min(first + timedelta(hours=23, minutes=59), end))[::-1]
 
 
-def backfill(sink, source: Gdelt, start: datetime, end: datetime, tmp_dir: str | None = None) -> Counter:
-    """Land gdelt_nfl (only) for every published file from start to end that is not landed yet."""
+def backfill(sink, source: Gdelt, start: datetime, end: datetime, tmp_dir: str | None = None,
+             stream: str = NFL) -> Counter:
+    """Land one stream for every published file from start to end that is not landed for it yet: gdelt_nfl
+    (the rows of NFL articles) or gdelt_news (the file as published)."""
     if end < start:
         raise ValueError(f"the span ends ({end:%Y-%m-%d %H:%M}) before it starts ({start:%Y-%m-%d %H:%M})")
     task, tasks = int(os.environ.get("CLOUD_RUN_TASK_INDEX", 0)), int(os.environ.get("CLOUD_RUN_TASK_COUNT", 1))
@@ -586,16 +588,17 @@ def backfill(sink, source: Gdelt, start: datetime, end: datetime, tmp_dir: str |
     totals = Counter()
     for number, day in enumerate(days, 1):
         started = time.monotonic()
-        counts = land_minutes(sink, source, day_minutes(day, start, end), (NFL,), tmp_dir,
+        counts = land_minutes(sink, source, day_minutes(day, start, end), (stream,), tmp_dir,
                               max_failed=HISTORY_MAX_FAILED_FILES)
         totals.update(counts)
         could_not_land = totals["failed"] - totals["unanswered"]
         if could_not_land > HISTORY_MAX_FAILED_FILES:
             raise RuntimeError(f"{could_not_land} files could not be landed; this task stops so the cause can be "
                                "found. Files already landed are kept, and a rerun skips them.")
-        log.info("%s done (%d of %d days) in %.0f s: %d files landed, %d landed before, %d failed, %d NFL rows, "
-                 "%.1f MB raw", day, number, len(days), time.monotonic() - started, counts["files"],
-                 counts["already_landed"], counts["failed"], counts[f"{NFL}_events"], counts[f"{NFL}_raw_bytes"] / 1e6)
+        log.info("%s done (%d of %d days) in %.0f s: %d files landed, %d landed before, %d failed, %d %s rows, "
+                 "%.1f MB raw, %.1f MB stored", day, number, len(days), time.monotonic() - started, counts["files"],
+                 counts["already_landed"], counts["failed"], counts[f"{stream}_events"], stream,
+                 counts[f"{stream}_raw_bytes"] / 1e6, counts[f"{stream}_gz_bytes"] / 1e6)
     log.info("task %d done: %s", task + 1, json.dumps(totals))
     return totals
 
@@ -701,16 +704,18 @@ def main() -> None:
     live.add_argument("--sink", default=env.get("STREAM_SINK", "capture"), help="gs://bucket/prefix or a folder")
     live.add_argument("--poll-seconds", type=float, default=float(env.get("GDELT_POLL_SECONDS", LIVE_POLL_SECONDS)))
     live.add_argument("--port", type=int, default=int(env["PORT"]) if env.get("PORT") else None)
-    history = commands.add_parser("backfill", help="gdelt_nfl for a span of the past, newest day first")
+    history = commands.add_parser("backfill", help="one stream for a span of the past, newest day first")
     history.add_argument("--sink", default=env.get("STREAM_SINK", "capture"), help="gs://bucket/prefix or a folder")
     history.add_argument("--start", required=True, help="UTC date or date and time, included")
     history.add_argument("--end", help="UTC date or date and time, included (default: now)")
+    history.add_argument("--stream", choices=[NFL, NEWS], default=NFL,
+                         help="gdelt_nfl: the rows of NFL articles; gdelt_news: every file as published")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
     if args.command == "backfill":
         end = parse_moment(args.end, end_of_day=True) if args.end else utc_now()
-        totals = backfill(open_sink(args.sink), Gdelt(), parse_moment(args.start), end)
+        totals = backfill(open_sink(args.sink), Gdelt(), parse_moment(args.start), end, stream=args.stream)
         if totals["failed"]:
             raise SystemExit(f"{totals['failed']} files could not be landed; run again to retry them")
         return

@@ -80,6 +80,17 @@ case "${1:-help}" in
       --task-timeout 24h --max-retries 3 --command python \
       --args="-m,stream.gdelt,backfill,--sink,gs://${GCS_BUCKET}/landing,--start,${FIRST},--end,${LAST}"
     gcloud run jobs execute mvm-news-history --project "$GCP_PROJECT" --region "$REGION" ;;
+  news-whole) # GDELT's past files kept whole, as the live service keeps them (stream/gdelt.py backfill --stream
+            # gdelt_news): cloud/deploy.sh news-whole [first UTC day] [last UTC day]. A job of its own, so the
+            # NFL-rows job is not redeployed while it runs. A rerun skips what landed.
+    SA="mvm-capture@${GCP_PROJECT}.iam.gserviceaccount.com"
+    FIRST="${2:-2026-09-01}"; LAST="${3:-$(date -u +%F)}"
+    BUILD=$(mktemp -d) && cp -r stream "$BUILD/" && cp stream/Dockerfile "$BUILD/Dockerfile"
+    gcloud run jobs deploy mvm-news-whole --project "$GCP_PROJECT" --region "$REGION" --source "$BUILD" \
+      --service-account "$SA" --tasks "${NEWS_TASKS:-16}" --parallelism "${NEWS_TASKS:-16}" --cpu 1 --memory 1Gi \
+      --task-timeout 24h --max-retries 3 --command python \
+      --args="-m,stream.gdelt,backfill,--stream,gdelt_news,--sink,gs://${GCS_BUCKET}/landing,--start,${FIRST},--end,${LAST}"
+    gcloud run jobs execute mvm-news-whole --project "$GCP_PROJECT" --region "$REGION" ;;
   polymarket) # Polymarket's NFL markets, order books and its whole trade tape (stream/polymarket.py): its own
             # always-on service, so it can't touch mvm-capture
     SA="mvm-capture@${GCP_PROJECT}.iam.gserviceaccount.com"
@@ -209,6 +220,7 @@ JOBS
     gcloud run jobs delete mvm-refresh --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run jobs delete mvm-player-scan --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run jobs delete mvm-news-history --project "$GCP_PROJECT" --region "$REGION" --quiet || true
+    gcloud run jobs delete mvm-news-whole --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run jobs delete mvm-kalshi-history --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete mvm-firehose --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete mvm-news --project "$GCP_PROJECT" --region "$REGION" --quiet || true

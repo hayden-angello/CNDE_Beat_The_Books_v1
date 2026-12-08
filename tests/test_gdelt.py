@@ -264,6 +264,20 @@ def test_backfill_lands_only_the_nfl_rows_of_the_files_in_its_span(tmp_path, mon
     assert not (tmp_path / "gdelt_news").exists()  # the history scan never keeps the whole file
 
 
+def test_a_backfill_of_the_whole_feed_lands_each_file_as_published_and_no_nfl_rows(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLOUD_RUN_TASK_INDEX", raising=False)
+    monkeypatch.delenv("CLOUD_RUN_TASK_COUNT", raising=False)
+    stamp = "20260907170100"
+    source = FakeGdelt({stamp: published(ROWS)})
+    span = gdelt.parse_moment("2026-09-07T17:00"), gdelt.parse_moment("2026-09-07T17:15")
+    totals = gdelt.backfill(LocalSink(tmp_path), source, *span, stream=gdelt.NEWS)
+    landed_file = tmp_path / "gdelt_news" / "dt=2026-09-07" / "hr=17" / f"{stamp}.webngrams.json.gz"
+    assert totals["files"] == 1 and landed_file.read_bytes() == published(ROWS)
+    assert not (tmp_path / "gdelt_nfl").exists()
+    again = gdelt.backfill(LocalSink(tmp_path), source, *span, stream=gdelt.NEWS)
+    assert again["files"] == 0 and again["already_landed"] == 1 and source.downloaded == [stamp]
+
+
 def test_each_task_of_the_job_scans_its_own_days(tmp_path, monkeypatch):
     monkeypatch.setenv("CLOUD_RUN_TASK_INDEX", "1")
     monkeypatch.setenv("CLOUD_RUN_TASK_COUNT", "2")
