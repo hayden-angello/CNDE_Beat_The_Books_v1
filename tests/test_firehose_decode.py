@@ -324,6 +324,9 @@ def test_an_hour_with_a_receiving_gap_is_not_compared(tmp_path):
     rows = [json.loads(line) for p in out.glob("bluesky_feed_hourly/dt=*/hr=*/*.jsonl.gz")
             for line in gzip.decompress(p.read_bytes()).splitlines()]
     assert fd.compare_feeds(rows)["hours"] == []
+    text = fd.summarize(str(out), write_repo=False)  # the report says which hour and which minutes
+    assert "No hour is complete in both feeds yet." in text
+    assert "| jetstream | 2026-12-05T13:00 | 5 | 13:20, 13:21, 13:22, 13:23, 13:24 |" in text
 
 
 def test_output_inside_landing_is_refused(tmp_path):

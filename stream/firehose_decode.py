@@ -687,7 +687,7 @@ def report_markdown(manifests: list[dict], rows: list[dict], runs: list[dict]) -
     if not done:
         return "\n".join(lines + ["Nothing has been decoded yet.", ""])
     if runs:
-        latest = max(r["run"] for r in runs)
+        latest = max(runs, key=lambda r: r.get("finished_at", ""))["run"]  # by time: execution names are random
         these = [r for r in runs if r["run"] == latest]
         lines += [f"**Latest run** `{latest}`: {len(these)} of {these[0]['tasks']} tasks reported, "
                   f"{sum(r['feed_hours'] for r in these)} feed-hours ({sum(r['skipped'] for r in these)} already "
@@ -722,7 +722,7 @@ def report_markdown(manifests: list[dict], rows: list[dict], runs: list[dict]) -
     result = compare_feeds(rows)
     lines += ["", "## Firehose against Jetstream", ""]
     if not result["hours"]:
-        return "\n".join(lines + ["No hour is complete in both feeds yet.", ""])
+        return "\n".join(lines + ["No hour is complete in both feeds yet."] + _incomplete(done) + [""])
     lines += [f"{len(result['hours'])} hours complete in both feeds, {result['hours'][0]}:00 to "
               f"{result['hours'][-1]}:59 UTC. Allowed per hour and action: {result['tolerance']:.1%} of Jetstream's "
               f"count or {result['min_abs']} events, whichever is larger. "
@@ -743,11 +743,24 @@ def report_markdown(manifests: list[dict], rows: list[dict], runs: list[dict]) -
         lines += ["", "| Hour (UTC) | Collection | Action | Jetstream | Firehose | Share |", "|---|---|---|---|---|---|"]
         lines += [f"| {c['hour_utc']}:00 | {_short(c['collection'])} | {c['action']} | {c['jetstream']:,} | "
                   f"{c['firehose']:,} | {(c['share'] or 0):+.3%} |" for c in outside[:30]]
-    incomplete = sorted(f"{m['feed']} {m['hour_utc'][:13]}" for m in done if not m["complete"])
-    if incomplete:
-        lines += ["", "Not compared (a minute with nothing received, so some events may be out of reach): "
-                  + ", ".join(incomplete[:30]) + ("" if len(incomplete) <= 30 else ", ...") + "."]
-    return "\n".join(lines + [""])
+    return "\n".join(lines + _incomplete(done) + [""])
+
+
+def _incomplete(done: list[dict]) -> list[str]:
+    """The hours left out of the comparison, each with the minutes in which its parts received nothing."""
+    bad = sorted((m for m in done if not m["complete"]), key=lambda m: (m["hour_utc"], m["feed"]))
+    if not bad:
+        return []
+    lines = ["", f"Not compared: {len(bad)} feed-hours with a minute, from the hour's start to "
+             f"{int(PAD_AFTER.total_seconds() // 60)} minutes past its end, in which nothing was received, so some of "
+             "its events may be out of reach.", "", "| Feed | Hour (UTC) | Minutes with nothing received | First of them |",
+             "|---|---|---|---|"]
+    for m in bad[:30]:
+        missing = m.get("missing_minutes") or []
+        count = m.get("missing_minute_count", len(missing))
+        shown = ", ".join(x[11:] for x in missing[:6]) + (", ..." if count > 6 else "")
+        lines.append(f"| {m['feed']} | {m['hour_utc'][:13]}:00 | {count} | {shown or '(no parts)'} |")
+    return lines + (["", f"... and {len(bad) - 30} more."] if len(bad) > 30 else [])
 
 
 def summarize(out: str, write_repo: bool = True) -> str:
