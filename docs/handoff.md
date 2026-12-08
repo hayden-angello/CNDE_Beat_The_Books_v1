@@ -795,10 +795,15 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     own folder plus the neighbouring parts that reach into it, and keeps events by their own timestamp. Reruns
     skip any hour whose output manifest exists (`--force` redoes it). Every part read inside its own hour is
     checked against its landing manifest (messages and bytes).
-  - An hour is `complete` when every one of its minutes, by the events' own times, holds at least half the
-    hour's median minute, and its parts were still receiving 10 minutes past the hour. A minute with nothing
-    received is not a loss by itself: both captures resume from their saved position, and the feed sends the
-    missed events again (Jetstream on Dec 5 13:24-13:29, all recovered). Only hours complete in both feeds
+  - **Commits are put in the hour of their revision** (`rev`, a TID stamped by the account's host when the
+    commit was made), which both feeds carry, so a commit lands in the same hour in both. Jetstream's
+    `time_us` is when Jetstream processed the event: on Dec 5 it stalled 13:24-13:30 and 13:39-13:40, then
+    stamped the backlog with the catch-up minute (129,294 events in 13:30 against ~21,500 a minute), so its
+    own clock cannot be compared minute by minute or even hour by hour. Events with no revision
+    (`#identity`, `#account`) go by each feed's time.
+  - An hour is `complete` when every one of its minutes holds at least half the hour's median minute, and
+    its parts were still receiving 15 minutes past the hour (late arrivals). A minute with nothing received
+    is not a loss by itself; receive gaps are kept in the hour's manifest. Only hours complete in both feeds
     are compared.
   - Output goes to `gs://BUCKET/derived/` (not `landing/`, so `stream.profile` counts nothing twice): one
     `.jsonl.gz` and one manifest per feed-hour. Counts only: no account IDs, no text.

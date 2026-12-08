@@ -77,9 +77,17 @@ def stamp(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
 
 
-def commit(seq: int, did: str, when: datetime, ops: list[tuple[str, str, dict | None]], drop: set = ()) -> bytes:
+def tid(moment: datetime, clock: int = 0) -> str:
+    """A TID, as a repository host writes a commit's revision: 53 bits of microseconds, 10 of clock id."""
+    value = (int(moment.timestamp() * 1_000_000) << 10) | (clock % 1024)
+    return "".join(fd.TID_CHARS[(value >> (5 * i)) & 31] for i in range(12, -1, -1))
+
+
+def commit(seq: int, did: str, when: datetime, ops: list[tuple[str, str, dict | None]], drop: set = (),
+           rev: str | None = None) -> bytes:
     """A #commit message. ops: (action, collection, record or None). Records whose index is in `drop` are
     left out of the blocks, as a broken commit would."""
+    rev = rev or tid(when, seq)
     records, op_list = [], []
     for i, (action, collection, record) in enumerate(ops):
         entry = {"action": action, "path": f"{collection}/3k{seq}x{i}", "cid": None}
@@ -89,8 +97,8 @@ def commit(seq: int, did: str, when: datetime, ops: list[tuple[str, str, dict | 
             if i not in drop:
                 records.append(block)
         op_list.append(entry)
-    signed = enc({"did": did, "rev": f"rev{seq}", "sig": b"\x01" * 64, "version": 3})
-    body = {"seq": seq, "repo": did, "rev": f"rev{seq}", "since": None, "time": stamp(when), "ops": op_list,
+    signed = enc({"did": did, "rev": rev, "sig": b"\x01" * 64, "version": 3})
+    body = {"seq": seq, "repo": did, "rev": rev, "since": None, "time": stamp(when), "ops": op_list,
             "blocks": car([signed] + records), "commit": fd.Link(cid_of(signed)), "blobs": [],
             "rebase": False, "tooBig": False}
     return enc({"op": 1, "t": "#commit"}) + enc(body)
@@ -112,8 +120,10 @@ def like() -> dict:
             "createdAt": "2026-12-05T13:00:00.000Z"}
 
 
-def jet(did: str, when: datetime, collection: str, action: str, rkey: str, rev: str, kind: str = "commit") -> bytes:
-    us = int(when.timestamp() * 1_000_000)
+def jet(did: str, when: datetime, collection: str, action: str, rkey: str, rev: str, kind: str = "commit",
+        processed: datetime | None = None) -> bytes:
+    """A Jetstream line. time_us is when Jetstream processed it: `processed`, else `when`."""
+    us = int((processed or when).timestamp() * 1_000_000)
     if kind != "commit":
         return json.dumps({"did": did, "time_us": us, "kind": kind,
                            kind: {"did": did, "seq": int(rev), "time": stamp(when)}}).encode()
@@ -265,9 +275,10 @@ def land(root, feed: str, opened: datetime, messages: list[bytes], seq: int = 0,
     return str(key)
 
 
-def landing_for_one_hour(root, broken_manifest: bool = False):
+def landing_for_one_hour(root, broken_manifest: bool = False, jetstream_stall=None, revisions: bool = True):
     """Parts every 5 minutes from 12:50 to 14:15, both feeds, the same events: one post, one like and one
-    repost each minute, stamped 20 s into it. The part opened at 13:55 holds an event of 14:00."""
+    repost each minute, stamped 20 s into it. The part opened at 13:55 holds an event of 14:00.
+    jetstream_stall=(start, end): Jetstream processes the events made in between only at `end`."""
     seq = 0
     for i, start in enumerate(HOUR - timedelta(minutes=10) + timedelta(minutes=5 * k) for k in range(18)):
         frames, lines = [], []
@@ -277,7 +288,10 @@ def landing_for_one_hour(root, broken_manifest: bool = False):
                                        ("app.bsky.feed.repost", {"$type": "app.bsky.feed.repost"})):
                 seq += 1
                 frames.append(commit(seq, f"did:plc:{seq % 7}", when, [("create", collection, record)]))
-                lines.append(jet(f"did:plc:{seq % 7}", when, collection, "create", f"k{seq}", f"rev{seq}"))
+                late = jetstream_stall and jetstream_stall[0] <= when < jetstream_stall[1]
+                lines.append(jet(f"did:plc:{seq % 7}", when, collection, "create", f"k{seq}",
+                                 tid(when, seq) if revisions else f"rev{seq}",
+                                 processed=jetstream_stall[1] + timedelta(seconds=seq % 50) if late else None))
         land(root, "firehose", start, frames, events=len(frames) + (1 if broken_manifest and i == 5 else 0))
         land(root, "jetstream", start, lines)
 
@@ -328,9 +342,8 @@ def test_an_hour_with_a_hole_in_its_events_is_not_compared(tmp_path):
 
 
 def test_a_receive_gap_whose_events_were_sent_again_later_loses_nothing(tmp_path):
-    """What happened on Dec 5 at 13:24: the capture's connection dropped for six minutes, then it resumed
-    from its saved position and Jetstream sent the missed events again. Nothing was received in those
-    minutes, but every event is in a later part: the hour is complete."""
+    """The capture's connection drops for five minutes, then it resumes from its saved position and the feed
+    sends the missed events again. Nothing was received in those minutes, but no event is lost."""
     landing, out = tmp_path / "landing", tmp_path / "derived"
     landing_for_one_hour(landing)
     for path in landing.glob("_manifests/bluesky/dt=2026-12-05/bluesky-20261205T1320*.json"):
@@ -344,8 +357,9 @@ def test_a_receive_gap_whose_events_were_sent_again_later_loses_nothing(tmp_path
 def test_an_hour_whose_parts_stop_before_the_window_ends_is_not_complete(tmp_path):
     landing, out = tmp_path / "landing", tmp_path / "derived"
     landing_for_one_hour(landing)
-    for path in landing.rglob("bluesky-20261205T1405*"):  # nothing received after 14:05
-        path.unlink()
+    for stamp_ in ("1405", "1410"):  # nothing received after 14:05
+        for path in landing.rglob(f"bluesky-20261205T{stamp_}*"):
+            path.unlink()
     fd.run(str(landing), str(out), date(2026, 12, 5), date(2026, 12, 5), [13], feeds=("jetstream",), workers=1)
     m = json.loads(next(out.glob("_manifests/bluesky_feed_hourly/dt=*/jetstream-*.json")).read_text())
     assert not m["complete"] and m["thin_minute_count"] == 0 and not m["received_into_window_end"]
@@ -412,3 +426,36 @@ def test_the_slow_firehose_hours_are_spread_evenly_across_tasks(tmp_path, monkey
         fd.run(str(tmp_path / "landing"), str(tmp_path / "derived"), date(2026, 12, 5), date(2026, 12, 5), workers=1)
         assert sum(job[2] == "firehose" for job in dealt[before:]) in (1, 2)
     assert len(dealt) == 48
+
+
+def test_a_revision_is_read_as_its_hosts_clock():
+    moment = datetime(2026, 12, 5, 13, 24, 7, 123456, tzinfo=UTC)
+    assert fd.tid_us(tid(moment, 999)) == int(moment.timestamp() * 1_000_000)
+    for bad in (None, 7, "rev12", "3jzfcijpj2z2", "3jzfcijpj2z2aa", "3jzfcijpj2z2A", "zzzzzzzzzzzzz", "2222222222222"):
+        assert fd.tid_us(bad) is None  # not a TID, the top bit set, or a clock before 2023
+
+
+def test_jetstream_stalling_and_catching_up_changes_no_hour(tmp_path):
+    """What happened on Dec 5: Jetstream stopped from 13:24 to 13:30, then sent the backlog stamped with the
+    minute it caught up. By its own clock six minutes were empty and 13:30 held seven; by each commit's
+    revision, which the firehose carries too, the hour is whole and the two feeds agree event for event."""
+    landing, out = tmp_path / "landing", tmp_path / "derived"
+    stall = (HOUR + timedelta(minutes=24), HOUR + timedelta(minutes=30))
+    landing_for_one_hour(landing, jetstream_stall=stall)
+    fd.run(str(landing), str(out), date(2026, 12, 5), date(2026, 12, 5), [13], workers=1)
+    m = json.loads(next(out.glob("_manifests/bluesky_feed_hourly/dt=*/jetstream-*.json")).read_text())
+    assert m["complete"] and m["events_by_minute"] == [3] * 60 and m["stats"]["commits_by_revision"] == 180
+    rows = [json.loads(line) for p in out.glob("bluesky_feed_hourly/dt=*/hr=*/*.jsonl.gz")
+            for line in gzip.decompress(p.read_bytes()).splitlines()]
+    result = fd.compare_feeds(rows)
+    assert result["hours"] == ["2026-12-05T13"] and all(c["diff"] == 0 for c in result["cells"])
+
+
+def test_without_revisions_a_stall_shows_as_a_hole(tmp_path):
+    landing, out = tmp_path / "landing", tmp_path / "derived"
+    landing_for_one_hour(landing, jetstream_stall=(HOUR + timedelta(minutes=24), HOUR + timedelta(minutes=30)),
+                         revisions=False)
+    fd.run(str(landing), str(out), date(2026, 12, 5), date(2026, 12, 5), [13], feeds=("jetstream",), workers=1)
+    m = json.loads(next(out.glob("_manifests/bluesky_feed_hourly/dt=*/jetstream-*.json")).read_text())
+    assert not m["complete"] and m["thin_minute_count"] == 6 and m["events_by_minute"][30] == 21
+    assert m["stats"]["commits_by_time_no_revision"] == 180

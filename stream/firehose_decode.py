@@ -19,8 +19,12 @@ task; `cloud/deploy.sh decode-firehose` runs it as its own job. An hour whose ou
 is skipped, so a rerun does only what is missing. One worker owning a whole hour keeps the de-duplication
 and the distinct-account counts exact; splitting an hour's parts across tasks would make both approximate.
 
-An event belongs to the hour of its own timestamp (the firehose's `time`, Jetstream's `time_us`), not to the
-folder its part landed in: an event at 12:59:59.9 can land in a part opened at 13:00:00. So an hour reads the
+An event belongs to the hour of its own timestamp, not to the folder its part landed in: an event at
+12:59:59.9 can land in a part opened at 13:00:00. For a commit that is its revision (`rev`, a TID: the clock
+of the account's host when the commit was made), which both feeds carry, so a commit falls in the same hour
+in both. Jetstream's `time_us` is when Jetstream itself processed the event: on Dec 5 it stalled from 13:24
+to 13:30 and stamped the backlog 13:30, about 140,000 events in two minutes. Other events (#identity,
+#account, #sync) have no revision and go by the firehose's `time` and Jetstream's `time_us`. So an hour reads the
 parts in its folder plus the neighbours whose time window reaches into it, and keeps only its own events.
 Repeats are dropped: firehose messages by the relay's sequence number (a reconnect re-reads the open part),
 Jetstream events by account, revision, collection, record key and operation (it rewinds 5 s on reconnect).
@@ -67,8 +71,10 @@ OUT_SOURCE = "bluesky_feed_hourly"
 FEEDS = {"firehose": ("bluesky_firehose", ".frames.gz"), "jetstream": ("bluesky", ".jsonl.gz")}
 PART_SECONDS = 300  # parts close after 5 minutes at most (stream/sink.py; size can close them sooner)
 PAD_BEFORE = timedelta(minutes=2)  # clocks: an event can be stamped a moment after it was received
-PAD_AFTER = timedelta(minutes=10)  # after a reconnect the relay replays: late arrivals of the hour's events
+PAD_AFTER = timedelta(minutes=15)  # after a reconnect the relay replays: late arrivals of the hour's events
 US_PER_HOUR = 3_600_000_000
+TID_CHARS = "234567abcdefghijklmnopqrstuvwxyz"  # atproto's sortable base32 for record and revision keys
+TID_FIRST_US, TID_LAST_US = 1_672_531_200_000_000, 4_102_444_800_000_000  # 2023 to 2100: a believable clock
 MIN_MINUTE_SHARE = 0.5  # a minute of the hour holding under half its median minute's events is a hole
 TAIL_MINUTES = 3  # the parts read must still be receiving in the last minutes of the window
 TIME_US = re.compile(rb'"time_us":\s*(\d+)')
@@ -260,6 +266,23 @@ def car_blocks(car: bytes) -> dict[bytes, bytes]:
 
 # ---------- counting ----------
 
+def tid_us(rev) -> int | None:
+    """A commit's revision, a TID, as microseconds since 1970: 13 base32 characters holding 53 bits of the
+    repository host's clock when the commit was made and 10 bits of clock id. None if it is not one."""
+    if not isinstance(rev, str) or len(rev) != 13:
+        return None
+    value = 0
+    for char in rev:
+        digit = TID_CHARS.find(char)
+        if digit < 0:
+            return None
+        value = value * 32 + digit
+    if value >> 63:
+        return None
+    us = value >> 10
+    return us if TID_FIRST_US <= us < TID_LAST_US else None
+
+
 def hour_key(moment: datetime) -> str:
     return f"{moment:%Y-%m-%dT%H}"
 
@@ -272,6 +295,9 @@ class Counts:
         self.hour = hour
         self.key = hour_key(hour) if hour else None
         self.index = int(hour.timestamp()) * 1_000_000 // US_PER_HOUR if hour else None
+        if hour:  # what Jetstream's own clock can read for this hour's events: late by up to PAD_AFTER
+            self.window = (int((hour - PAD_BEFORE).timestamp()) * 1_000_000,
+                           int((hour + timedelta(hours=1) + PAD_AFTER).timestamp()) * 1_000_000)
         self.cells: dict[tuple, list] = {}
         self.stats = Counter()
         self.seen: set = set()
@@ -315,7 +341,10 @@ def count_firehose(frame: bytes, counts: Counts, own: bool = True) -> None:
         if own:
             stats["no_time"] += 1
         return
-    if counts.key is not None and when[:13] != counts.key:
+    kind = header.get("t") if header.get("op") == 1 else "#error"
+    us = tid_us(body.get("rev")) if kind == "#commit" else None  # a commit belongs to the hour of its revision
+    if counts.index is not None and ((us // US_PER_HOUR != counts.index) if us is not None
+                                     else when[:13] != counts.key):
         return
     seq = body.get("seq")
     if isinstance(seq, int):
@@ -326,10 +355,12 @@ def count_firehose(frame: bytes, counts: Counts, own: bool = True) -> None:
     size = len(frame)
     stats["messages"] += 1
     stats["bytes"] += size
-    minute = when[14:16]
-    if minute.isdigit() and int(minute) < 60:
-        counts.by_minute[int(minute)] += 1
-    kind = header.get("t") if header.get("op") == 1 else "#error"
+    if us is not None:
+        counts.by_minute[us // 60_000_000 % 60] += 1
+    elif when[14:16].isdigit() and int(when[14:16]) < 60:
+        counts.by_minute[int(when[14:16])] += 1
+    if kind == "#commit":
+        stats["commits_by_revision" if us is not None else "commits_by_time_no_revision"] += 1
     if kind != "#commit":
         stats[kind] += 1
         counts.add(str(kind).lstrip("#") or "unknown", "", "", size, body.get("did") or body.get("repo"))
@@ -380,8 +411,9 @@ def count_jetstream(line: bytes, counts: Counts, own: bool = True) -> None:
         if own:
             stats["no_time"] += 1
         return
-    if counts.index is not None and int(found.group(1)) // US_PER_HOUR != counts.index:
-        return
+    time_us = int(found.group(1))
+    if counts.index is not None and not counts.window[0] <= time_us < counts.window[1]:
+        return  # cannot belong to this hour: skip the JSON parse
     try:
         event = json.loads(line)
     except ValueError:
@@ -404,10 +436,18 @@ def count_jetstream(line: bytes, counts: Counts, own: bool = True) -> None:
     else:
         collection = action = ""
         key = ("other", line)
+    # A commit belongs to the hour of its revision, as on the firehose. time_us is when Jetstream itself
+    # processed the event: after a stall it stamps minutes of backlog with the minute it caught up.
+    us = tid_us((event.get("commit") or {}).get("rev")) if kind == "commit" else None
+    when = us if us is not None else time_us
+    if counts.index is not None and when // US_PER_HOUR != counts.index:
+        return
     if not counts.first_time(hash(key)):
         return
     size = len(line) + 1  # the newline, as the manifests count it
-    counts.by_minute[int(found.group(1)) // 60_000_000 % 60] += 1
+    counts.by_minute[when // 60_000_000 % 60] += 1
+    if kind == "commit":
+        stats["commits_by_revision" if us is not None else "commits_by_time_no_revision"] += 1
     stats["messages"] += 1
     stats["bytes"] += size
     if kind == "commit":
