@@ -157,7 +157,9 @@ def test_sql_schedule_flags_match_python_on_the_real_schedule(tmp_path):
     assert len(both) == len(pandas_flags) == 3300
     for column in ("bye_diff", "west_to_east_early", "new_hc"):
         assert (both[f"{column}_py"] - both[f"{column}_sql"]).abs().sum() == 0, column
-    assert wh.scalar("SELECT COUNT(*) FROM mart.fact_kickoff_weather") == 2446
+    # The fact keeps every staged row. The count itself grows each week as forecasts arrive for new games.
+    staged_weather = len(pd.read_parquet(STAGE_DIR / "kickoff_weather.parquet"))
+    assert wh.scalar("SELECT COUNT(*) FROM mart.fact_kickoff_weather") == staged_weather >= 2446
     lambeau = wh.query("SELECT wind_mph, gust_mph, precip_mm FROM mart.fact_kickoff_weather "
                        "WHERE game_id = '2021_14_CHI_GB'").iloc[0]
     assert lambeau.tolist() == [9.9, 19.5, 0.0]
@@ -229,6 +231,23 @@ def test_picks_are_graded_by_the_books_rules_at_the_price_taken(league):
     assert card.loc["Flagged: over", "won"] == 1 and card.loc["Flagged: over", "lost"] == 1
     assert card.loc["Flagged: over", "profit_units"] == pytest.approx(0.2)
     assert card.loc["Flagged: over", "tracked"] == 1                   # the one pick someone chose to follow
+    # pick_results lists the same picks one by one, so adding its rows up gives the scorecard back.
+    results = queries.run(wh, "pick_results")
+    listed = results.groupby("pick_type").agg(picks=("result", "size"), profit_units=("profit_units", "sum"))
+    assert listed["picks"].to_dict() == card["picks"].to_dict()
+    assert listed["profit_units"].to_dict() == pytest.approx(card["profit_units"].to_dict())
+    hit = results[(results["result"] == "won") & (results["line"] == 60.5)].iloc[0]
+    assert hit["margin_yards"] == pytest.approx(19.5)                   # an over at 60.5 on a player who gained 80
+    assert results.loc[results["result"] == "open", "margin_yards"].isna().all()
+    assert results["kickoff_utc"].is_monotonic_decreasing               # the newest game first
+    # pick_scorecard_by_game splits the same picks by game, so its games add up to the scorecard too.
+    by_game = queries.run(wh, "pick_scorecard_by_game")
+    for column in ("picks", "still_open", "won", "lost"):
+        assert by_game[column].sum() == card[column].sum(), column
+    assert by_game["profit_units"].sum() == pytest.approx(card["profit_units"].sum())
+    assert by_game["game"].is_unique and by_game["kickoff_utc"].is_monotonic_decreasing
+    played = by_game[by_game["won"] + by_game["lost"] > 0].iloc[0]
+    assert played["hit_rate"] == pytest.approx(played["won"] / (played["won"] + played["lost"]))
 
 
 def test_a_query_whose_source_is_not_collected_says_so(league):
@@ -358,7 +377,7 @@ def test_stage_files_carry_the_weather_and_the_schedule_flags():
         return
     weather = export.kickoff_weather().set_index("game_id")
     silver = pd.read_parquet(weather_path).set_index("game_id")
-    assert len(weather) == len(silver) == 2446
+    assert len(weather) == len(silver) >= 2446  # 2,446 on Dec 5; each week's forecasts add that week's games
     assert weather.loc["2021_14_CHI_GB", ["wind_mph", "gust_mph", "precip_mm"]].tolist() == [9.9, 19.5, 0.0]
     flags = export.model_game_features().set_index("game_id")
     assert list(flags.columns) == SCHEDULE_FEATURES

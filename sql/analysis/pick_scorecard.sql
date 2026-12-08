@@ -15,7 +15,7 @@ picks AS (
     SELECT *
     FROM last_board
     WHERE edge > 0
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY board_id, gsis_id, family, side ORDER BY edge DESC) = 1
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY board_id, gsis_id, family, side ORDER BY edge DESC, book, line) = 1
 )
 SELECT IFF(is_unflagged, 'Unflagged under', 'Flagged: ' || side) AS pick_type,
        COUNT(*) AS picks,

@@ -108,7 +108,9 @@ In words:
 - **What it does:** it listens to the entire Bluesky network (every post, like, follow and deletion) and
   saves Kalshi prices every 15 seconds for every open market in 32 per-game NFL series (until Dec 3, only
   the 3 series the model prices). Since December it also reads Kalshi's public trade tape: every trade on
-  every Kalshi market, 235 to 330 a second on the evening of Dec 3, about 2% of them NFL.
+  every Kalshi market, 235 to 330 a second on the evening of Dec 3, about 2% of them NFL. Since Dec 7 it
+  also asks Kalshi once an hour which markets have settled and saves each one's result (yes or no), so the
+  warehouse knows how every market ended, not only the three series the Tuesday and Friday run re-reads.
 - **How it saves:** every 5 minutes it writes a compressed file to Cloud Storage, with a small receipt
   file (a manifest) next to it recording how many events it holds.
 - **If it crashes or restarts:** it picks up where it left off, and retries any upload that failed. Trades
@@ -196,9 +198,17 @@ OLAP means the warehouse you analyze in.
 - **Where:** Cloud Run service `mvm-app`, built with Streamlit. It is private: only people with access to
   the Google Cloud project can open it.
 - **Tabs:**
-  - **Edge board:** the latest disagreements, with cautions, and a "Save to ledger" button that tracks a
-    pick in Cloud SQL.
-  - **Scorecard:** how tracked picks did.
+  - **Edge board:** the latest disagreements between the model and the sportsbooks, with cautions, and a
+    "Save to ledger" button that tracks a pick in Cloud SQL. It can be narrowed to one game or one player.
+    Under the main table: the five largest edges on the over and the under of each market, and "Browse a
+    game", which lists every contract the books priced for one game (with an edge or without) beside the
+    model's own line for that game.
+  - **Scorecard:** how tracked picks did: in total, by kind of pick, game by game, and pick by pick (the
+    biggest hits, the biggest misses, the most recent, or every pick on one game).
+  - **Whale watcher:** large orders on Kalshi's NFL markets, read from the public trade tape: the ten
+    largest, the five largest picks in each game, and how those orders ended once the market settled.
+    A whale is an order, not a person. [`whale_watcher.md`](whale_watcher.md) has every definition and
+    the reason for it.
   - **Model vs. market:** the accuracy comparison charts.
   - **Data and pipeline:** table sizes and the reconciliation checks.
   - **Ask the warehouse:** the named questions.
