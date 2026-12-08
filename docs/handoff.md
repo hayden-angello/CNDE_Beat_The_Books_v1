@@ -795,8 +795,11 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     own folder plus the neighbouring parts that reach into it, and keeps events by their own timestamp. Reruns
     skip any hour whose output manifest exists (`--force` redoes it). Every part read inside its own hour is
     checked against its landing manifest (messages and bytes).
-  - An hour is `complete` only if the manifests show events received in every minute from its start to
-    10 minutes past its end. Only hours complete in both feeds are compared.
+  - An hour is `complete` when every one of its minutes, by the events' own times, holds at least half the
+    hour's median minute, and its parts were still receiving 10 minutes past the hour. A minute with nothing
+    received is not a loss by itself: both captures resume from their saved position, and the feed sends the
+    missed events again (Jetstream on Dec 5 13:24-13:29, all recovered). Only hours complete in both feeds
+    are compared.
   - Output goes to `gs://BUCKET/derived/` (not `landing/`, so `stream.profile` counts nothing twice): one
     `.jsonl.gz` and one manifest per feed-hour. Counts only: no account IDs, no text.
   - **Tests use synthetic parts** built in the real wire format with made-up accounts

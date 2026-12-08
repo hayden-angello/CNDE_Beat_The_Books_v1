@@ -24,9 +24,12 @@ folder its part landed in: an event at 12:59:59.9 can land in a part opened at 1
 parts in its folder plus the neighbours whose time window reaches into it, and keeps only its own events.
 Repeats are dropped: firehose messages by the relay's sequence number (a reconnect re-reads the open part),
 Jetstream events by account, revision, collection, record key and operation (it rewinds 5 s on reconnect).
-An hour is marked complete only if its parts' manifests show events received in every minute from its start
-to PAD_AFTER after its end; a gap there could have pushed some of its events out of reach. Only hours that
-are complete in both feeds are compared.
+An hour is marked complete when every one of its minutes, by the events' own times, holds at least half the
+hour's median minute, and the parts read were still receiving at the end of the window (PAD_AFTER past the
+hour). A minute with nothing received is not by itself a loss: after a dropped connection both captures
+resume from their saved position and the feed sends the missed events again, minutes late, so they land in
+a later part. Such receive gaps are recorded in the hour's manifest. Only hours that are complete in both
+feeds are compared.
 
 Output under --out, in stream/sink.py's layout. Counts only: no account IDs, no post text.
   bluesky_feed_hourly/dt=YYYY-MM-DD/hr=HH/<feed>-YYYY-MM-DDTHH.jsonl.gz   one row per type, collection, action
@@ -66,6 +69,8 @@ PART_SECONDS = 300  # parts close after 5 minutes at most (stream/sink.py; size 
 PAD_BEFORE = timedelta(minutes=2)  # clocks: an event can be stamped a moment after it was received
 PAD_AFTER = timedelta(minutes=10)  # after a reconnect the relay replays: late arrivals of the hour's events
 US_PER_HOUR = 3_600_000_000
+MIN_MINUTE_SHARE = 0.5  # a minute of the hour holding under half its median minute's events is a hole
+TAIL_MINUTES = 3  # the parts read must still be receiving in the last minutes of the window
 TIME_US = re.compile(rb'"time_us":\s*(\d+)')
 PART_NAME = re.compile(r"-(\d{8}T\d{6})-\d+\.(?:frames|jsonl)\.gz$")
 # The check: per hour, collection and action, the firehose and Jetstream may differ by this share of
@@ -271,6 +276,7 @@ class Counts:
         self.stats = Counter()
         self.seen: set = set()
         self.seq_low = self.seq_high = None
+        self.by_minute = [0] * 60  # events kept, by the minute of their own time
 
     def add(self, event_type: str, collection: str, action: str, size: int, account) -> None:
         cell = self.cells.get((event_type, collection, action))
@@ -320,6 +326,9 @@ def count_firehose(frame: bytes, counts: Counts, own: bool = True) -> None:
     size = len(frame)
     stats["messages"] += 1
     stats["bytes"] += size
+    minute = when[14:16]
+    if minute.isdigit() and int(minute) < 60:
+        counts.by_minute[int(minute)] += 1
     kind = header.get("t") if header.get("op") == 1 else "#error"
     if kind != "#commit":
         stats[kind] += 1
@@ -398,6 +407,7 @@ def count_jetstream(line: bytes, counts: Counts, own: bool = True) -> None:
     if not counts.first_time(hash(key)):
         return
     size = len(line) + 1  # the newline, as the manifests count it
+    counts.by_minute[int(found.group(1)) // 60_000_000 % 60] += 1
     stats["messages"] += 1
     stats["bytes"] += size
     if kind == "commit":
@@ -483,6 +493,24 @@ def parts_for_hour(landing: str, feed: str, hour: datetime) -> tuple[list[str], 
     return selected, {key for key in selected if own_folder in key}
 
 
+def completeness(hour: datetime, by_minute: list[int], received: set[str]) -> dict:
+    """Is every event of the hour in the parts read? Judged by the events' own times, not by when they
+    arrived: after a dropped connection both captures resume from their saved position and the feed sends
+    the missed events again, minutes late, so a minute with nothing received loses nothing by itself.
+    Complete when every minute of the hour holds at least MIN_MINUTE_SHARE of the hour's median minute,
+    and the parts read go on receiving into the last minutes of the window, so late arrivals were read."""
+    typical = sorted(by_minute)[len(by_minute) // 2]
+    thin = [f"{hour + timedelta(minutes=m):%Y-%m-%dT%H:%M}" for m, n in enumerate(by_minute)
+            if n < MIN_MINUTE_SHARE * typical or n == 0]
+    end = hour + timedelta(hours=1) + PAD_AFTER
+    tail = {f"{end - timedelta(minutes=m):%Y-%m-%dT%H:%M}" for m in range(1, TAIL_MINUTES + 1)}
+    gaps = sorted(minutes_needed(hour) - received)
+    return {"complete": typical > 0 and not thin and bool(tail & received), "thin_minutes": thin[:MAX_LISTED],
+            "thin_minute_count": len(thin), "median_minute_events": typical,
+            "received_into_window_end": bool(tail & received), "receive_gap_minutes": gaps[:MAX_LISTED],
+            "receive_gap_minute_count": len(gaps), "events_by_minute": by_minute}
+
+
 def minutes_needed(hour: datetime) -> set[str]:
     span = int((timedelta(hours=1) + PAD_AFTER).total_seconds() // 60)
     return {f"{hour + timedelta(minutes=m):%Y-%m-%dT%H:%M}" for m in range(span)}
@@ -523,8 +551,8 @@ def decode_hour(job: tuple) -> dict:
                 mismatched.append({"part": key.rsplit("/", 1)[-1], "messages": messages, "bytes": size,
                                    "manifest_events": manifest.get("events"),
                                    "manifest_raw_bytes": manifest.get("raw_bytes")})
-    missing_minutes = sorted(minutes_needed(hour) - received)
-    complete = bool(selected) and not missing_minutes
+    judged = completeness(hour, counts.by_minute, received)
+    complete = bool(selected) and judged["complete"]
     rows = counts.rows(feed, complete)
     body = "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows).encode()
     with tempfile.NamedTemporaryFile(suffix=".jsonl.gz", delete=False) as handle:
@@ -541,7 +569,7 @@ def decode_hour(job: tuple) -> dict:
         stats["seqs_in_span_not_seen"] = stats["seq_span"] - len(counts.seen)
     manifest = {"source": OUT_SOURCE, "part": name, "key": rows_key, "events": len(rows), "raw_bytes": len(body),
                 "gz_bytes": gz_bytes, "feed": feed, "hour_utc": f"{hour_key(hour)}:00:00Z", "complete": complete,
-                "missing_minutes": missing_minutes[:MAX_LISTED], "missing_minute_count": len(missing_minutes),
+                **{k: v for k, v in judged.items() if k != "complete"},
                 "parts_read": len(selected), "parts_in_hour_folder": len(own), "gz_bytes_read": gz_read,
                 "parts_without_manifest": without_manifest, "parts_checked": checked,
                 "parts_matching_manifest": matching, "parts_mismatched": mismatched, "stats": stats,
@@ -751,15 +779,16 @@ def _incomplete(done: list[dict]) -> list[str]:
     bad = sorted((m for m in done if not m["complete"]), key=lambda m: (m["hour_utc"], m["feed"]))
     if not bad:
         return []
-    lines = ["", f"Not compared: {len(bad)} feed-hours with a minute, from the hour's start to "
-             f"{int(PAD_AFTER.total_seconds() // 60)} minutes past its end, in which nothing was received, so some of "
-             "its events may be out of reach.", "", "| Feed | Hour (UTC) | Minutes with nothing received | First of them |",
-             "|---|---|---|---|"]
+    lines = ["", f"Not compared: {len(bad)} feed-hours with a hole, a minute holding under "
+             f"{MIN_MINUTE_SHARE:.0%} of the hour's median minute by the events' own times, or with parts that stop "
+             f"receiving before {int(PAD_AFTER.total_seconds() // 60)} minutes past the hour.", "",
+             "| Feed | Hour (UTC) | Thin minutes | First of them | Received to the window's end |", "|---|---|---|---|---|"]
     for m in bad[:30]:
-        missing = m.get("missing_minutes") or []
-        count = m.get("missing_minute_count", len(missing))
-        shown = ", ".join(x[11:] for x in missing[:6]) + (", ..." if count > 6 else "")
-        lines.append(f"| {m['feed']} | {m['hour_utc'][:13]}:00 | {count} | {shown or '(no parts)'} |")
+        thin = m.get("thin_minutes", m.get("missing_minutes")) or []
+        count = m.get("thin_minute_count", m.get("missing_minute_count", len(thin)))
+        shown = ", ".join(x[11:] for x in thin[:6]) + (", ..." if count > 6 else "")
+        tail = "yes" if m.get("received_into_window_end", True) else "no"
+        lines.append(f"| {m['feed']} | {m['hour_utc'][:13]}:00 | {count} | {shown or '-'} | {tail} |")
     return lines + (["", f"... and {len(bad) - 30} more."] if len(bad) > 30 else [])
 
 

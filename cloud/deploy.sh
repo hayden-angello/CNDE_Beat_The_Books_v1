@@ -151,7 +151,8 @@ JOBS
             # cloud/deploy.sh decode-firehose FIRST_UTC_DAY [LAST_UTC_DAY] [HOURS, e.g. 13 or 0-23]
             # its own job; reads landing/ and writes gs://BUCKET/derived/, never touching mvm-capture or
             # mvm-firehose. DECODE_TASKS (default 8) tasks in parallel, 2 workers each; finished hours are skipped
-            # (each option is --name=value: gcloud refuses an --args list that holds the same value twice)
+            # (each option is --name=value: gcloud refuses an --args list that holds the same value twice).
+            # DECODE_FORCE=1 redoes hours that are already done
     SA="mvm-refresh@${GCP_PROJECT}.iam.gserviceaccount.com"
     FIRST="${2:?first UTC day, e.g. 2026-12-05}"; LAST="${3:-$FIRST}"; HOURS="${4:-0-23}"
     OUT="gs://${GCS_BUCKET}/derived"; TASKS="${DECODE_TASKS:-8}"
@@ -159,7 +160,7 @@ JOBS
     gcloud run jobs deploy mvm-firehose-decode --project "$GCP_PROJECT" --region "$REGION" --source "$BUILD" \
       --service-account "$SA" --tasks "$TASKS" --parallelism "$TASKS" --cpu 2 --memory 4Gi \
       --task-timeout 3h --max-retries 1 --command python \
-      --args="-m,stream.firehose_decode,run,--landing=gs://${GCS_BUCKET}/landing,--out=${OUT},--start=${FIRST},--end=${LAST},--hours=${HOURS},--workers=2"
+      --args="-m,stream.firehose_decode,run,--landing=gs://${GCS_BUCKET}/landing,--out=${OUT},--start=${FIRST},--end=${LAST},--hours=${HOURS},--workers=2${DECODE_FORCE:+,--force}"
     gcloud run jobs execute mvm-firehose-decode --project "$GCP_PROJECT" --region "$REGION" --wait
     gcloud run jobs execute mvm-firehose-decode --project "$GCP_PROJECT" --region "$REGION" --wait --tasks 1 \
       --args="-m,stream.firehose_decode,summarize,--out=${OUT}"

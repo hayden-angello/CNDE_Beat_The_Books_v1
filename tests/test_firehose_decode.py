@@ -313,20 +313,42 @@ def test_a_part_that_disagrees_with_its_manifest_is_named(tmp_path):
     assert m["parts_mismatched"][0]["manifest_events"] == m["parts_mismatched"][0]["messages"] + 1
 
 
-def test_an_hour_with_a_receiving_gap_is_not_compared(tmp_path):
+def test_an_hour_with_a_hole_in_its_events_is_not_compared(tmp_path):
     landing, out = tmp_path / "landing", tmp_path / "derived"
     landing_for_one_hour(landing)
-    gap = landing / "_manifests" / "bluesky" / "dt=2026-12-05"
-    for path in gap.glob("bluesky-20261205T1320*.json"):  # Jetstream received nothing from 13:20 to 13:25
-        body = json.loads(path.read_text())
-        path.write_text(json.dumps(dict(body, minutes=[])))
+    for path in landing.rglob("bluesky-20261205T1320*"):  # Jetstream's events of 13:20 to 13:24 never landed
+        path.unlink()
     fd.run(str(landing), str(out), date(2026, 12, 5), date(2026, 12, 5), [13], workers=1)
     rows = [json.loads(line) for p in out.glob("bluesky_feed_hourly/dt=*/hr=*/*.jsonl.gz")
             for line in gzip.decompress(p.read_bytes()).splitlines()]
     assert fd.compare_feeds(rows)["hours"] == []
     text = fd.summarize(str(out), write_repo=False)  # the report says which hour and which minutes
     assert "No hour is complete in both feeds yet." in text
-    assert "| jetstream | 2026-12-05T13:00 | 5 | 13:20, 13:21, 13:22, 13:23, 13:24 |" in text
+    assert "| jetstream | 2026-12-05T13:00 | 5 | 13:20, 13:21, 13:22, 13:23, 13:24 | yes |" in text
+
+
+def test_a_receive_gap_whose_events_were_sent_again_later_loses_nothing(tmp_path):
+    """What happened on Dec 5 at 13:24: the capture's connection dropped for six minutes, then it resumed
+    from its saved position and Jetstream sent the missed events again. Nothing was received in those
+    minutes, but every event is in a later part: the hour is complete."""
+    landing, out = tmp_path / "landing", tmp_path / "derived"
+    landing_for_one_hour(landing)
+    for path in landing.glob("_manifests/bluesky/dt=2026-12-05/bluesky-20261205T1320*.json"):
+        path.write_text(json.dumps(dict(json.loads(path.read_text()), minutes=[])))
+    fd.run(str(landing), str(out), date(2026, 12, 5), date(2026, 12, 5), [13], workers=1)
+    m = json.loads(next(out.glob("_manifests/bluesky_feed_hourly/dt=*/jetstream-*.json")).read_text())
+    assert m["complete"] and m["receive_gap_minute_count"] == 5 and m["thin_minute_count"] == 0
+    assert m["events_by_minute"] == [3] * 60
+
+
+def test_an_hour_whose_parts_stop_before_the_window_ends_is_not_complete(tmp_path):
+    landing, out = tmp_path / "landing", tmp_path / "derived"
+    landing_for_one_hour(landing)
+    for path in landing.rglob("bluesky-20261205T1405*"):  # nothing received after 14:05
+        path.unlink()
+    fd.run(str(landing), str(out), date(2026, 12, 5), date(2026, 12, 5), [13], feeds=("jetstream",), workers=1)
+    m = json.loads(next(out.glob("_manifests/bluesky_feed_hourly/dt=*/jetstream-*.json")).read_text())
+    assert not m["complete"] and m["thin_minute_count"] == 0 and not m["received_into_window_end"]
 
 
 def test_output_inside_landing_is_refused(tmp_path):
