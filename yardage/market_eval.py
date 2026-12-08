@@ -201,8 +201,7 @@ def _bet_table(quotes: pd.DataFrame) -> list[str]:
                 continue
             binary = part[part["result"].isin(["win", "loss"])]
             hit = float((binary["result"] == "win").mean()) if len(binary) else np.nan
-            summary = summarize_bets(part.rename(columns={"pnl": "pnl"})[["game_id", "cost", "pnl"]],
-                                     seed=cfg.SEED)
+            summary = summarize_bets(part[["game_id", "cost", "pnl", "price"]], seed=cfg.SEED)
             # summarize_bets requires cost and pnl; scalar and binary both have pnl
             ci = summary.get("roi_ci95", ["", ""])
             hit_s = f"{hit:.1%}" if np.isfinite(hit) else ""
@@ -221,7 +220,7 @@ def _kelly_line(quotes: pd.DataFrame) -> str:
     stake = kelly_stake(bets, bankroll=1.0)
     dollar_pnl = stake / bets["cost"] * bets["pnl"]
     view = pd.DataFrame({"game_id": bets["game_id"].to_numpy(), "cost": stake.to_numpy(),
-                         "pnl": dollar_pnl.to_numpy()})
+                         "pnl": dollar_pnl.to_numpy(), "price": bets["price"].to_numpy()})
     view = view[view["cost"] > 0]
     summary = summarize_bets(view, seed=cfg.SEED)
     ci = summary.get("roi_ci95", [np.nan, np.nan])
@@ -318,12 +317,18 @@ def write_report(markets: pd.DataFrame, counts: dict, quotes: pd.DataFrame | Non
                   "line movement are not computed. The ticker list is "
                   f"`{cfg.KALSHI_TICKER_PATH.name}`.", ""]
     else:
-        got = quotes.loc[quotes["snapshot"].isin(["T", "tue", "sat"]), "quote_utc"].notna().mean()
+        entry_quotes = quotes[quotes["snapshot"].isin(["T", "tue", "sat"])]
+        got = float(entry_quotes["quote_utc"].notna().mean()) if len(entry_quotes) else 0.0
+        partial = ""
+        if got < 0.9:
+            partial = ("The historical candle download is still short of the full ticker list, "
+                       "so this table is not the full sample. Rerun `python -m yardage.market_eval --reuse` "
+                       "when the rest of the files are on disk. ")
         lines += ["## Prices", "",
-                  f"Decision-time candle present for {got:.1%} of pregame model markets. "
-                  "YES pays the ask, NO pays one minus the bid, plus the taker fee on 100 contracts "
-                  "divided back to one contract. A quote wider than "
-                  f"{cfg.MAX_SPREAD:.0%} is skipped. At most one strike per player, stat, and venue.",
+                  (f"Decision-time candle present for {got:.1%} of pregame model markets. {partial}"
+                   "YES pays the ask, NO pays one minus the bid, plus the taker fee on 100 contracts "
+                   "divided back to one contract. A quote wider than "
+                   f"{cfg.MAX_SPREAD:.0%} is skipped. At most one strike per player, stat, and venue."),
                   "",
                   *_market_comparison(quotes),
                   "",
