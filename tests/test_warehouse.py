@@ -462,3 +462,39 @@ def test_tables_that_get_inserted_into_have_no_bare_text_literal_columns():
                 code = "\n".join(line.split("--")[0] for line in m.group(2).splitlines())
                 bare = re.findall(r"(?<!CAST\()'[^']*'\s+AS\s+\w+", code, re.I)
                 assert not bare, f"{f.name}: {m.group(1)} has bare text literal columns {bare}; CAST them to VARCHAR"
+
+
+def test_read_only_snowflake_sessions_keep_only_their_role(monkeypatch):
+    """The app and the MCP server open Warehouse(read_only=True) as MVM_READER. The service user also holds
+    MVM_LOADER, and Snowflake turns every granted role on as a secondary role by default, so without
+    USE SECONDARY ROLES NONE their sessions could write. The refresh job (read_only=False) must not lose them."""
+    import sys
+    import types
+
+    from warehouse import engine
+
+    executed = []
+
+    class Cursor:
+        def execute(self, sql):
+            executed.append(sql)
+
+    class Conn:
+        def cursor(self):
+            return Cursor()
+
+    fake = types.ModuleType("snowflake.connector")
+    fake.connect = lambda **kwargs: Conn()
+    parent = types.ModuleType("snowflake")
+    parent.connector = fake
+    monkeypatch.setitem(sys.modules, "snowflake", parent)
+    monkeypatch.setitem(sys.modules, "snowflake.connector", fake)
+    for name, value in {"SNOWFLAKE_ACCOUNT": "acct", "SNOWFLAKE_USER": "u", "SNOWFLAKE_ROLE": "MVM_READER",
+                        "SNOWFLAKE_PASSWORD": "x", "SNOWFLAKE_PRIVATE_KEY_FILE": ""}.items():
+        monkeypatch.setenv(name, value)
+
+    engine.Warehouse(target="snowflake", read_only=True)
+    assert executed[0] == "USE SECONDARY ROLES NONE"
+    executed.clear()
+    engine.Warehouse(target="snowflake")
+    assert "USE SECONDARY ROLES NONE" not in executed and executed == ["USE DATABASE MARKET_VS_MODEL"]
