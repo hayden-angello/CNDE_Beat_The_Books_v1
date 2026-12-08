@@ -80,6 +80,13 @@ case "${1:-help}" in
       --task-timeout 24h --max-retries 3 --command python \
       --args="-m,stream.gdelt,backfill,--sink,gs://${GCS_BUCKET}/landing,--start,${FIRST},--end,${LAST}"
     gcloud run jobs execute mvm-news-history --project "$GCP_PROJECT" --region "$REGION" ;;
+  kalshi-history) # every past trade of Kalshi's priced NFL series (ingest/kalshi_trades_history.py), one task held
+            # well under Kalshi's rate limit so the live capture is never starved. Runs for hours; a rerun resumes.
+    SA="mvm-capture@${GCP_PROJECT}.iam.gserviceaccount.com"
+    gcloud run jobs deploy mvm-kalshi-history --project "$GCP_PROJECT" --region "$REGION" --source . \
+      --service-account "$SA" --tasks 1 --cpu 1 --memory 2Gi --task-timeout 24h --max-retries 3 --command python \
+      --args="-m,ingest.kalshi_trades_history,--sink,gs://${GCS_BUCKET}/landing,--since,${2:-2025-08-01}"
+    gcloud run jobs execute mvm-kalshi-history --project "$GCP_PROJECT" --region "$REGION" ;;
   capture-status)  # how much the streams have landed, from the manifests
     gcloud storage du -s "gs://${GCS_BUCKET}/landing/bluesky" "gs://${GCS_BUCKET}/landing/kalshi_quotes" || true
     gcloud run services logs read mvm-capture --project "$GCP_PROJECT" --region "$REGION" --limit 20 || true ;;
@@ -182,7 +189,8 @@ JOBS
     echo "== timers"
     gcloud scheduler jobs list --project "$GCP_PROJECT" --location "$REGION" --format 'value(name.basename(),state,schedule)' || true
     echo "== parts landed today (UTC) per stream"
-    for src in bluesky bluesky_nfl bluesky_firehose kalshi_quotes kalshi_market_details kalshi_trades \n               gdelt_news gdelt_nfl; do
+    for src in bluesky bluesky_nfl bluesky_firehose kalshi_quotes kalshi_market_details kalshi_trades \
+               gdelt_news gdelt_nfl kalshi_trades_history; do
       printf '%s ' "$src"; gcloud storage ls "gs://${GCS_BUCKET}/landing/${src}/dt=$(date -u +%F)/**" 2>/dev/null | wc -l
     done ;;
   teardown) # remove what costs credits; the bucket is kept unless you delete it yourself
@@ -191,6 +199,7 @@ JOBS
     gcloud run jobs delete mvm-refresh --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run jobs delete mvm-player-scan --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run jobs delete mvm-news-history --project "$GCP_PROJECT" --region "$REGION" --quiet || true
+    gcloud run jobs delete mvm-kalshi-history --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete mvm-firehose --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete mvm-news --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete "$APP" --project "$GCP_PROJECT" --region "$REGION" --quiet || true
