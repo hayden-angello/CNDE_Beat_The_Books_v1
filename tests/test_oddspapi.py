@@ -49,21 +49,23 @@ def test_newest_active_price_wins_and_a_line_the_book_stopped_moving_is_dropped(
     assert set(kept["line"]) == {62.5}  # 60.5 sat still for over 3 hours while 62.5 moved: taken down
 
 
+def _price(price, minutes_ago, name):
+    t = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
+    return {"price": price, "active": True, "changedAt": t.isoformat(), "playerName": name}
+
+
 def test_sharp_quotes_match_the_board_by_teams_kickoff_and_player_name(tmp_path, monkeypatch):
     monkeypatch.setattr(oddspapi, "ROOT", tmp_path)
     kickoff = (datetime.now(timezone.utc) + timedelta(hours=20)).replace(microsecond=0)
     fixture = {"fixtureId": "f1", "startTime": kickoff.isoformat(), "participant1Id": 9, "participant2Id": 8,
-               "bookmakerOdds": {"fanduel": {"markets": {"101": {"outcomes": {"1": {"players": {
-                   "77": {"price": 1.9, "playerName": "A.J. Brown Jr."}}}}}}}}}
-    (tmp_path / "fixtures").mkdir()
-    (tmp_path / "fixtures" / "fixtures_20261210T120000Z.json").write_text(json.dumps([fixture]))
+               "bookmakerOdds": {"pinnacle": {"markets": {"101": {"outcomes": {
+                   "1": {"players": {"77": _price(1.95, 10, "A.J. Brown Jr.")}},
+                   "2": {"players": {"77": _price(1.90, 10, "A.J. Brown Jr.")}}}}}}}}
     (tmp_path / "markets.json").write_text(json.dumps(MARKETS))
     (tmp_path / "participants_14.json").write_text(json.dumps({"9": "Philadelphia Eagles", "8": "Dallas Cowboys"}))
-    pull = {"fixtureId": "f1", "fetched_at": datetime.now(timezone.utc).isoformat(), "data": {"bookmakers": {
-        "pinnacle": {"markets": {"101": {"outcomes": {"1": {"players": {"77": [_entry(1.95, 10)]}},
-                                                      "2": {"players": {"77": [_entry(1.90, 10)]}}}}}}}}}
-    (tmp_path / "odds" / "dt=2026-12-10").mkdir(parents=True)
-    (tmp_path / "odds" / "dt=2026-12-10" / "f1_20261210T120500Z.json").write_text(json.dumps(pull))
+    pull = {"book": "pinnacle", "fetched_at": datetime.now(timezone.utc).isoformat(), "fixtures": [fixture]}
+    (tmp_path / "sharp" / "dt=2026-12-10").mkdir(parents=True)
+    (tmp_path / "sharp" / "dt=2026-12-10" / "pinnacle_20261210T120500Z.json").write_text(json.dumps(pull))
     board = pd.DataFrame([{"game_id": "2026_15_PHI_DAL", "team": "PHI", "opponent": "DAL",
                            "kickoff_utc": kickoff.strftime("%Y-%m-%d %H:%M:%S"), "gsis_id": "00-9",
                            "full_name": "AJ Brown"}])
@@ -76,9 +78,35 @@ def test_sharp_quotes_match_the_board_by_teams_kickoff_and_player_name(tmp_path,
     # a game 5 hours off the board's kickoff is a different game
     board["kickoff_utc"] = (kickoff + timedelta(hours=5)).strftime("%Y-%m-%d %H:%M:%S")
     assert oddspapi.sharp_quotes(board) is None
+    # a pull older than 12 hours is not used
+    board["kickoff_utc"] = kickoff.strftime("%Y-%m-%d %H:%M:%S")
+    pull["fetched_at"] = (datetime.now(timezone.utc) - timedelta(hours=13)).isoformat()
+    (tmp_path / "sharp" / "dt=2026-12-10" / "pinnacle_20261210T120500Z.json").write_text(json.dumps(pull))
+    assert oddspapi.sharp_quotes(board) is None
+
+
+def test_a_run_costs_one_counted_call_per_sharp_book_and_saves_only_upcoming_games(tmp_path, monkeypatch):
+    monkeypatch.setattr(oddspapi, "ROOT", tmp_path)
+    monkeypatch.setenv("ODDSPAPI_KEY", "test")
+    (tmp_path / "markets.json").write_text(json.dumps(MARKETS))
+    (tmp_path / "participants_14.json").write_text(json.dumps({"9": "Philadelphia Eagles", "8": "Dallas Cowboys"}))
+    soon = (datetime.now(timezone.utc) + timedelta(hours=20)).isoformat()
+    later = (datetime.now(timezone.utc) + timedelta(hours=200)).isoformat()
+    calls = []
+
+    def fake_counted(endpoint, **params):
+        calls.append((endpoint, params.get("bookmaker")))
+        game = {"participant1Id": 9, "participant2Id": 8, "bookmakerOdds": {params["bookmaker"]: {"markets": {}}}}
+        return [{**game, "fixtureId": "near", "startTime": soon}, {**game, "fixtureId": "far", "startTime": later}]
+
+    monkeypatch.setattr(oddspapi, "counted", fake_counted)
+    assert oddspapi.pull(100) == 2
+    assert calls == [("odds-by-tournaments", "pinnacle"), ("odds-by-tournaments", "circasports")]
+    saved = json.loads(next((tmp_path / "sharp").rglob("pinnacle_*.json")).read_text())
+    assert [f["fixtureId"] for f in saved["fixtures"]] == ["near"]
 
 
 def test_no_key_means_no_calls(monkeypatch):
     monkeypatch.delenv("ODDSPAPI_KEY", raising=False)
     monkeypatch.setattr(oddspapi, "get", lambda *a, **k: (_ for _ in ()).throw(AssertionError("called")))
-    assert oddspapi.pull(100, 20) == 0
+    assert oddspapi.pull(100) == 0

@@ -2,20 +2,19 @@
 
 Run (the refresh job runs it in board and close mode, before pipeline.ev):
     python -m ingest.oddspapi --hours 100     # every NFL game starting within 100 hours
-    python -m ingest.oddspapi --probe         # what the plan returns, for one game, without saving prices
+    python -m ingest.oddspapi --probe         # what one sharp book returns, without saving prices
 
-The free plan allows 250 counted requests a month, and the endpoint that returns prices,
-/v4/historical-odds, is never counted. So prices cost nothing, and only three lookups are counted:
-  - the game list (odds-by-tournaments, with FanDuel's odds for the player names), at most once in 20 hours;
-  - team names (participants), only when a game has a team we have not seen;
-  - the market list (markets), once, then kept in the lake.
-Every counted call first reads the account (never counted) and is refused below RESERVE requests left.
-At the monthly limit OddsPapi blocks calls; it never charges.
+The free plan allows 250 counted requests a month and blocks (never charges) past that. Its price-history
+endpoint only covers finished games, so upcoming prices come from odds-by-tournaments: one counted request
+returns one book's odds, props included, for every NFL game. A run makes one per sharp book (two), plus team
+names only when a game has a team we have not seen and the market list once (kept in the lake). With about seven
+board and closing runs a week that is roughly 15 a week. Every counted call first reads the account (never
+counted) and is refused below RESERVE requests left, so the plan can never run dry mid-season.
 
-Lands raw JSON under landing/oddspapi/. pipeline.ev reads it through sharp_quotes(), which matches games by
-teams and kickoff, players by name within the game, and markets by name, and drops a line the book has
-stopped updating while it kept moving another line for the same player (OddsPapi never says a line was
-pulled). The key comes from ODDSPAPI_KEY (Secret Manager in the cloud); with no key the step does nothing.
+Lands raw JSON under landing/oddspapi/sharp/. pipeline.ev reads it through sharp_quotes(), which matches games
+by teams and kickoff, players by name within the game, and markets by name, and drops a line the book has
+stopped updating while it kept moving another line for the same player (OddsPapi never says a line was pulled).
+NFL only. The key comes from ODDSPAPI_KEY (Secret Manager in the cloud); with no key the step does nothing.
 """
 from __future__ import annotations  # keeps `X | None` hints working on Python 3.9
 
@@ -37,10 +36,7 @@ log = logging.getLogger("oddspapi")
 BASE = "https://api.oddspapi.io/v4"
 NFL_TOURNAMENT, NFL_SPORT = 31, 14
 SHARP_BOOKS = ("pinnacle", "circasports")
-NAMES_BOOK = "fanduel"  # the game list comes with one book's odds; FanDuel carries the most player names
 RESERVE = 40  # counted requests always left untouched
-FIXTURES_MAX_AGE = timedelta(hours=20)
-FREE_COOLDOWN_S = 5.5  # the free endpoint wants 5 s between calls
 COUNTED_COOLDOWN_S = 2.1
 DEAD_LINE = timedelta(minutes=30)
 ROOT = LANDING / "oddspapi"
@@ -148,20 +144,6 @@ def yards_markets(market_list: list[dict]) -> dict[str, dict]:
     return out
 
 
-def fixtures() -> list[dict]:
-    """The upcoming NFL games, with FanDuel's odds: at most one counted call in FIXTURES_MAX_AGE."""
-    saved = sorted((ROOT / "fixtures").glob("fixtures_*.json"))
-    if saved:
-        taken = datetime.strptime(saved[-1].stem.removeprefix("fixtures_") + "+0000", "%Y%m%dT%H%M%SZ%z")
-        if now_utc() - taken < FIXTURES_MAX_AGE:
-            return load(saved[-1])
-    data = counted("odds-by-tournaments", tournamentIds=str(NFL_TOURNAMENT), bookmaker=NAMES_BOOK)
-    if data is None:
-        raise RuntimeError("could not load the game list")
-    save(ROOT / "fixtures" / f"fixtures_{stamp(now_utc())}.json", data)
-    return data
-
-
 def participants(fixture_list: list[dict]) -> dict[str, str]:
     path = ROOT / f"participants_{NFL_SPORT}.json"
     names = load(path) or {}
@@ -174,41 +156,33 @@ def participants(fixture_list: list[dict]) -> dict[str, str]:
     return names
 
 
-def player_names(fixture_list: list[dict]) -> dict[str, str]:
-    """Player id -> name, from the game list's odds (the free price endpoint carries ids only)."""
-    names = {}
-    for f in fixture_list:
-        for book in (f.get("bookmakerOdds") or {}).values():
-            for m in (book.get("markets") or {}).values():
-                for o in (m.get("outcomes") or {}).values():
-                    for pid, v in (o.get("players") or {}).items():
-                        if isinstance(v, dict) and v.get("playerName") and pid != "0":
-                            names[str(pid)] = v["playerName"]
-    return names
+# ---------- prices: one counted call per sharp book ----------
+
+def book_odds(book: str) -> list[dict]:
+    """Every NFL game with this book's odds, props included (one counted request)."""
+    data = counted("odds-by-tournaments", tournamentIds=str(NFL_TOURNAMENT), bookmaker=book)
+    return data if isinstance(data, list) else []
 
 
-# ---------- prices (free) ----------
-
-def pull(hours: float, max_games: int) -> int:
+def pull(hours: float) -> int:
     if not os.environ.get("ODDSPAPI_KEY"):
         log.info("no ODDSPAPI_KEY set: sharp prices skipped, +EV uses our books' consensus only")
         return 0
-    fixture_list = fixtures()
-    participants(fixture_list)
     markets()
     now, until = now_utc(), now_utc() + timedelta(hours=hours)
-    due = sorted((f for f in fixture_list if now < pd.Timestamp(f["startTime"]).to_pydatetime() <= until),
-                 key=lambda f: f["startTime"])[:max_games]
     saved = 0
-    for f in due:
-        data = get("historical-odds", FREE_COOLDOWN_S, fixtureId=f["fixtureId"], bookmakers=",".join(SHARP_BOOKS))
-        if not data:
+    for book in SHARP_BOOKS:
+        games = [f for f in book_odds(book) if now < utc(f["startTime"]) <= until and f.get("bookmakerOdds")]
+        if not games:
+            log.info("%s: no priced NFL game starting within %.0f hours", book, hours)
             continue
+        participants(games)
         taken = now_utc()
-        save(ROOT / "odds" / f"dt={taken:%Y-%m-%d}" / f"{f['fixtureId']}_{stamp(taken)}.json",
-             {"fixtureId": f["fixtureId"], "fetched_at": taken.isoformat(), "data": data})
+        save(ROOT / "sharp" / f"dt={taken:%Y-%m-%d}" / f"{book}_{stamp(taken)}.json",
+             {"book": book, "fetched_at": taken.isoformat(), "fixtures": games})
+        rows = sum(1 for f in games for q in latest_quotes(f, books=(book,)))
+        log.info("%s: %d games, %d prices saved", book, len(games), rows)
         saved += 1
-    log.info("sharp prices saved for %d of %d games starting within %.0f hours", saved, len(due), hours)
     return saved
 
 
@@ -221,7 +195,8 @@ def _nickname(name: str) -> str:
 def latest_quotes(data: dict, books=SHARP_BOOKS) -> list[dict]:
     """One row per book, market, outcome and player: its newest active price, and when the book set it."""
     rows = []
-    for book, bdata in ((data or {}).get("bookmakers") or {}).items():
+    by_book = (data or {}).get("bookmakers") or (data or {}).get("bookmakerOdds") or {}
+    for book, bdata in by_book.items():
         if book not in books:
             continue
         for mid, m in (bdata.get("markets") or {}).items():
@@ -235,7 +210,7 @@ def latest_quotes(data: dict, books=SHARP_BOOKS) -> list[dict]:
                     if not e.get("active", True):
                         continue
                     rows.append({"book": book, "market_id": str(mid), "outcome_id": str(oid), "player_id": str(pid),
-                                 "price_dec": float(e["price"]),
+                                 "player_name": e.get("playerName"), "price_dec": float(e["price"]),
                                  "changed_at": pd.Timestamp(e.get("createdAt") or e.get("changedAt"), tz="UTC")
                                  if (e.get("createdAt") or e.get("changedAt")) else pd.NaT})
     return rows
@@ -254,47 +229,45 @@ def drop_dead_lines(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def sharp_quotes(board: pd.DataFrame, max_age: timedelta = timedelta(hours=12)) -> pd.DataFrame | None:
-    """Sharp over/under prices for the board's games and players, from the newest saved pull of each game."""
+    """Sharp over/under prices for the board's games and players, from each sharp book's newest saved pull."""
+    from pipeline.odds import TEAM_CODES
     from pipeline.silver import normalize_name
 
-    market_list, fixture_files = load(ROOT / "markets.json"), sorted((ROOT / "fixtures").glob("fixtures_*.json"))
-    if not market_list or not fixture_files or board.empty:
+    market_list = load(ROOT / "markets.json")
+    if not market_list or board.empty:
         return None
     yards = yards_markets(market_list)
-    fixture_list = load(fixture_files[-1])
     teams = load(ROOT / f"participants_{NFL_SPORT}.json") or {}
-    names = {}
-    for path in fixture_files[-3:]:  # names from the last few game lists, in case a player dropped off one
-        names.update(player_names(load(path)))
-    games = board.drop_duplicates("game_id")[["game_id", "team", "opponent", "kickoff_utc"]]
-    from pipeline.odds import TEAM_CODES
-
     nick_to_code = {_nickname(full): code for full, code in TEAM_CODES.items()}
+    games = board.drop_duplicates("game_id")[["game_id", "team", "opponent", "kickoff_utc"]]
     roster = board.drop_duplicates(["game_id", "gsis_id"]).assign(norm=lambda d: d["full_name"].map(normalize_name))
     cutoff = pd.Timestamp(now_utc() - max_age)
     rows = []
-    for f in fixture_list:
-        codes = {nick_to_code.get(_nickname(teams.get(str(f.get(k)), "")))
-                 for k in ("participant1Id", "participant2Id")}
-        start = utc(f["startTime"])
-        match = games[[{g.team, g.opponent} == codes and abs(utc(g.kickoff_utc) - start) <= pd.Timedelta(hours=3)
-                       for g in games.itertuples()]]
-        pulls = sorted((ROOT / "odds").glob(f"dt=*/{f['fixtureId']}_*.json"))
-        if match.empty or not pulls:
+    for book in SHARP_BOOKS:
+        pulls = sorted((ROOT / "sharp").glob(f"dt=*/{book}_*.json"))
+        if not pulls:
             continue
         saved = load(pulls[-1])
-        if pd.Timestamp(saved["fetched_at"]) < cutoff:
+        fetched = pd.Timestamp(saved["fetched_at"])
+        if fetched < cutoff:
             continue
-        game_id = match.iloc[0]["game_id"]
-        players = roster[roster["game_id"] == game_id].set_index("norm")["gsis_id"].to_dict()
-        for q in latest_quotes(saved["data"]):
-            m = yards.get(q["market_id"])
-            gsis = players.get(normalize_name(names.get(q["player_id"], "")))
-            if m is None or gsis is None or q["outcome_id"] not in (m["over"], m["under"]):
+        for f in saved["fixtures"]:
+            codes = {nick_to_code.get(_nickname(teams.get(str(f.get(k)), "")))
+                     for k in ("participant1Id", "participant2Id")}
+            start = utc(f["startTime"])
+            match = games[[{g.team, g.opponent} == codes and abs(utc(g.kickoff_utc) - start) <= pd.Timedelta(hours=3)
+                           for g in games.itertuples()]]
+            if match.empty:
                 continue
-            rows.append({**q, "game_id": game_id, "gsis_id": gsis, "family": m["family"], "line": m["line"],
-                         "side": "over" if q["outcome_id"] == m["over"] else "under",
-                         "fetched_at": pd.Timestamp(saved["fetched_at"])})
+            game_id = match.iloc[0]["game_id"]
+            players = roster[roster["game_id"] == game_id].set_index("norm")["gsis_id"].to_dict()
+            for q in latest_quotes(f, books=(book,)):
+                m = yards.get(q["market_id"])
+                gsis = players.get(normalize_name(q["player_name"] or ""))
+                if m is None or gsis is None or q["outcome_id"] not in (m["over"], m["under"]):
+                    continue
+                rows.append({**q, "game_id": game_id, "gsis_id": gsis, "family": m["family"], "line": m["line"],
+                             "side": "over" if q["outcome_id"] == m["over"] else "under", "fetched_at": fetched})
     if not rows:
         return None
     quotes = drop_dead_lines(pd.DataFrame(rows))
@@ -305,29 +278,20 @@ def sharp_quotes(board: pd.DataFrame, max_age: timedelta = timedelta(hours=12)) 
     return wide
 
 
-def probe() -> None:
-    """What the plan returns for one upcoming game: books, the yards markets found, and how many players."""
-    q = quota()
-    print("quota:", q)
-    fixture_list = fixtures()
-    teams = participants(fixture_list)
+def probe(book: str = "pinnacle") -> None:
+    """What one sharp book returns for the NFL: games, yards markets, players and priced rows (2 counted calls at most,
+    plus the market list once). Prints only; saves nothing but the reference files."""
+    print("quota:", quota())
     yards = yards_markets(markets())
-    print(f"NFL games in the list: {len(fixture_list)}; yards markets known: {len(yards)}; "
-          f"player names from {NAMES_BOOK}: {len(player_names(fixture_list))}")
-    upcoming = sorted((f for f in fixture_list if pd.Timestamp(f["startTime"]) > pd.Timestamp(now_utc())),
-                      key=lambda f: f["startTime"])
-    if not upcoming:
-        print("no upcoming game")
-        return
-    f = upcoming[0]
-    print("game:", teams.get(str(f["participant1Id"])), "vs", teams.get(str(f["participant2Id"])), f["startTime"])
-    data = get("historical-odds", FREE_COOLDOWN_S, fixtureId=f["fixtureId"], bookmakers=",".join(SHARP_BOOKS)) or {}
-    for book, bdata in (data.get("bookmakers") or {}).items():
-        mids = set(bdata.get("markets") or {})
-        props = [m for m in mids if m in yards]
-        print(f"  {book}: {len(mids)} markets, {len(props)} of them rushing/receiving yards")
-    rows = latest_quotes(data)
-    print("  priced yards rows:", sum(1 for r in rows if r["market_id"] in yards))
+    games = [f for f in book_odds(book) if f.get("bookmakerOdds")]
+    teams = participants(games) if games else {}
+    rows = [q for f in games for q in latest_quotes(f, books=(book,)) if q["market_id"] in yards]
+    print(f"{book}: {len(games)} NFL games with odds; yards markets known: {len(yards)}; priced yards rows: {len(rows)}; "
+          f"players: {len({q['player_id'] for q in rows})}, named: {len({q['player_name'] for q in rows if q['player_name']})}")
+    for f in sorted(games, key=lambda f: f["startTime"])[:3]:
+        n = sum(1 for q in latest_quotes(f, books=(book,)) if q["market_id"] in yards)
+        print("  ", teams.get(str(f["participant1Id"])), "vs", teams.get(str(f["participant2Id"])), f["startTime"],
+              f"yards rows: {n}")
     print("quota after:", quota())
 
 
@@ -335,10 +299,9 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--hours", type=float, default=100, help="games starting within this many hours")
-    parser.add_argument("--max-games", type=int, default=20)
-    parser.add_argument("--probe", action="store_true")
+    parser.add_argument("--probe", metavar="BOOK", nargs="?", const="pinnacle", help="report what BOOK returns")
     args = parser.parse_args()
     try:
-        probe() if args.probe else pull(args.hours, args.max_games)
+        probe(args.probe) if args.probe else pull(args.hours)
     except Quota as e:
         log.warning("skipped: %s", e)  # never fails the run: +EV falls back to our books' consensus
