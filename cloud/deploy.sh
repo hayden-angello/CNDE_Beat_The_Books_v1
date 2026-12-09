@@ -135,13 +135,16 @@ case "${1:-help}" in
       gcloud iam service-accounts create mvm-refresh --project "$GCP_PROJECT" --display-name "Market vs. Model refresh"
     grant "serviceAccount:${SA}" roles/storage.objectAdmin "storage buckets" "gs://${GCS_BUCKET}"
     SECRETS="/secrets/snowflake.p8=snowflake-key:latest"
-    for secret in snowflake-key odds-api-key; do
+    for secret in snowflake-key odds-api-key oddspapi-key; do
       gcloud secrets describe "$secret" --project "$GCP_PROJECT" >/dev/null 2>&1 || continue
       grant "serviceAccount:${SA}" roles/secretmanager.secretAccessor secrets "$secret" --project "$GCP_PROJECT"
     done
     # the sportsbook key is optional: without it the job skips the odds steps (create it with docs/cloud.md)
     gcloud secrets describe odds-api-key --project "$GCP_PROJECT" >/dev/null 2>&1 && \
       SECRETS="${SECRETS},ODDS_API_KEY=odds-api-key:latest"
+    # so is the OddsPapi key (sharp prices for +EV, free plan): without it +EV uses our books' consensus only
+    gcloud secrets describe oddspapi-key --project "$GCP_PROJECT" >/dev/null 2>&1 && \
+      SECRETS="${SECRETS},ODDSPAPI_KEY=oddspapi-key:latest"
     oltp_access "$SA"  # each run writes its quotes and boards to the operational store; Snowflake is built from it
     gcloud run jobs deploy mvm-refresh --project "$GCP_PROJECT" --region "$REGION" --source . \
       --service-account "$SA" --cpu 2 --memory 8Gi --task-timeout 4h --max-retries 0 \

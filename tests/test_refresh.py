@@ -46,7 +46,7 @@ def test_the_closing_run_rebuilds_the_board_after_fresh_injuries_and_prices(monk
     monkeypatch.setattr(refresh, "run", fake_run(calls))
     assert refresh.main("close", sync=False) == 0
     assert calls == ["ingest.nflverse", "ingest.weather", "ingest.odds_api", "pipeline.odds", "pipeline.board",
-                     "warehouse.build"]
+                     "ingest.oddspapi", "pipeline.ev", "warehouse.build"]
 
 
 def test_a_failed_closing_pull_keeps_the_morning_board(monkeypatch):
@@ -55,6 +55,7 @@ def test_a_failed_closing_pull_keeps_the_morning_board(monkeypatch):
     monkeypatch.setattr(refresh, "run", fake_run(calls, failing={"ingest.odds_api"}))
     assert refresh.main("close", sync=False) == 1
     assert "pipeline.board" not in calls and calls[-1] == "warehouse.build"
+    assert "pipeline.ev" not in calls and "ingest.oddspapi" not in calls  # an old board is never re-priced
 
 
 def test_the_forecast_is_pulled_before_silver_builds(monkeypatch, tmp_path):

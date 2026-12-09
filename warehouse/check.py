@@ -35,18 +35,21 @@ GOLD = REPO_ROOT / "data" / "gold"
 TOLERANCE = 1e-9
 # raw table -> a column whose total must survive the load
 TOTALS = {"kalshi_candles": "volume", "nfl_player_stats": "receiving_yards", "kalshi_markets": "threshold",
-          "nfl_games": "total", "odds_quotes": "line", "board_picks": "edge", "kickoff_weather": "precip_mm"}
+          "nfl_games": "total", "odds_quotes": "line", "board_picks": "edge", "kickoff_weather": "precip_mm",
+          "ev_quotes": "price"}
 # mart table -> the columns that identify one row (its grain)
 GRAINS = {"mart.dim_team": ["team_key"], "mart.dim_date": ["date_key"], "mart.dim_game": ["game_key"],
           "mart.dim_player": ["player_key"], "mart.dim_market": ["market_key"],
           "mart.fact_player_game": ["gsis_id", "game_id"], "mart.fact_market_price": ["market_key", "period_end_utc"],
-          "mart.fact_market_snapshot": ["market_key"]}
+          "mart.fact_market_snapshot": ["market_key"],
+          "mart.fact_ev_quote": ["board_id", "book", "gsis_id", "family", "line", "side"]}
 # (fact, its total, raw table, the same total there): joins must neither drop nor double rows
 CONSERVED = [("mart.fact_market_price", "volume", "raw.kalshi_candles", "volume"),
              ("mart.fact_player_game", "receiving_yards", "raw.nfl_player_stats", "receiving_yards"),
              ("mart.fact_player_game", "rushing_yards", "raw.nfl_player_stats", "rushing_yards"),
              ("mart.dim_market", "threshold", "raw.kalshi_markets", "threshold"),
-             ("mart.dim_game", "total_points", "raw.nfl_games", "total")]
+             ("mart.dim_game", "total_points", "raw.nfl_games", "total"),
+             ("mart.fact_ev_quote", "price", "raw.ev_quotes", "price")]
 # a fact that also holds rows from another source: compare only the rows that came from the raw table
 FROM_RAW_ONLY = {"mart.dim_market": "source = 'backfill'"}  # the rest are markets only the live capture saw
 MAX_UNKNOWN_PLAYER_SHARE = 0.005  # stat lines whose player never appears on a weekly roster
@@ -221,6 +224,9 @@ def model_checks(wh: Warehouse, checks: Checks) -> None:
                               f"GROUP BY {', '.join(grain)} HAVING COUNT(*) > 1) d")
             checks.add("model", f"{table}: one row per {' x '.join(grain)}", 0, int(extra))
     for fact, column, raw, raw_column in CONSERVED:
+        if fact not in marts:  # an optional source not collected yet (its SQL file skipped itself)
+            checks.skip("model", f"{fact} keeps every row of {raw}", f"{raw} has not been loaded yet")
+            continue
         where = f" WHERE {FROM_RAW_ONLY[fact]}" if fact in FROM_RAW_ONLY else ""
         for label, expr, raw_expr in (("rows", "COUNT(*)", "COUNT(*)"),
                                       (f"total {column}", f"SUM({column})", f"SUM({raw_column})")):

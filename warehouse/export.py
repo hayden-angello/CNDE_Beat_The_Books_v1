@@ -29,6 +29,7 @@ SILVER = REPO_ROOT / "data" / "silver"
 GOLD = REPO_ROOT / "data" / "gold"
 FEATURES = REPO_ROOT / "data" / "features"
 BOARD_HISTORY = REPO_ROOT / "data" / "board" / "history"
+EV_HISTORY = REPO_ROOT / "data" / "board" / "ev_history"
 MENTIONS = GOLD / "fact_sentiment.parquet"
 
 ROSTER_COLS = ["season", "week", "game_type", "team", "gsis_id", "full_name", "position", "depth_chart_position",
@@ -200,6 +201,19 @@ def board_picks() -> pd.DataFrame | None:
     return picks[PICK_COLS]
 
 
+def ev_quotes() -> pd.DataFrame | None:
+    """Every saved +EV board (pipeline/ev.py), one row per side of each contract."""
+    from pipeline.ev import EV_COLS
+
+    files = sorted(EV_HISTORY.glob("ev_*.csv")) if EV_HISTORY.exists() else []
+    if not files:
+        return None
+    quotes = pd.concat([pd.read_csv(f, parse_dates=["fetched_at", "kickoff_utc"]) for f in files], ignore_index=True)
+    quotes[["method", "fair_books", "fair_lines", "flags"]] = quotes[["method", "fair_books", "fair_lines", "flags"]] \
+        .fillna("").astype(str)
+    return quotes[EV_COLS].drop(columns=["full_name", "team", "opponent", "position", "kickoff_utc"])
+
+
 def bluesky_team_mentions() -> pd.DataFrame | None:
     return pd.read_parquet(MENTIONS) if MENTIONS.exists() else None
 
@@ -221,6 +235,7 @@ TABLES = {
     "model_game_predictions": model_game_predictions,
     "odds_quotes": odds_quotes,
     "board_picks": board_picks,
+    "ev_quotes": ev_quotes,
     "bluesky_team_mentions": bluesky_team_mentions,
 }
 
