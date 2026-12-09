@@ -93,7 +93,7 @@ anything longer into a script in the repo, then run that.
 | `mvm-firehose` (Cloud Run service, always on, since Dec 4) | Bluesky's raw firehose (the relay's CBOR stream, several times Jetstream's bytes), landed untouched for volume → `landing/bluesky_firehose/`. The job `mvm-firehose-decode` (`stream/firehose_decode.py`, run by hand) decodes it and counts it by hour beside Jetstream; nothing else reads it. `stream.profile` counts it from the manifests. | `bash cloud/deploy.sh status` (files today) |
 | `mvm-news` (Cloud Run service, always on, since Dec 8) | GDELT's Web News NGrams feed as published (one row for every word of every online news article, about 65 GB of raw JSON a day) → `landing/gdelt_news/`, and its rows from NFL articles → `landing/gdelt_nfl/`. Loaded into Snowflake `RAW` every 30 minutes (`sql/snowflake/collector_ingest.sql`); nothing in Silver or Gold reads it yet. | `bash cloud/deploy.sh status` (files today); `gcloud run services logs read mvm-news --region us-east1 --limit 5` |
 | `mvm-polymarket` (Cloud Run service, always on, since Dec 8) | Polymarket's NFL events, markets and order books every 5 minutes, and every trade on every Polymarket market as two tapes (one row a trade, one row a wallet in it) → `landing/polymarket_events/`, `polymarket_markets/`, `polymarket_books/`, `polymarket_trades/`, `polymarket_fills/`, about 23 GB of raw JSON a day. Each tape's place is saved in `landing/_state/`, so a restart reads on from it. Loaded into Snowflake `RAW` every 30 minutes (`sql/snowflake/collector_ingest.sql`); nothing in Silver or Gold reads it yet. | `bash cloud/deploy.sh status`; `gcloud run services logs read mvm-polymarket --region us-east1 --limit 8` (one rate line a stream a minute) |
-| `mvm-news-history` and `mvm-news-whole` (Cloud Run jobs, one-time, both finished Dec 9, all 16 tasks each) and `mvm-kalshi-history` (one-time, started Dec 8) | `mvm-news-whole`: GDELT's whole files from 1 September 2026 → `landing/gdelt_news/` (`bash cloud/deploy.sh news-whole`). The NFL rows of GDELT's files back to June 2025 → `landing/gdelt_nfl/`; every past trade of the three Kalshi series the model prices, for markets closed since August 2025 → `landing/kalshi_trades_history/`. A rerun of either goes on from what has landed (`bash cloud/deploy.sh news-history`, `bash cloud/deploy.sh kalshi-history`). | Cloud Run → Jobs → Executions; the Kalshi job logs a summary line per series when it ends |
+| `mvm-news-history` (Cloud Run job; first run finished Dec 9; a second run for 2020 to May 2025 started Dec 9, 05:10 UTC, 32 tasks), `mvm-news-whole` (one-time, finished Dec 9, 16 tasks) and `mvm-kalshi-history` (one-time, started Dec 8) | `mvm-news-whole`: GDELT's whole files from 1 September 2026 → `landing/gdelt_news/` (`bash cloud/deploy.sh news-whole`). The NFL rows of GDELT's files back to June 2025, and from Dec 9 back to January 2020 → `landing/gdelt_nfl/`; every past trade of the three Kalshi series the model prices, for markets closed since August 2025 → `landing/kalshi_trades_history/`. A rerun of either goes on from what has landed (`bash cloud/deploy.sh news-history`, `bash cloud/deploy.sh kalshi-history`). | Cloud Run → Jobs → Executions; the Kalshi job logs a summary line per series when it ends |
 | Snowflake tasks (five) | Every 30 min: load the four capture tables (NFL posts, Kalshi quotes, every Kalshi trade, each quoted market's details), the Kalshi trade history and five Polymarket tables, and the GDELT NFL rows. Hourly: refresh the two external tables (the full Bluesky stream, GDELT's whole feed) | Snowsight → `MARKET_VS_MODEL.RAW` → Tasks |
 | `mvm-refresh` (Cloud Run job) + 4 Cloud Scheduler timers | Board Thu/Sun 9:00; closing prices before kickoffs; Kalshi + Silver/Gold + grading Tue/Fri 6:00 (Chicago time). Board and close runs then price the new board against Pinnacle and Circa (OddsPapi's free plan, `oddspapi-key` secret) for the +EV board (`pipeline/ev.py`). Every mode also pulls the kickoff forecast from Open-Meteo (since Dec 5; a failed pull keeps the previous file). Rebuilds Snowflake and its checks every run. | Cloud Run → Jobs → mvm-refresh → Executions; or `gcloud logging read 'resource.labels.job_name=mvm-refresh' --freshness 2h --limit 20 --format='value(textPayload)'` |
 | `mvm-oltp` (Cloud SQL Postgres) | The operational store (boards, quotes, tracked picks) | `bash cloud/cloudsql_up.sh` is safe to rerun |
@@ -1069,3 +1069,30 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - **Not the cause of anything on `feat/yardage-distribution`:** that branch has its own model code and does not
     use this input. Its own open item is the closing spread and total from `games.csv` used at a decision time
     26 hours before kickoff (`yardage/features.py`), which its step 2 report says has no quote clock.
+- **Dec 9, 05:13 UTC (Aidan's Claude): #59 and #64 merged; GDELT's NFL rows are being read back to 2020.**
+  - **Merged, on Aidan's word:** #59 (the diagrams, corrected against `main`, with a PNG of each in
+    `docs/diagrams/img/`) and #64 (the game totals leak, entry above). #64 needed `main` merged in first: this
+    file had a new entry on both sides.
+  - **The backfill.** Aidan asked for GDELT's NFL rows back to 2020 and nothing else from GDELT ("only NFL
+    data"), so that news about a player before a game can be tried as a model input on six seasons and not two.
+    - Execution `mvm-news-history-2746r`, started 05:10 UTC from `1ddcea6`:
+      `NEWS_TASKS=32 bash cloud/deploy.sh news-history 2020-01-01 2025-05-31`. It lands `gdelt_nfl` only.
+    - Checked first: GDELT's archive begins on 1 January 2020 (`docs/new_collectors.md` has the hours asked).
+    - 32 tasks and not 16, to end before the demo. The two history jobs of Dec 8 ran 32 tasks between them
+      with no failed file.
+    - **My estimate to Aidan was wrong.** I said about 13 hours. The first run took 19 hours for 538 days
+      (06:21 UTC Dec 8 to 01:21 UTC Dec 9), not the 3.5 I had in mind. Measured in this run's third minute:
+      284 GB of GDELT's files an hour, so about 43 hours for 1,978 days (about 12 TB of files, from sampled
+      hours), ending near 00:00 UTC on Dec 11.
+    - **Cost, estimated:** 32 tasks for 43 hours is about 1,400 vCPU-hours, near $100 of the trial credit at
+      Cloud Run's list price, against about $21 for the first run. Aidan was told and asked to have the credit
+      balance checked. The job can be stopped at any time and keeps what has landed (newest days first):
+      `gcloud run jobs executions cancel mvm-news-history-2746r --region us-east1`.
+    - **In Snowflake:** `LOAD_GDELT_NFL_EVERY_30_MIN` copies the new parts as they land. The first history
+      (798 million rows) took 15 task runs and 877 seconds of the warehouse in all.
+  - **Also running:** `mvm-kalshi-history` (game winners, 1,000 of 1,146 markets at 03:46 UTC, no failed market).
+    One Kalshi poll in the capture was reset at 05:05 UTC and the next sweep read it; the quote rate did not move.
+  - **Left to do:** the model work on the data that is loaded but unused (options given to Aidan, his choice
+    pending); the last full refresh, then the slides and the remaining reports (#30) and a dashboard redeploy;
+    with Alex: replace the live `LOAD_STREAMS`, redeploy `mvm-firehose-decode`, decode the old hours again;
+    record both history jobs' final counts when they end. Open pull request: #57 (Alex's measured day).

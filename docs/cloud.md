@@ -164,7 +164,7 @@ replaces the last good board. Each odds run refuses to spend more than 80 credit
 | Capture service `mvm-capture` | Cloud Run, us-east1, always on | service account `mvm-capture` (object admin on the bucket: it can write, overwrite and delete objects there, and nothing else) |
 | Raw firehose `mvm-firehose` (since 4 Dec) | Cloud Run, us-east1, always on, one instance | service account `mvm-capture`; the relay is public and needs no key |
 | News `mvm-news` and Polymarket `mvm-polymarket` (since 8 Dec) | Cloud Run, us-east1, always on, one instance each | service account `mvm-capture`; the feeds are public and need no key |
-| History jobs `mvm-news-history` and `mvm-news-whole` (one-time, both finished 9 Dec) and `mvm-kalshi-history` (one-time, started 8 Dec) | Cloud Run jobs, us-east1 | service account `mvm-capture`; no key |
+| History jobs `mvm-news-whole` (one-time, finished 9 Dec), `mvm-news-history` (its first run finished 9 Dec; a second run for 2020 to May 2025 started 9 Dec, 05:10 UTC, 32 tasks) and `mvm-kalshi-history` (one-time, started 8 Dec) | Cloud Run jobs, us-east1 | service account `mvm-capture`; no key |
 | `mvm-firehose-decode` (run by hand for a span of days) and `mvm-player-scan` (one-time, last run 2 Dec) | Cloud Run jobs, us-east1 | service account `mvm-capture`; no key |
 | Landing bucket | `gs://cnde-btb-127429465661` (`landing/`, `stage/`) | IAM |
 | Snowflake warehouse | `MARKET_VS_MODEL` on account `PSBXEVH-YD10556`, warehouse `MVM_WH` | user `MVM_SERVICE`, key pair (private key in Secret Manager `snowflake-key`) |
