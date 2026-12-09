@@ -1024,3 +1024,20 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     replace the live `LOAD_STREAMS`, redeploy `mvm-firehose-decode`, decode the old hours again with `--force`;
     (4) finished jobs: keep or delete, with Hayden's word; (5) the smaller items in the review file. Open pull
     requests: #57 (Alex's measured day; conflicts in this file), #59 (diagrams).
+- **Dec 9, 04:05 UTC (Aidan's Claude): the game totals leak fixed (review item D2).**
+  - **What it was:** `league_total_trend`, an input of the game total model, averaged the previous 256 totals in
+    kickoff order. Games in one kickoff slot therefore read each other's final scores: 1,302 of the 2,419 games
+    played since 2018 read at least one (1.8 on average, 9 at most).
+  - **The rule now** (`league_total_trend` in `pipeline/games.py`): a game counts only if it kicked off at least
+    4 hours earlier (`FINISHED_AFTER`), so a late game does not read an early game that may still be running.
+    Decision: 4 hours and not "any earlier kickoff", because a 1:00 game is not final at a 4:05 kickoff.
+  - **Measured, same data, with and without the fix** (`python -m evaluation.games_eval`): the total's mean
+    absolute error 10.8095 before, 10.8004 after; its gap to the closing line +0.3822 before, +0.3731 after.
+    Nothing about the margin or the win probability changes, since the input feeds the total only. So the leak
+    broke the rule but did not flatter the model.
+  - **Test:** `test_the_total_trend_reads_only_games_final_by_kickoff` in `tests/test_games.py`.
+  - **Not regenerated:** `reports/games_eval.*`. It changes with the next full refresh, with the other reports
+    (#30).
+  - **Not the cause of anything on `feat/yardage-distribution`:** that branch has its own model code and does not
+    use this input. Its own open item is the closing spread and total from `games.csv` used at a decision time
+    26 hours before kickoff (`yardage/features.py`), which its step 2 report says has no quote clock.

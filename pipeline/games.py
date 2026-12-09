@@ -46,6 +46,9 @@ TOTAL_FEATURES = ["qb_sum", "off_pass_sum", "off_rush_sum", "def_pass_sum", "def
 # Scored by games_eval on 2018-2026, one flag at a time. None joined the margin model.
 SCHEDULE_FEATURES = ["bye_diff", "west_to_east_early", "new_hc"]
 BYE_REST_DAYS = 13
+TREND_GAMES = 256  # the league total trend averages this many earlier games, about one regular season
+TREND_MIN_GAMES = 64  # and is empty until this many of them have a final score
+FINISHED_AFTER = pd.Timedelta(hours=4)  # a game counts as final for games kicking off this long after it
 EARLY_KICKOFF_MINUTES = 13 * 60  # 1:00 pm Eastern; gametime is already Eastern
 
 
@@ -197,11 +200,27 @@ def game_features(tables: dict[str, pd.DataFrame], all_games: pd.DataFrame,
     for short, col in pairs.items():
         games[f"{short}_diff"], games[f"{short}_sum"] = diff(col), total(col)
     games["plays_sum"] = total("team_dropbacks_last8") + total("team_rushes_last8")
-    # scoring drifts between eras: the average total of the previous 256 games, known before kickoff
-    played = games.sort_values("kickoff_utc")
-    trend = played["total"].shift(1).rolling(256, min_periods=64).mean()
-    games["league_total_trend"] = trend.reindex(games.index)
+    games["league_total_trend"] = league_total_trend(games)  # scoring drifts between eras
     return add_schedule_flags(games)
+
+
+def league_total_trend(games: pd.DataFrame) -> pd.Series:
+    """The average total of the TREND_GAMES games before each game that were final by its kickoff.
+
+    A game counts only if it kicked off at least FINISHED_AFTER earlier, so games in the same kickoff slot, and a
+    late game after an early one that may still be running, never see each other's scores. A game with no score
+    yet fills a place in the window and adds nothing to the average."""
+    played = games.sort_values("kickoff_utc", kind="stable")
+    totals = played["total"].to_numpy(dtype=float)
+    scored = ~np.isnan(totals)
+    points_so_far = np.concatenate([[0.0], np.cumsum(np.where(scored, totals, 0.0))])
+    scored_so_far = np.concatenate([[0], np.cumsum(scored)])
+    window_end = played["kickoff_utc"].searchsorted(played["kickoff_utc"] - FINISHED_AFTER, side="right")
+    window_start = np.maximum(window_end - TREND_GAMES, 0)
+    counted = scored_so_far[window_end] - scored_so_far[window_start]
+    points = points_so_far[window_end] - points_so_far[window_start]
+    trend = np.where(counted >= TREND_MIN_GAMES, points / np.maximum(counted, 1), np.nan)
+    return pd.Series(trend, index=played.index).reindex(games.index)
 
 
 def build_game_features(tables: dict[str, pd.DataFrame], player_features: pd.DataFrame) -> pd.DataFrame:

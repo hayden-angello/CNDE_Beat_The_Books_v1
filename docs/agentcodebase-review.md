@@ -64,7 +64,7 @@ The reviews did not only find problems. Checked and found correct:
 | # | Finding | Status |
 |---|---|---|
 | D1 | **A dashboard question read a full day of the Bluesky stream on selection.** `sql/analysis/firehose_volume.sql` filtered on the day only, and the Ask tab ran whichever question was selected with no button. Confirmed. | **Fixed:** the Ask tab runs a question only when its button is pressed; the query filters on `dt` and `hr`; the MCP server refuses any query on an external table that does not filter on both. |
-| D2 | **Leak in the game totals model.** `pipeline/games.py:201-203` averages the previous 256 totals in kickoff order, so games with the same kickoff see each other's final scores. Small (a few games in 256); it feeds the total on the game line, not the win probability or the yardage model. Confirmed. | **Open** (teammates' model code): group by kickoff slot before the shift, and add a truncation test. |
+| D2 | **Leak in the game totals model.** `pipeline/games.py:201-203` averages the previous 256 totals in kickoff order, so games with the same kickoff see each other's final scores. Small (a few games in 256); it feeds the total on the game line, not the win probability or the yardage model. Confirmed. | **Fixed** 9 Dec in `league_total_trend`: a game counts only if it kicked off at least 4 hours earlier. Measured on the same data, the total's error goes from 10.8095 to 10.8004 points: the leak was not helping the model. |
 | D3 | **The README and `reports/market_eval.json` are stale:** 32,311 markets from 27 November against 39,279 in the current Gold table and on the dashboard. | **Updated** 9 Dec: `reports/market_eval.*` regenerated from the Gold table of 8 Dec, 12:06 UTC (41,476 markets, equal to the warehouse the dashboard reads), and the README and `docs/build_so_far.md` follow it. **Open:** the slides, `reports/eda.md` and the local `reports/reconciliation.md` still carry the 27 November figures; they wait for the last full refresh (issue #30). |
 | D4 | **The load-skip check covered 4 of 12 stream tables** (`warehouse/check.py`), so a row skipped by the other loads would pass. Confirmed. | **Fixed:** all 12 are listed. |
 | D5 | The scorecard can grade a price a book had withdrawn (4 picks in the local copy): `pipeline/board.py` keeps `pulled_by_book` rows at their last price. | **Open.** It changes scorecard numbers, so it needs its own check before and after. |
@@ -158,7 +158,7 @@ Reviews C and E agree, and so does the second session:
 1. Done 9 Dec: `mvm-capture`, `mvm-firehose` and the dashboard redeployed from `768ca21`.
 2. F1: replace the live `LOAD_STREAMS`; redeploy `mvm-firehose-decode`; decode the old hours again with
    `--force` (with Alex).
-3. D2: the game totals leak (teammates).
+3. D2: fixed 9 Dec (the game totals leak); the game report follows at the next refresh.
 4. D3: the slides, `reports/eda.md` and the local reconciliation report, after the last full refresh
    (issue #30). The README and `reports/market_eval.*` were updated on 9 Dec.
 5. F2: one refresh shortly before the demo.
