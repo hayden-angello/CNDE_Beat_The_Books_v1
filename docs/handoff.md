@@ -1024,6 +1024,34 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     replace the live `LOAD_STREAMS`, redeploy `mvm-firehose-decode`, decode the old hours again with `--force`;
     (4) finished jobs: keep or delete, with Hayden's word; (5) the smaller items in the review file. Open pull
     requests: #57 (Alex's measured day; conflicts in this file), #59 (diagrams).
+- **Dec 9, 03:50 UTC (Hayden's Claude): the +EV board (#62), from a friend's scanner adapted to this repo.**
+  - **What it adds.** After each `board` and `close` run, `ingest.oddspapi` pulls Pinnacle's and Circa's prices
+    for upcoming NFL games (OddsPapi's free plan, secret `oddspapi-key`) and `pipeline.ev` prices every side on
+    our board against them: de-vigged the worst of four ways, moved to our line along a normal curve when the
+    sharp line differs, and else the median of our other books. A side is **+EV** at 3% (sharp, same line) or 5%
+    (moved line or consensus); above 20% it is marked suspicious instead. **High priority** = +EV and our model
+    also favours that side (model probability above the price's break-even). New table `mart.fact_ev_quote`
+    (graded like `fact_pick`), queries `sql/analysis/ev_board.sql` and `ev_record.sql`, and a `+EV` tab plus a
+    "High priority plays" section on the Edge board. Paper tracking only, like the rest of the board.
+  - **Cost: none.** The free plan allows 250 counted requests a month and blocks the 251st; it never bills. A
+    run spends one counted request per sharp book (two), plus the team list when a new team shows up; the
+    code keeps 40 in reserve and stops spending below that. About 15 a week on the current timers.
+  - **Found on the free plan:** `historical-odds` is free but answers only for finished games (403
+    `RESTRICTED_ACCESS` for an upcoming one), so live prices come from the counted `odds-by-tournaments` call
+    (NFL is tournament 31), which returns every NFL game with its props in one request.
+  - **Two bugs found by the first real run (`mvm-refresh-bxz7r`), both fixed with tests:** Pinnacle writes
+    names last-name-first ("DeVito, Tommy"), so 0 players matched; names now match on their set of words (10 of
+    10 Thursday players matched after the fix: 88 sides priced, 4 +EV). And an under inherited the board row's
+    "model overs lost" caution; that caution now follows the side being priced.
+  - **Verified for real:** run `mvm-refresh-s4knf` (from the merged branch): Pinnacle matched 10 of 10 players,
+    86 sides priced, 3 +EV, 0 high priority; Snowflake reconciliation 90 passed, 0 failed (`fact_ev_quote` keeps
+    every row of `raw.ev_quotes`). On the same line, Pinnacle's fair price puts our books' sides at -3.3% EV on
+    average: about the books' margin, as it should be. #62 merged as `a87bb7c`; `mvm-refresh` runs that code.
+  - **Third bug, found on the deployed dashboard:** with no high-priority play, the Edge board crashed building
+    the bet label (Arrow strings + an empty float column). Fixed in the follow-up with a test, and `mvm-app`
+    redeployed from it.
+  - **Not done:** tracking the +EV record over weeks (issue #61). Sunday's board is the first with props on
+    every game; Pinnacle had props only for the Thursday game on Dec 8.
 - **Dec 9, 04:05 UTC (Aidan's Claude): the game totals leak fixed (review item D2).**
   - **What it was:** `league_total_trend`, an input of the game total model, averaged the previous 256 totals in
     kickoff order. Games in one kickoff slot therefore read each other's final scores: 1,302 of the 2,419 games
