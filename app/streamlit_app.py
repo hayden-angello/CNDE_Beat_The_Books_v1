@@ -730,11 +730,17 @@ def ask_tab() -> None:
     name = st.selectbox("A question the warehouse already knows how to answer", queries.names(),
                         format_func=lambda n: n.replace("_", " ").capitalize())
     st.write(queries.question(name))
-    result = run_named(name)
-    if result is None:
-        st.info("This question needs a source that has not been collected yet.")
+    # a question runs only when asked for: some read gigabytes across clouds, and a tab renders on every page load
+    if st.button("Run this question", key="ask_run"):
+        st.session_state["asked_question"] = name
+    if st.session_state.get("asked_question") != name:
+        st.caption("Press the button to run it against the warehouse.")
     else:
-        st.dataframe(result, hide_index=True, use_container_width=True)
+        result = run_named(name)
+        if result is None:
+            st.info("This question needs a source that has not been collected yet.")
+        else:
+            st.dataframe(result, hide_index=True, use_container_width=True)
     with st.expander("The SQL"):
         st.code(queries.sql(name), language="sql")
     st.caption("Claude can ask these and write its own SQL through the MCP server: `python -m mcp_server.server`.")
