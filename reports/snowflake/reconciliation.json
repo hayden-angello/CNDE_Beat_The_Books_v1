@@ -3,9 +3,9 @@
   "checks": [
     {
       "kind": "source",
-      "check": "Kalshi hourly candles in 45,858 landed JSON files = rows staged",
-      "expected": 2931776,
-      "actual": 2931776,
+      "check": "Kalshi hourly candles in 48,621 landed JSON files = rows staged",
+      "expected": 3100188,
+      "actual": 3100188,
       "passed": true,
       "note": ""
     },
@@ -19,12 +19,35 @@
     },
     {
       "kind": "oltp",
-      "check": "operational store: quotes and picks = rows in RAW",
-      "expected": null,
-      "actual": null,
+      "check": "prop_quote rows in Postgres = raw.odds_quotes rows",
+      "expected": 4452,
+      "actual": 4452,
       "passed": true,
-      "skipped": true,
-      "note": "OLTP_URL is not set on this machine"
+      "note": ""
+    },
+    {
+      "kind": "oltp",
+      "check": "total of quoted lines in Postgres = in raw.odds_quotes",
+      "expected": 142075.0,
+      "actual": 142075.0,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "oltp",
+      "check": "board_pick rows in Postgres = raw.board_picks rows",
+      "expected": 4140,
+      "actual": 4140,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "oltp",
+      "check": "tracked picks in Postgres = tracked picks in fact_pick",
+      "expected": 0,
+      "actual": 0,
+      "passed": true,
+      "note": ""
     },
     {
       "kind": "load",
@@ -37,72 +60,104 @@
     {
       "kind": "load",
       "check": "raw.nfl_games: total total",
-      "expected": 146547.0,
-      "actual": 146547.0,
+      "expected": 147161.0,
+      "actual": 147161.0,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.nfl_stadiums: rows",
+      "expected": 47,
+      "actual": 47,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.kickoff_weather: rows",
+      "expected": 2451,
+      "actual": 2451,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.kickoff_weather: total precip_mm",
+      "expected": 634.5,
+      "actual": 634.5,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "load",
+      "check": "raw.model_game_features: rows",
+      "expected": 3300,
+      "actual": 3300,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.nfl_rosters_weekly: rows",
-      "expected": 527513,
-      "actual": 527513,
+      "expected": 529797,
+      "actual": 529797,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.nfl_player_stats: rows",
-      "expected": 212065,
-      "actual": 212065,
+      "expected": 213005,
+      "actual": 213005,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.nfl_player_stats: total receiving_yards",
-      "expected": 1565163.0,
-      "actual": 1565163.0,
+      "expected": 1571885.0,
+      "actual": 1571885.0,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.nfl_injuries: rows",
-      "expected": 64622,
-      "actual": 64622,
+      "expected": 64970,
+      "actual": 64970,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.kalshi_markets: rows",
-      "expected": 47691,
-      "actual": 47691,
+      "expected": 50472,
+      "actual": 50472,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.kalshi_markets: total threshold",
-      "expected": 2265958.5,
-      "actual": 2265958.5,
+      "expected": 2400847.0,
+      "actual": 2400847.0,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.kalshi_candles: rows",
-      "expected": 2931776,
-      "actual": 2931776,
+      "expected": 3100188,
+      "actual": 3100188,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.kalshi_candles: total volume",
-      "expected": 8421994535.75,
-      "actual": 8421994535.75,
+      "expected": 8752452226.74,
+      "actual": 8752452226.74,
       "passed": true,
       "note": ""
     },
@@ -117,16 +172,16 @@
     {
       "kind": "load",
       "check": "raw.model_player_features: rows",
-      "expected": 118364,
-      "actual": 118364,
+      "expected": 118955,
+      "actual": 118955,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.model_market_predictions: rows",
-      "expected": 42306,
-      "actual": 42306,
+      "expected": 44769,
+      "actual": 44769,
       "passed": true,
       "note": ""
     },
@@ -141,32 +196,56 @@
     {
       "kind": "load",
       "check": "raw.odds_quotes: rows",
-      "expected": 2499,
-      "actual": 2499,
+      "expected": 4452,
+      "actual": 4452,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.odds_quotes: total line",
-      "expected": 84918.5,
-      "actual": 84918.5,
+      "expected": 142075.0,
+      "actual": 142075.0,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.board_picks: rows",
-      "expected": 1546,
-      "actual": 1546,
+      "expected": 4140,
+      "actual": 4140,
       "passed": true,
       "note": ""
     },
     {
       "kind": "load",
       "check": "raw.board_picks: total edge",
-      "expected": 32.321,
-      "actual": 32.321,
+      "expected": 220.2035,
+      "actual": 220.2035,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "stream",
+      "check": "raw.stream_bluesky_nfl: rows skipped by the load in the 1,061 parts (835,984 rows) loaded since 2026-12-04 19:45 UTC",
+      "expected": 0,
+      "actual": 0,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "stream",
+      "check": "raw.stream_kalshi_quotes: rows skipped by the load in the 1,079 parts (138,932,142 rows) loaded since 2026-12-04 19:45 UTC",
+      "expected": 0,
+      "actual": 0,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "stream",
+      "check": "raw.stream_kalshi_trades: rows skipped by the load in the 1,061 parts (78,703,108 rows) loaded since 2026-12-04 19:45 UTC",
+      "expected": 0,
+      "actual": 0,
       "passed": true,
       "note": ""
     },
@@ -237,64 +316,64 @@
     {
       "kind": "model",
       "check": "mart.fact_market_price keeps every row of raw.kalshi_candles: rows",
-      "expected": 2931776.0,
-      "actual": 2931776.0,
+      "expected": 3100188.0,
+      "actual": 3100188.0,
       "passed": true,
       "note": ""
     },
     {
       "kind": "model",
       "check": "mart.fact_market_price keeps every row of raw.kalshi_candles: total volume",
-      "expected": 8421994535.75,
-      "actual": 8421994535.75,
+      "expected": 8752452226.74,
+      "actual": 8752452226.74,
       "passed": true,
       "note": ""
     },
     {
       "kind": "model",
       "check": "mart.fact_player_game keeps every row of raw.nfl_player_stats: rows",
-      "expected": 212065.0,
-      "actual": 212065.0,
+      "expected": 213005.0,
+      "actual": 213005.0,
       "passed": true,
       "note": ""
     },
     {
       "kind": "model",
       "check": "mart.fact_player_game keeps every row of raw.nfl_player_stats: total receiving_yards",
-      "expected": 1565163.0,
-      "actual": 1565163.0,
+      "expected": 1571885.0,
+      "actual": 1571885.0,
       "passed": true,
       "note": ""
     },
     {
       "kind": "model",
       "check": "mart.fact_player_game keeps every row of raw.nfl_player_stats: rows",
-      "expected": 212065.0,
-      "actual": 212065.0,
+      "expected": 213005.0,
+      "actual": 213005.0,
       "passed": true,
       "note": ""
     },
     {
       "kind": "model",
       "check": "mart.fact_player_game keeps every row of raw.nfl_player_stats: total rushing_yards",
-      "expected": 734081.0,
-      "actual": 734081.0,
+      "expected": 737139.0,
+      "actual": 737139.0,
       "passed": true,
       "note": ""
     },
     {
       "kind": "model",
       "check": "mart.dim_market keeps every row of raw.kalshi_markets: rows",
-      "expected": 47691.0,
-      "actual": 47691.0,
+      "expected": 50472.0,
+      "actual": 50472.0,
       "passed": true,
       "note": ""
     },
     {
       "kind": "model",
       "check": "mart.dim_market keeps every row of raw.kalshi_markets: total threshold",
-      "expected": 2265958.5,
-      "actual": 2265958.5,
+      "expected": 2400847.0,
+      "actual": 2400847.0,
       "passed": true,
       "note": ""
     },
@@ -309,8 +388,8 @@
     {
       "kind": "model",
       "check": "mart.dim_game keeps every row of raw.nfl_games: total total_points",
-      "expected": 146547.0,
-      "actual": 146547.0,
+      "expected": 147161.0,
+      "actual": 147161.0,
       "passed": true,
       "note": ""
     },
@@ -325,8 +404,8 @@
     {
       "kind": "model",
       "check": "dim_player: every roster week falls inside exactly one version",
-      "expected": 525593,
-      "actual": 525593,
+      "expected": 527877,
+      "actual": 527877,
       "passed": true,
       "note": ""
     },
@@ -365,8 +444,8 @@
     {
       "kind": "python",
       "check": "every market in the pandas Gold table is in fact_market_snapshot",
-      "expected": 42306,
-      "actual": 42306,
+      "expected": 44769,
+      "actual": 44769,
       "passed": true,
       "note": ""
     },
@@ -437,61 +516,101 @@
     {
       "kind": "python",
       "check": "Brier score, model, game_winner, liquid markets",
-      "expected": 0.219002,
-      "actual": 0.219002,
+      "expected": 0.219111,
+      "actual": 0.219111,
       "passed": true,
       "note": ""
     },
     {
       "kind": "python",
       "check": "Brier score, market, game_winner, liquid markets",
-      "expected": 0.211509,
-      "actual": 0.211509,
+      "expected": 0.212076,
+      "actual": 0.212076,
       "passed": true,
       "note": ""
     },
     {
       "kind": "python",
       "check": "Brier score, model, rec_yds, liquid markets",
-      "expected": 0.180958,
-      "actual": 0.180958,
+      "expected": 0.180484,
+      "actual": 0.180484,
       "passed": true,
       "note": ""
     },
     {
       "kind": "python",
       "check": "Brier score, market, rec_yds, liquid markets",
-      "expected": 0.173331,
-      "actual": 0.173331,
+      "expected": 0.173522,
+      "actual": 0.173522,
       "passed": true,
       "note": ""
     },
     {
       "kind": "python",
       "check": "Brier score, model, rush_yds, liquid markets",
-      "expected": 0.187273,
-      "actual": 0.187273,
+      "expected": 0.185159,
+      "actual": 0.185159,
       "passed": true,
       "note": ""
     },
     {
       "kind": "python",
       "check": "Brier score, market, rush_yds, liquid markets",
-      "expected": 0.171921,
-      "actual": 0.171921,
+      "expected": 0.171911,
+      "actual": 0.171911,
       "passed": true,
       "note": ""
     },
     {
       "kind": "python",
       "check": "player versions identical to pandas for the 10,079 players never listed twice in one week",
-      "expected": 29339,
-      "actual": 29339,
+      "expected": 29397,
+      "actual": 29397,
       "passed": true,
       "note": "187 players have a week on two teams; pandas resolved those by file order, SQL by a fixed rule, so they are compared separately"
+    },
+    {
+      "kind": "python",
+      "check": "schedule flags: every Python game is in dim_game",
+      "expected": 3300,
+      "actual": 3300,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "python",
+      "check": "schedule flags: games where SQL bye_diff differs from Python",
+      "expected": 0,
+      "actual": 0,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "python",
+      "check": "schedule flags: games where SQL west_to_east_early differs from Python",
+      "expected": 0,
+      "actual": 0,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "python",
+      "check": "schedule flags: games where SQL new_hc differs from Python",
+      "expected": 0,
+      "actual": 0,
+      "passed": true,
+      "note": ""
+    },
+    {
+      "kind": "python",
+      "check": "kickoff weather: every forecast row joins a game",
+      "expected": 2451,
+      "actual": 2451,
+      "passed": true,
+      "note": ""
     }
   ],
   "failed": 0,
-  "skipped": 1,
-  "passed": 60
+  "skipped": 0,
+  "passed": 76
 }

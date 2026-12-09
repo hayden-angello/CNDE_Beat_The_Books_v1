@@ -36,8 +36,8 @@ All of it is running in the cloud today.
 
 | Question | What we found |
 |---|---|
-| Does our model price Kalshi's markets better than Kalshi? | No. Kalshi is more accurate on receiving yards, rushing yards and game winners. Lower Brier score is better: Kalshi 0.1750 vs. model 0.1823 on receiving yards, 0.1713 vs. 0.1833 on rushing, 0.2119 vs. 0.2207 on game winners. |
-| Would betting where the model disagrees make money? | No. Simulated bets lose 1% to 7% after fees. Overs lose badly (5% to 21%); unders land near break-even (-3% to +3%). |
+| Does our model price Kalshi's markets better than Kalshi? | No. Kalshi is more accurate on receiving yards, rushing yards and game winners. Lower Brier score is better: Kalshi 0.1735 vs. model 0.1805 on receiving yards, 0.1719 vs. 0.1852 on rushing, 0.2121 vs. 0.2191 on game winners. |
+| Would betting where the model disagrees make money? | No. Simulated bets lose 1% to 6% after fees. Rushing overs lose badly (12% to 16%); receiving overs and all unders land near break-even (-2% to +4%). |
 | Does our game model beat the sportsbooks' closing lines? | No, in every season since 2018. |
 | How early is the market sharp? | Its accuracy barely changes in the last three days before kickoff. What does change is the cost to trade: it falls about sixfold over the week. |
 | First live paper test | The board for LAC at BAL (Nov 16) went 6-4, +1.24 units. That is one game, so it is a good sign and not proof. |

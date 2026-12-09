@@ -50,7 +50,7 @@ The reviews did not only find problems. Checked and found correct:
 
 | # | Finding | Status |
 |---|---|---|
-| C1 | **A failed save of the Bluesky position crashes the capture.** In `stream/service.py` and `stream/firehose.py` the write of the cursor sat outside the error handling. One storage error ended the flush loop and the service; in the worst case the open Kalshi quote and trade parts (up to 5 minutes, not replayable) were never uploaded. Confirmed in the code. It has not been seen in the logs. | **Fixed** in the review-fixes pull request (code and tests). **Open:** the running services still have the old code until `mvm-capture` and `mvm-firehose` are redeployed. |
+| C1 | **A failed save of the Bluesky position crashes the capture.** In `stream/service.py` and `stream/firehose.py` the write of the cursor sat outside the error handling. One storage error ended the flush loop and the service; in the worst case the open Kalshi quote and trade parts (up to 5 minutes, not replayable) were never uploaded. Confirmed in the code. It has not been seen in the logs. | **Fixed** in the review-fixes pull request (code and tests). **Deployed** 9 Dec, 02:45 and 02:47 UTC: `mvm-capture-00007-t9p` and `mvm-firehose-00002-blv`. |
 | C2 | **A part that fails to upload could be skipped for good:** a later part of the same stream could land and move the saved position past it. Also, nothing limited how many closed parts could wait in memory during a long storage outage. | **Fixed** with C1: a stream's parts now upload in order and stop at the first failure; at shutdown the parts behind a failed one are still landed (quotes cannot be read again) and the position stays before the failed part. The raw firehose stops reading the relay while 8 parts wait, and reads on from its cursor afterwards. **Open:** the main capture has no such limit, because its readers would need a way to pause; a full storage outage would fill its memory in roughly 3 to 4 hours (an estimate), as before. |
 | C3 | A Kalshi candle market missing from a batch reply is saved with no candles and never fetched again (`ingest/kalshi_backfill.py`). Whether Kalshi ever leaves a ticker out is not known. | **Partly:** the count is now logged. The behaviour is unchanged, because a traded market with no candles in its window is also possible. Open for whoever owns the candle pull. |
 | C4 | The Kalshi trade history is filed under the day it was fetched, not the day of the trade, so `stream.profile` reports the job's fetch rate as a stream rate. | **Open.** Documented in `docs/new_collectors.md`; do not quote a per-second rate for this stream. |
@@ -65,7 +65,7 @@ The reviews did not only find problems. Checked and found correct:
 |---|---|---|
 | D1 | **A dashboard question read a full day of the Bluesky stream on selection.** `sql/analysis/firehose_volume.sql` filtered on the day only, and the Ask tab ran whichever question was selected with no button. Confirmed. | **Fixed:** the Ask tab runs a question only when its button is pressed; the query filters on `dt` and `hr`; the MCP server refuses any query on an external table that does not filter on both. |
 | D2 | **Leak in the game totals model.** `pipeline/games.py:201-203` averages the previous 256 totals in kickoff order, so games with the same kickoff see each other's final scores. Small (a few games in 256); it feeds the total on the game line, not the win probability or the yardage model. Confirmed. | **Open** (teammates' model code): group by kickoff slot before the shift, and add a truncation test. |
-| D3 | **The README and `reports/market_eval.json` are stale:** 32,311 markets from 27 November against 39,279 in the current Gold table and on the dashboard. | **Open:** this is issue #30 (final numbers), best done once after the last full refresh before submission. |
+| D3 | **The README and `reports/market_eval.json` are stale:** 32,311 markets from 27 November against 39,279 in the current Gold table and on the dashboard. | **Updated** 9 Dec: `reports/market_eval.*` regenerated from the Gold table of 8 Dec, 12:06 UTC (41,476 markets, equal to the warehouse the dashboard reads), and the README and `docs/build_so_far.md` follow it. **Open:** the slides, `reports/eda.md` and the local `reports/reconciliation.md` still carry the 27 November figures; they wait for the last full refresh (issue #30). |
 | D4 | **The load-skip check covered 4 of 12 stream tables** (`warehouse/check.py`), so a row skipped by the other loads would pass. Confirmed. | **Fixed:** all 12 are listed. |
 | D5 | The scorecard can grade a price a book had withdrawn (4 picks in the local copy): `pipeline/board.py` keeps `pulled_by_book` rows at their last price. | **Open.** It changes scorecard numbers, so it needs its own check before and after. |
 | D6 | Local DuckDB and Snowflake disagree on time zone by 6 hours in the buzz tables. | **Open:** set the DuckDB session to UTC in `Warehouse.__init__`. |
@@ -155,11 +155,12 @@ Reviews C and E agree, and so does the second session:
 
 ## Still to do, in order
 
-1. Redeploy `mvm-capture` and `mvm-firehose` with the C1 and C2 fix, at a quiet time (Aidan).
+1. Done 9 Dec: `mvm-capture`, `mvm-firehose` and the dashboard redeployed from `768ca21`.
 2. F1: replace the live `LOAD_STREAMS`; redeploy `mvm-firehose-decode`; decode the old hours again with
    `--force` (with Alex).
 3. D2: the game totals leak (teammates).
-4. D3: final numbers, issue #30, after the last full refresh.
+4. D3: the slides, `reports/eda.md` and the local reconciliation report, after the last full refresh
+   (issue #30). The README and `reports/market_eval.*` were updated on 9 Dec.
 5. F2: one refresh shortly before the demo.
 6. D5 to D9, C3, C6, C7: the smaller correctness items.
 7. Use the unused data (table above), then the model.

@@ -980,3 +980,47 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     refresh; (5) one refresh shortly before the demo; (6) the smaller items listed in the review file; (7) use
     the data that is loaded but unused; (8) delete finished jobs, with Hayden's word. Open pull requests: #57
     (Alex's measured day; conflicts in this file), #59 (diagrams). `mvm-kalshi-history` is still running.
+- **Dec 9, 02:57 UTC (Aidan's Claude): #60 merged, the capture, the firehose and the dashboard redeployed,
+  and the market figures brought up to date.**
+  - **#60 merged** as `768ca21` (the review fixes and `docs/agentcodebase-review.md`).
+  - **Three services redeployed from `768ca21`.** Each one's settings were compared before and after: only the
+    image changed. A redeploy replaces the running program; it does not touch the bucket or start a run over.
+    - `mvm-capture`: revision `mvm-capture-00007-t9p` (was `00006-7zc`), started 02:45:40 UTC. The old revision
+      landed its open parts and logged `stream stopped` at 02:45:45. No gap: the old revision's last quote part
+      ends at 02:45:44 and the new one's first starts at 02:45:40. The new revision resumed the trade tape from
+      02:42:51 and Bluesky from 02:43:22 (the last saved positions), so about three minutes of trades and of
+      Bluesky events landed twice. The staging view keeps one row per `trade_id`. Rates five minutes later:
+      quotes 357, trades 267 to 283, Bluesky 405 to 412 events a second.
+    - `mvm-firehose`: revision `mvm-firehose-00002-blv` (was `00001-c9z`), reading from the saved cursor at
+      02:46:57 UTC. The old revision landed its last part and stopped at 02:47:02, so the frames of its last parts
+      landed twice and none are missing. The new revision lands a part about every 35 seconds and saves its cursor.
+    - `mvm-app`: revision `mvm-app-00011-p7g` (was `00010-wss`). One real session rendered all six tabs with no
+      exception and no warning (12 disagreements shown, 67 contracts priced, 524 whale orders on 22 games,
+      508 settled). The Ask tab now runs a question only when its button is pressed.
+    - `deploy.sh` again printed "Setting IAM policy failed" for each: the Editor role cannot change who may call
+      a service. All three stay private.
+  - **Market figures updated (part of #30).** `reports/market_eval.*` was regenerated from the Gold table the
+    refresh wrote on 8 Dec at 12:06 UTC: 41,476 liquid markets (27,099 receiving, 13,437 rushing, 940 game
+    winner), up from 32,311 on 27 November. A query on `mart.fact_market_snapshot` with `MVM_READER` returns
+    the same counts and Brier scores, and so does `reports/snowflake/reconciliation.md` (76 checks passed,
+    0 failed), copied from the bucket with the build report.
+    - Brier, Kalshi against the model: receiving 0.1735 and 0.1805, rushing 0.1719 and 0.1852, game winner
+      0.2121 and 0.2191. Kalshi is still ahead on all three and each interval still excludes zero.
+    - Simulated yardage bets lose 1% to 6% at every edge threshold (was 1% to 7%).
+    - **One finding changed.** "Overs lose 5% to 21%" is no longer true of receiving yards: receiving overs
+      are at -1.6% and +0.9%, inside their intervals. Rushing overs still lose 12% to 16% and their intervals
+      exclude zero. The README, `docs/build_so_far.md` and the description at the top of `pipeline/board.py`
+      now say so. The board's rule (unders on established players first, a caution on every other row) is not
+      changed; whether receiving overs keep their caution is a decision for the model work.
+    - **Not updated, on purpose:** the slides (`docs/slides_outline.md`, `docs/slides/build_deck.py` and the
+      deck), `reports/eda.md` and the local `reports/reconciliation.md` still carry the 27 November figures.
+      They change once, after the last full refresh. The dashboard's pipeline tab shows the build reports it
+      was deployed with; redeploy it after that refresh.
+  - **Running:** `mvm-kalshi-history` is in its first series, with no failed market. One rate-limit reply at
+    02:55 UTC, retried by the job.
+  - **Left to do, in order:** (1) use the data that is loaded but unused (Kalshi trade history, Polymarket,
+    GDELT's NFL rows) and, with it, the game totals leak in `pipeline/games.py:201`; (2) the last full refresh,
+    then the slides and the remaining reports (#30) and a dashboard redeploy; (3) with Alex, when he is done:
+    replace the live `LOAD_STREAMS`, redeploy `mvm-firehose-decode`, decode the old hours again with `--force`;
+    (4) finished jobs: keep or delete, with Hayden's word; (5) the smaller items in the review file. Open pull
+    requests: #57 (Alex's measured day; conflicts in this file), #59 (diagrams).
