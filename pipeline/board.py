@@ -18,7 +18,7 @@ knows. Each saved board is kept for grading; the scorecard counts each pick once
 made before kickoff.
 
 Read it as a list of disagreements, not a list of bets. On two seasons of Kalshi prices the
-model's overs lost 5% to 21% and its unders landed within a few points of break-even
+model's rushing overs lost 12% to 16% and its unders landed within a few points of break-even
 (reports/market_eval.md, "Overs and unders"), so board.md puts unders on established, healthy
 players first and writes the reason for caution on every other row.
 """

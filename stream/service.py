@@ -53,7 +53,9 @@ class Capture:
         self.stop = asyncio.Event()
         self.started = time.time()
         self.writers = {name: PartWriter(name, self.sink, part_seconds) for name in self.sources()}
-        self.pending: list[tuple[PartWriter, dict]] = []  # closed parts not uploaded yet
+        self.pending: list[tuple[PartWriter, dict]] = []  # closed parts not uploaded yet, oldest first
+        self.landed_through: dict[str, int] = {}  # stream -> the newest event of its last landed part
+        self.saved_through: dict[str, int] = {}  # stream -> the position this instance last saved
         self.last_minute = {name: 0 for name in self.writers}
 
     def sources(self) -> list[str]:
@@ -63,27 +65,64 @@ class Capture:
 
     # ---------- uploading ----------
     async def flush(self, everything: bool = False) -> None:
-        """Close parts that are due (or all of them) and upload every closed part. A failed upload is kept
-        and retried on the next pass; nothing is dropped."""
+        """Close parts that are due (or all of them) and upload every closed part, each stream's parts in the
+        order they were written, then save the positions to resume from. A failed upload is kept and retried on
+        the next pass; nothing is dropped."""
         for writer in self.writers.values():
             if everything or writer.due():
                 part = writer.close_part()
                 if part:
                     self.pending.append((writer, part))
-        still_pending = []
-        for writer, part in self.pending:
+        for writer in self.writers.values():
+            await self.upload_waiting_parts(writer)
+        await self.save_positions()
+
+    async def last_flush(self) -> None:
+        """The flush at shutdown: close every part and try every closed part once, even behind one that fails.
+        There is no next flush to keep the order for, and quotes and market details cannot be read again, so a
+        part behind a failed one is landed. The position still stops before the failed part."""
+        for writer in self.writers.values():
+            part = writer.close_part()
+            if part:
+                self.pending.append((writer, part))
+        for writer in self.writers.values():
+            await self.upload_waiting_parts(writer, past_failures=True)
+        await self.save_positions()
+
+    async def upload_waiting_parts(self, writer: PartWriter, past_failures: bool = False) -> None:
+        """Upload one stream's closed parts, oldest first. A part leaves the line only when it has landed; one
+        that fails ends this stream's attempt and stays first in line for the next flush, so the stream's parts
+        land in order and its position never moves past a part that has not landed. With `past_failures` (the
+        last flush only) the parts behind a failed one are tried too, and the position is left where it was."""
+        failed = False
+        for part in [part for owner, part in self.pending if owner is writer]:
             try:
                 manifest = await asyncio.to_thread(writer.upload, part)
             except Exception as error:
                 log.warning("upload of %s failed, will retry: %s", part["key"], error)
-                still_pending.append((writer, part))
+                if not past_failures:
+                    return
+                failed = True
                 continue
+            self.pending.remove((writer, part))
             log.info("landed %s: %d events, %.1f MB raw, %.1f MB gz", manifest["key"], manifest["events"],
                      manifest["raw_bytes"] / 1e6, manifest["gz_bytes"] / 1e6)
-            position_key = POSITION_KEYS.get(writer.source)
-            if position_key and manifest["last_event_us"]:
-                await asyncio.to_thread(self.sink.put_text, position_key, str(manifest["last_event_us"]))
-        self.pending = still_pending
+            if manifest["last_event_us"] and not failed:
+                self.landed_through[writer.source] = manifest["last_event_us"]
+
+    async def save_positions(self) -> None:
+        """Save each resumable stream's position: the newest event of its last landed part. A save that fails
+        is logged and tried again on the next flush with the newest position by then; it never raises."""
+        for source, position_key in POSITION_KEYS.items():
+            landed = self.landed_through.get(source)
+            if landed is None or landed == self.saved_through.get(source):
+                continue
+            try:
+                await asyncio.to_thread(self.sink.put_text, position_key, str(landed))
+            except Exception as error:  # a restart before the next save repeats the part, and loses nothing
+                log.warning("saving %s failed, will retry: %s", position_key, error)
+            else:
+                self.saved_through[source] = landed
 
     async def flusher(self) -> None:
         while not self.stop.is_set():
@@ -157,7 +196,7 @@ class Capture:
             stopped.cancel()
             if server:
                 server.close()
-            await self.flush(everything=True)
+            await self.last_flush()
             log.info("stopped; final state %s", json.dumps(self.status()["sources"]))
         failures = [task.exception() for task in tasks if task.done() and not task.cancelled() and task.exception()]
         if failures:  # end with the task's error, as before, so Cloud Run restarts the service

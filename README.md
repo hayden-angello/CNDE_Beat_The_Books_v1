@@ -23,8 +23,8 @@ Who has this problem and what a good answer changes:
 
 | Question | Answer | Where |
 |---|---|---|
-| Does the model price Kalshi's markets better than Kalshi? | No. Kalshi's Brier score is lower on receiving yards (0.1750 vs. 0.1823), rushing yards (0.1713 vs. 0.1833) and game winners (0.2119 vs. 0.2207). | `reports/market_eval.md` |
-| Would betting the disagreements pay? | No. Simulated yardage bets lose 1% to 7% after fees at every edge threshold. Overs lose 5% to 21%; unders land between -3% and +3%. | `reports/market_eval.md` |
+| Does the model price Kalshi's markets better than Kalshi? | No. Kalshi's Brier score is lower on receiving yards (0.1735 vs. 0.1805), rushing yards (0.1719 vs. 0.1852) and game winners (0.2121 vs. 0.2191), on 41,476 liquid markets. | `reports/market_eval.md` |
+| Would betting the disagreements pay? | No. Simulated yardage bets lose 1% to 6% after fees at every edge threshold. Rushing overs lose 12% to 16%; receiving overs and all unders land between -2% and +4%, within noise. | `reports/market_eval.md` |
 | Does the game model beat the sportsbooks' closing lines? | No, in every season from 2018. | `reports/games_eval.md` |
 | Which model inputs help on seasons the model has not seen? | Usage, availability, team context and current role. Closing lines and expected yards (ffopportunity) add almost nothing and are left out. | `reports/yards_eval.md` |
 | How early is the market sharp? | Its accuracy barely changes over the last three days, but the cost of trading a player market falls sixfold in the week before kickoff. | `sql/analysis/price_path.sql`, `reports/eda.md` |

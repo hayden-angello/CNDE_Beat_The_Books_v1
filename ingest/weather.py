@@ -47,6 +47,9 @@ def load_games() -> pd.DataFrame:
     games["kickoff_utc"] = (local.dt.tz_localize("America/New_York", ambiguous="NaT", nonexistent="shift_forward")
                             .dt.tz_convert("UTC"))
     keep = ["game_id", "season", "kickoff_utc", "home_team", "stadium"]
+    no_kickoff = int(games["kickoff_utc"].isna().sum())
+    if no_kickoff:
+        log.warning("%d of %d games have no kickoff time that can be read and get no forecast", no_kickoff, len(games))
     return games[keep].dropna(subset=["kickoff_utc"]).reset_index(drop=True)
 
 

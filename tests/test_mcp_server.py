@@ -12,7 +12,9 @@ from warehouse import DUCKDB_PATH  # noqa: E402
 @pytest.mark.parametrize("sql", [
     "SELECT family, COUNT(*) FROM mart.fact_market_snapshot GROUP BY family",
     "WITH liquid AS (SELECT * FROM mart.fact_market_snapshot WHERE liquid) SELECT COUNT(*) FROM liquid;",
-    "SELECT * FROM mart.dim_team UNION ALL SELECT * FROM mart.dim_team"])
+    "SELECT * FROM mart.dim_team UNION ALL SELECT * FROM mart.dim_team",
+    "SELECT COUNT(*) FROM raw.bluesky_firehose WHERE dt = '2026-12-08' AND hr = '18'",
+    "SELECT COUNT(*) FROM raw.gdelt_news WHERE dt = '2026-12-08' AND hr BETWEEN '17' AND '18'"])
 def test_selects_over_the_warehouse_are_allowed(sql):
     assert mcp_server.read_only_select(sql) == sql.rstrip(";")
 
@@ -25,7 +27,10 @@ def test_selects_over_the_warehouse_are_allowed(sql):
     ("SELECT 1; DROP TABLE mart.dim_team", "exactly one"),
     ("SELECT * FROM dim_team", "outside the warehouse"),
     ("SELECT * FROM pg_catalog.pg_tables", "outside the warehouse"),
-    ("SELEC nonsense FROM", "parse")])
+    ("SELEC nonsense FROM", "parse"),
+    ("SELECT COUNT(*) FROM raw.bluesky_firehose", "dt and hr"),
+    ("SELECT COUNT(*) FROM raw.bluesky_firehose WHERE dt = '2026-12-08'", "dt and hr"),
+    ("SELECT COUNT(*) FROM raw.gdelt_news WHERE hr = '18'", "dt and hr")])
 def test_everything_else_is_refused_with_the_reason(sql, reason):
     with pytest.raises(ValueError, match=reason):
         mcp_server.read_only_select(sql)
