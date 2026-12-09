@@ -1,20 +1,20 @@
 # Model vs. Kalshi
 
-32,311 liquid markets from seasons [2025, 2026], each scored at the last quote before kickoff. Brier score: lower is better. Differences carry a 95% interval from resampling whole games; an interval that includes zero is not a real difference.
+41,476 liquid markets from seasons [2025, 2026], each scored at the last quote before kickoff. Brier score: lower is better. Differences carry a 95% interval from resampling whole games; an interval that includes zero is not a real difference.
 
 ## Who prices each market better
 
 | Market | Season | Markets | Games | Kalshi | Current model | Checkpoint model | Model minus Kalshi | Model minus checkpoint |
 |---|---|---|---|---|---|---|---|---|
-| Receiving yards | all | 20,814 | 345 | 0.1750 | 0.1823 | 0.1849 | +0.0073 (+0.0048 to +0.0097) | -0.0026 (-0.0043 to -0.0008) |
-| Receiving yards | 2025 | 6,015 | 197 | 0.2156 | 0.2268 | 0.2291 | +0.0112 (+0.0065 to +0.0159) | -0.0024 (-0.0062 to +0.0015) |
-| Receiving yards | 2026 | 14,799 | 148 | 0.1585 | 0.1643 | 0.1669 | +0.0058 (+0.0030 to +0.0088) | -0.0027 (-0.0048 to -0.0006) |
-| Rushing yards | all | 10,705 | 339 | 0.1713 | 0.1833 | 0.1856 | +0.0120 (+0.0082 to +0.0160) | -0.0024 (-0.0054 to +0.0007) |
-| Rushing yards | 2025 | 3,207 | 191 | 0.2108 | 0.2212 | 0.2251 | +0.0105 (+0.0031 to +0.0178) | -0.0038 (-0.0095 to +0.0017) |
-| Rushing yards | 2026 | 7,498 | 148 | 0.1544 | 0.1670 | 0.1688 | +0.0126 (+0.0078 to +0.0172) | -0.0017 (-0.0053 to +0.0018) |
-| Game winner | all | 792 | 396 | 0.2119 | 0.2207 | 0.2203 | +0.0088 (+0.0015 to +0.0162) | +0.0004 (-0.0050 to +0.0063) |
-| Game winner | 2025 | 498 | 249 | 0.2131 | 0.2237 | 0.2234 | +0.0106 (+0.0014 to +0.0195) | +0.0002 (-0.0071 to +0.0076) |
-| Game winner | 2026 | 294 | 147 | 0.2099 | 0.2157 | 0.2150 | +0.0058 (-0.0058 to +0.0175) | +0.0008 (-0.0078 to +0.0093) |
+| Receiving yards | all | 27,099 | 390 | 0.1735 | 0.1805 | 0.1825 | +0.0070 (+0.0047 to +0.0091) | -0.0020 (-0.0036 to -0.0004) |
+| Receiving yards | 2025 | 6,681 | 197 | 0.2150 | 0.2261 | 0.2274 | +0.0112 (+0.0064 to +0.0159) | -0.0013 (-0.0049 to +0.0023) |
+| Receiving yards | 2026 | 20,418 | 193 | 0.1600 | 0.1655 | 0.1677 | +0.0056 (+0.0033 to +0.0081) | -0.0022 (-0.0039 to -0.0004) |
+| Rushing yards | all | 13,437 | 384 | 0.1719 | 0.1852 | 0.1869 | +0.0132 (+0.0097 to +0.0172) | -0.0017 (-0.0049 to +0.0014) |
+| Rushing yards | 2025 | 3,583 | 191 | 0.2105 | 0.2206 | 0.2236 | +0.0101 (+0.0024 to +0.0179) | -0.0031 (-0.0085 to +0.0025) |
+| Rushing yards | 2026 | 9,854 | 193 | 0.1579 | 0.1723 | 0.1735 | +0.0144 (+0.0099 to +0.0187) | -0.0012 (-0.0048 to +0.0025) |
+| Game winner | all | 940 | 470 | 0.2121 | 0.2191 | 0.2187 | +0.0070 (+0.0005 to +0.0135) | +0.0004 (-0.0045 to +0.0052) |
+| Game winner | 2025 | 556 | 278 | 0.2126 | 0.2233 | 0.2220 | +0.0107 (+0.0019 to +0.0190) | +0.0013 (-0.0052 to +0.0079) |
+| Game winner | 2026 | 384 | 192 | 0.2113 | 0.2131 | 0.2141 | +0.0018 (-0.0088 to +0.0127) | -0.0010 (-0.0083 to +0.0060) |
 
 ## Simulated bets
 
@@ -22,30 +22,30 @@ A bet is placed when the model's edge after the spread and Kalshi's taker fee is
 
 | Market | Model | Min. edge | Bets | ROI | 95% interval | Win rate |
 |---|---|---|---|---|---|---|
-| Receiving yards | Current model | 0.03 | 2,471 | -2.1% | -6.6% to +2.6% | 45.0% |
-| Receiving yards | Current model | 0.05 | 2,002 | -3.2% | -8.1% to +1.7% | 44.5% |
-| Receiving yards | Current model | 0.10 | 1,121 | -2.6% | -8.7% to +3.7% | 43.9% |
-| Receiving yards | Current model | 0.15 | 587 | -2.0% | -11.3% to +7.3% | 41.6% |
-| Receiving yards | Checkpoint model | 0.03 | 2,389 | -3.1% | -7.4% to +1.8% | 40.5% |
-| Receiving yards | Checkpoint model | 0.05 | 1,997 | -2.4% | -7.8% to +3.1% | 40.7% |
-| Receiving yards | Checkpoint model | 0.10 | 1,157 | -4.7% | -11.8% to +2.5% | 39.0% |
-| Receiving yards | Checkpoint model | 0.15 | 606 | -17.4% | -27.4% to -8.5% | 33.2% |
-| Rushing yards | Current model | 0.03 | 1,326 | -3.4% | -9.9% to +2.9% | 39.5% |
-| Rushing yards | Current model | 0.05 | 1,130 | -1.4% | -8.1% to +5.7% | 39.8% |
-| Rushing yards | Current model | 0.10 | 673 | -3.9% | -13.0% to +4.9% | 37.4% |
-| Rushing yards | Current model | 0.15 | 397 | -6.9% | -18.3% to +4.8% | 34.8% |
-| Rushing yards | Checkpoint model | 0.03 | 1,352 | +3.8% | -3.0% to +10.3% | 39.4% |
-| Rushing yards | Checkpoint model | 0.05 | 1,164 | +2.7% | -4.6% to +10.3% | 39.3% |
-| Rushing yards | Checkpoint model | 0.10 | 792 | +1.4% | -6.9% to +10.3% | 38.6% |
-| Rushing yards | Checkpoint model | 0.15 | 486 | +5.2% | -6.4% to +17.8% | 38.3% |
-| Game winner | Current model | 0.03 | 386 | -5.6% | -22.9% to +10.7% | 37.3% |
-| Game winner | Current model | 0.05 | 262 | -5.8% | -25.2% to +15.8% | 35.9% |
-| Game winner | Current model | 0.10 | 84 | -31.0% | -62.5% to +4.3% | 25.0% |
-| Game winner | Current model | 0.15 | 43 | -57.5% | -100.0% to -9.1% | 14.0% |
-| Game winner | Checkpoint model | 0.03 | 381 | -1.4% | -17.4% to +15.2% | 40.9% |
-| Game winner | Checkpoint model | 0.05 | 303 | -6.1% | -25.0% to +12.3% | 37.0% |
-| Game winner | Checkpoint model | 0.10 | 136 | -4.2% | -33.1% to +26.2% | 36.0% |
-| Game winner | Checkpoint model | 0.15 | 52 | -33.4% | -77.4% to +19.1% | 23.1% |
+| Receiving yards | Current model | 0.03 | 3,034 | -2.6% | -6.5% to +1.3% | 45.4% |
+| Receiving yards | Current model | 0.05 | 2,406 | -1.5% | -6.0% to +2.9% | 45.5% |
+| Receiving yards | Current model | 0.10 | 1,340 | -0.8% | -6.7% to +5.3% | 44.5% |
+| Receiving yards | Current model | 0.15 | 688 | -5.7% | -14.1% to +3.1% | 40.1% |
+| Receiving yards | Checkpoint model | 0.03 | 2,869 | -1.2% | -5.8% to +3.1% | 40.5% |
+| Receiving yards | Checkpoint model | 0.05 | 2,328 | -0.8% | -6.0% to +4.4% | 40.6% |
+| Receiving yards | Checkpoint model | 0.10 | 1,316 | -3.9% | -10.4% to +2.4% | 39.1% |
+| Receiving yards | Checkpoint model | 0.15 | 679 | -11.9% | -20.5% to -2.6% | 35.4% |
+| Rushing yards | Current model | 0.03 | 1,621 | -1.5% | -7.3% to +4.5% | 38.9% |
+| Rushing yards | Current model | 0.05 | 1,401 | -1.5% | -8.0% to +4.8% | 38.5% |
+| Rushing yards | Current model | 0.10 | 871 | -1.6% | -9.6% to +6.4% | 38.2% |
+| Rushing yards | Current model | 0.15 | 541 | -0.7% | -10.9% to +9.8% | 37.3% |
+| Rushing yards | Checkpoint model | 0.03 | 1,602 | +1.1% | -5.1% to +7.4% | 38.3% |
+| Rushing yards | Checkpoint model | 0.05 | 1,371 | +2.1% | -4.3% to +8.6% | 38.9% |
+| Rushing yards | Checkpoint model | 0.10 | 933 | +1.7% | -6.3% to +9.8% | 38.0% |
+| Rushing yards | Checkpoint model | 0.15 | 560 | -0.7% | -12.3% to +10.5% | 35.7% |
+| Game winner | Current model | 0.03 | 476 | -0.3% | -15.8% to +15.8% | 38.5% |
+| Game winner | Current model | 0.05 | 331 | -2.3% | -20.8% to +16.4% | 36.6% |
+| Game winner | Current model | 0.10 | 111 | -26.5% | -56.7% to +6.6% | 26.1% |
+| Game winner | Current model | 0.15 | 48 | -48.1% | -87.2% to -1.7% | 16.7% |
+| Game winner | Checkpoint model | 0.03 | 463 | +0.9% | -14.0% to +15.2% | 41.0% |
+| Game winner | Checkpoint model | 0.05 | 355 | -5.7% | -23.8% to +13.1% | 36.1% |
+| Game winner | Checkpoint model | 0.10 | 149 | -0.6% | -28.3% to +29.8% | 36.2% |
+| Game winner | Checkpoint model | 0.15 | 54 | -34.8% | -78.1% to +14.7% | 22.2% |
 
 ## Overs and unders
 
@@ -53,14 +53,14 @@ The current model's yardage bets from the table above, split by side. The edge b
 
 | Market | Side | Min. edge | Bets | ROI | 95% interval | Win rate | Avg. price paid |
 |---|---|---|---|---|---|---|---|
-| Receiving yards | over | 0.05 | 648 | -4.7% | -14.2% to +5.1% | 38.3% | 0.39 |
-| Receiving yards | under | 0.05 | 1,354 | -2.7% | -8.3% to +3.0% | 47.5% | 0.47 |
-| Receiving yards | over | 0.10 | 295 | -5.4% | -20.3% to +10.5% | 38.3% | 0.39 |
-| Receiving yards | under | 0.10 | 826 | -1.8% | -8.6% to +5.3% | 45.9% | 0.45 |
-| Rushing yards | over | 0.05 | 387 | -12.5% | -25.1% to +0.6% | 30.0% | 0.33 |
-| Rushing yards | under | 0.05 | 743 | +3.2% | -4.2% to +10.6% | 45.0% | 0.42 |
-| Rushing yards | over | 0.10 | 202 | -21.1% | -37.1% to -4.4% | 27.2% | 0.33 |
-| Rushing yards | under | 0.10 | 471 | +2.3% | -7.6% to +13.0% | 41.8% | 0.39 |
+| Receiving yards | over | 0.05 | 797 | -1.6% | -10.2% to +7.6% | 39.8% | 0.39 |
+| Receiving yards | under | 0.05 | 1,609 | -1.4% | -6.3% to +3.5% | 48.3% | 0.47 |
+| Receiving yards | over | 0.10 | 371 | +0.9% | -11.4% to +14.1% | 40.4% | 0.39 |
+| Receiving yards | under | 0.10 | 969 | -1.3% | -8.1% to +5.0% | 46.0% | 0.45 |
+| Rushing yards | over | 0.05 | 498 | -11.9% | -23.7% to -0.2% | 26.9% | 0.29 |
+| Rushing yards | under | 0.05 | 903 | +2.5% | -5.0% to +9.6% | 45.0% | 0.42 |
+| Rushing yards | over | 0.10 | 272 | -16.3% | -31.6% to -1.4% | 26.8% | 0.31 |
+| Rushing yards | under | 0.10 | 599 | +3.5% | -6.2% to +13.0% | 43.4% | 0.40 |
 
 ## Where the model trails the market
 
@@ -68,17 +68,17 @@ Brier score by how much recent history the player has (lower is better; gap = mo
 
 | Split | Group | Market | Markets | Model | Kalshi | Gap |
 |---|---|---|---|---|---|---|
-| career games | 0-3 games | Receiving yards | 528 | 0.1923 | 0.1767 | +0.0156 |
-| career games | 4-16 games | Receiving yards | 2,198 | 0.1908 | 0.1764 | +0.0143 |
-| career games | 17+ games | Receiving yards | 18,088 | 0.1810 | 0.1748 | +0.0062 |
-| career games | 0-3 games | Rushing yards | 334 | 0.1983 | 0.1613 | +0.0371 |
-| career games | 4-16 games | Rushing yards | 1,373 | 0.2067 | 0.1853 | +0.0214 |
-| career games | 17+ games | Rushing yards | 8,998 | 0.1791 | 0.1695 | +0.0096 |
-| last played | within 16 days | Receiving yards | 18,972 | 0.1840 | 0.1770 | +0.0070 |
-| last played | 17-35 days ago | Receiving yards | 314 | 0.1848 | 0.1817 | +0.0031 |
-| last played | last season | Receiving yards | 1,351 | 0.1619 | 0.1504 | +0.0115 |
-| last played | over 300 days or never | Receiving yards | 177 | 0.1572 | 0.1348 | +0.0224 |
-| last played | within 16 days | Rushing yards | 9,584 | 0.1833 | 0.1727 | +0.0106 |
-| last played | 17-35 days ago | Rushing yards | 157 | 0.2509 | 0.2225 | +0.0284 |
-| last played | last season | Rushing yards | 813 | 0.1556 | 0.1464 | +0.0092 |
-| last played | over 300 days or never | Rushing yards | 151 | 0.2623 | 0.1623 | +0.1000 |
+| career games | 0-3 games | Receiving yards | 574 | 0.1921 | 0.1707 | +0.0214 |
+| career games | 4-16 games | Receiving yards | 3,125 | 0.1878 | 0.1783 | +0.0095 |
+| career games | 17+ games | Receiving yards | 23,400 | 0.1792 | 0.1730 | +0.0063 |
+| career games | 0-3 games | Rushing yards | 409 | 0.1992 | 0.1508 | +0.0483 |
+| career games | 4-16 games | Rushing yards | 1,682 | 0.2044 | 0.1823 | +0.0222 |
+| career games | 17+ games | Rushing yards | 11,346 | 0.1818 | 0.1711 | +0.0107 |
+| last played | within 16 days | Receiving yards | 25,071 | 0.1815 | 0.1750 | +0.0065 |
+| last played | 17-35 days ago | Receiving yards | 419 | 0.1879 | 0.1771 | +0.0108 |
+| last played | last season | Receiving yards | 1,431 | 0.1634 | 0.1505 | +0.0129 |
+| last played | over 300 days or never | Receiving yards | 178 | 0.1573 | 0.1352 | +0.0220 |
+| last played | within 16 days | Rushing yards | 12,186 | 0.1844 | 0.1730 | +0.0114 |
+| last played | 17-35 days ago | Rushing yards | 208 | 0.2588 | 0.2107 | +0.0481 |
+| last played | last season | Rushing yards | 891 | 0.1671 | 0.1502 | +0.0170 |
+| last played | over 300 days or never | Rushing yards | 152 | 0.2511 | 0.1621 | +0.0890 |
