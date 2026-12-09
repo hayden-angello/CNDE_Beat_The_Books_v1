@@ -3,11 +3,12 @@
 Run: python -m warehouse.check [--target snowflake]      (after warehouse.build)
 Writes reports/reconciliation.json and reports/reconciliation.md.
 
-Six kinds of check, in the order the data moves:
+Seven kinds of check, in the order the data moves:
   source   landed files against the stage files (what was collected is what is staged)
   oltp     the operational store against RAW (every quote and pick made it across)
   load     stage files against RAW (what is staged is what the warehouse holds)
   stream   the live streams' parts against RAW (Snowflake's load skipped no row)
+  feeds    the full firehose against Jetstream, hour by hour (two feeds of one network agree)
   model    RAW against the star schema (no row lost or doubled by a join, keys are keys)
   python   the SQL build against the pandas pipeline (two implementations, one answer)
 
@@ -50,7 +51,7 @@ CONSERVED = [("mart.fact_market_price", "volume", "raw.kalshi_candles", "volume"
 FROM_RAW_ONLY = {"mart.dim_market": "source = 'backfill'"}  # the rest are markets only the live capture saw
 MAX_UNKNOWN_PLAYER_SHARE = 0.005  # stat lines whose player never appears on a weekly roster
 # the raw tables Snowflake's 30-minute task copies from the bucket (sql/snowflake/stream_ingest.sql)
-STREAM_TABLES = ("stream_bluesky_nfl", "stream_kalshi_quotes", "stream_kalshi_trades")
+STREAM_TABLES = ("stream_bluesky_nfl", "stream_kalshi_quotes", "stream_kalshi_trades", "stream_bluesky_feed_hourly")
 LOAD_HISTORY_DAYS = 13  # Snowflake keeps 14 days of load history and rejects a start older than that
 # The NFL-post load skipped rows until it was repaired at this time (issue #27). Those rows were restored, so
 # the history before it is not counted again.
@@ -145,6 +146,36 @@ def stream_checks(wh: Warehouse, checks: Checks) -> None:
         checks.add("stream", f"raw.{table}: rows skipped by the load in the {int(history['parts']):,} parts "
                    f"({int(history['loaded']):,} rows) loaded since {history['counted_from']} UTC",
                    0, int(history["skipped"]))
+
+
+def feed_checks(wh: Warehouse, checks: Checks) -> None:
+    """The full firehose against Jetstream: the same posts, likes and reposts in every hour both feeds
+    received whole. stream/firehose_decode.py counts both feeds; this reads its hourly table."""
+    from stream.firehose_decode import FEED_COLLECTIONS, compare_feeds  # stdlib only, no cloud client
+    name = "Bluesky posts, likes and reposts: full firehose = Jetstream, hour by hour"
+    if wh.target != "snowflake":
+        checks.skip("feeds", name, "the decoded hours are loaded into Snowflake only")
+        return
+    if "stream_bluesky_feed_hourly" not in tables(wh, "raw"):
+        checks.skip("feeds", name, "raw.stream_bluesky_feed_hourly is not in this warehouse")
+        return
+    listed = ", ".join(f"'{c}'" for c in FEED_COLLECTIONS)
+    rows = wh.query("SELECT DISTINCT feed, hour_utc, event_type, collection, action, events, complete "
+                    "FROM raw.stream_bluesky_feed_hourly "
+                    f"WHERE event_type = 'commit' AND collection IN ({listed})")
+    records = [dict(r, hour_utc=pd.Timestamp(r["hour_utc"]).strftime("%Y-%m-%dT%H")) for r in rows.to_dict("records")]
+    result = compare_feeds(records)
+    if not result["hours"]:
+        checks.skip("feeds", name, "no hour was received whole by both feeds yet")
+        return
+    worst = result["worst"]
+    note = (f"{len(result['hours'])} hours from {result['hours'][0]} to {result['hours'][-1]} UTC, "
+            f"{len(result['cells'])} hour, collection and action cells; each may differ by "
+            f"{result['tolerance']:.0%} or {result['min_abs']} events, whichever is more")
+    if worst and worst["share"] is not None:
+        note += (f"; the largest gap was {worst['diff']:+,} {worst['collection'].rsplit('.', 1)[-1]} "
+                 f"{worst['action']}s in {worst['hour_utc']} ({worst['share']:+.2%})")
+    checks.add("feeds", name, result["jetstream"], result["firehose"], result["passed"], note)
 
 
 def model_checks(wh: Warehouse, checks: Checks) -> None:
@@ -276,6 +307,7 @@ def write(checks: Checks, target: str) -> dict:
     (REPORTS / "reconciliation.json").write_text(json.dumps(out, indent=2, default=str), encoding="utf-8")
     titles = {"source": "Landed files to stage files", "oltp": "Operational store to the warehouse",
               "load": "Stage files to RAW", "stream": "Live stream parts to RAW",
+              "feeds": "Two feeds of one network: firehose against Jetstream",
               "model": "RAW to the star schema",
               "python": "SQL against the pandas pipeline"}
     lines = ["# Reconciliation", "",
@@ -305,6 +337,7 @@ def run(wh: Warehouse, staged: dict[str, int] | None = None) -> dict:
     oltp_checks(wh, checks)
     load_checks(wh, checks, staged)
     stream_checks(wh, checks)
+    feed_checks(wh, checks)
     model_checks(wh, checks)
     python_checks(wh, checks)
     return write(checks, wh.target)

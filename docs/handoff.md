@@ -859,3 +859,46 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     reply, no failed market; it had not yet reached markets settled after Kalshi's cut-off). `mvm-capture` ran at
     303 Kalshi quotes a second with no failure line.
 
+- **Dec 8 (Alex + Alex's Claude): the raw firehose is decoded and counted beside Jetstream (branch
+  `claude/charming-carson-m3lfo0`, PR open, not merged, not deployed).**
+  - `stream/firehose_decode.py`: decodes each landed `.frames.gz` part (DAG-CBOR messages, the CAR file in each
+    `#commit`) and counts, per UTC hour, operations by collection and action plus `#identity`, `#account` and
+    `#sync`, each with events, bytes and distinct accounts. Jetstream's parts are counted the same way.
+  - **No new package.** The DAG-CBOR and CAR readers are about 170 lines written to RFC 8949 and the CAR v1
+    spec, tested against RFC 8949's own examples. `atproto` pulls in a large tree, and `libipld` is a compiled
+    wheel; neither is needed to count.
+  - **The unit of work is one feed-hour, not one input part.** That keeps repeats (firehose by `seq`,
+    Jetstream by account, rev, collection, rkey and operation) and distinct accounts exact. An hour reads its
+    own folder plus the neighbouring parts that reach into it, and keeps events by their own timestamp. Reruns
+    skip any hour whose output manifest exists (`--force` redoes it). Every part read inside its own hour is
+    checked against its landing manifest (messages and bytes).
+  - **Commits are put in the hour of their revision** (`rev`, a TID stamped by the account's host when the
+    commit was made), which both feeds carry, so a commit lands in the same hour in both. Jetstream's
+    `time_us` is when Jetstream processed the event: on Dec 5 it stalled 13:24-13:30 and 13:39-13:40, then
+    stamped the backlog with the catch-up minute (129,294 events in 13:30 against ~21,500 a minute), so its
+    own clock cannot be compared minute by minute or even hour by hour. Events with no revision
+    (`#identity`, `#account`) go by each feed's time.
+  - An hour is `complete` when every one of its minutes holds at least half the hour's median minute, and
+    its parts were still receiving 15 minutes past the hour (late arrivals). A minute with nothing received
+    is not a loss by itself; receive gaps are kept in the hour's manifest. Only hours complete in both feeds
+    are compared.
+  - Output goes to `gs://BUCKET/derived/` (not `landing/`, so `stream.profile` counts nothing twice): one
+    `.jsonl.gz` and one manifest per feed-hour. Counts only: no account IDs, no text.
+  - **Tests use synthetic parts** built in the real wire format with made-up accounts
+    (`tests/test_firehose_decode.py`, 34 tests, stdlib and pytest only). A real part would put Bluesky account
+    IDs in the repo.
+  - `cloud/deploy.sh decode-firehose FIRST [LAST] [HOURS]` deploys and runs `mvm-firehose-decode` as its own
+    job (`DECODE_TASKS`, default 8), then summarizes. It does not touch `mvm-capture` or `mvm-firehose`.
+    `teardown` deletes it.
+  - `sql/snowflake/stream_ingest.sql`: new `DERIVED_STAGE`, `STREAM_BLUESKY_FEED_HOURLY` and a fifth COPY in
+    `LOAD_STREAMS()`. These need running as `MVM_LOADER`: the CREATE STAGE, the CREATE TABLE and the CREATE OR
+    REPLACE PROCEDURE.
+  - `warehouse/check.py`: a new `feeds` check (firehose = Jetstream posts, likes and reposts in every hour
+    compared; each cell may differ by 1% or 10 events) and a load check for the new table. Both are skipped
+    until the table exists, so the Snowflake run reads 76 passed, 2 skipped; 78 passed once it is loaded.
+    The 1% is a starting guess: set it from the first measured day before relying on it.
+  - **Staged rollout, numbers shown after each stage:** (1) one downloaded part locally:
+    `python -m stream.firehose_decode part <file>.frames.gz`; (2) one hour on one task:
+    `DECODE_TASKS=1 bash cloud/deploy.sh decode-firehose 2026-12-05 2026-12-05 13`; (3) one full day on 8-16
+    tasks: `DECODE_TASKS=16 bash cloud/deploy.sh decode-firehose 2026-12-05`. Then copy the summary into
+    `reports/firehose_decode.md` (`gcloud storage cp gs://BUCKET/derived/summary/firehose_decode.md reports/`).
