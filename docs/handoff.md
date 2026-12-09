@@ -860,7 +860,7 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     303 Kalshi quotes a second with no failure line.
 
 - **Dec 8 (Alex + Alex's Claude): the raw firehose is decoded and counted beside Jetstream (branch
-  `claude/charming-carson-m3lfo0`, PR open, not merged, not deployed).**
+  `claude/charming-carson-m3lfo0`, merged as #56 on Dec 9; the job `mvm-firehose-decode` has run from the branch).**
   - `stream/firehose_decode.py`: decodes each landed `.frames.gz` part (DAG-CBOR messages, the CAR file in each
     `#commit`) and counts, per UTC hour, operations by collection and action plus `#identity`, `#account` and
     `#sync`, each with events, bytes and distinct accounts. Jetstream's parts are counted the same way.
@@ -920,3 +920,27 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     `DECODE_TASKS=1 bash cloud/deploy.sh decode-firehose 2026-12-05 2026-12-05 13`; (3) one full day on 8-16
     tasks: `DECODE_TASKS=16 bash cloud/deploy.sh decode-firehose 2026-12-05`. Then copy the summary into
     `reports/firehose_decode.md` (`gcloud storage cp gs://BUCKET/derived/summary/firehose_decode.md reports/`).
+- **Dec 9, 01:30 UTC (Aidan's Claude): #54, #55 and #56 merged; the firehose decode fixed after a review.**
+  - Merged in this order at Aidan's word: #54 and #55 (00:35 UTC), then #56 after `main` was merged into Alex's
+    branch and the three conflicts (`README.md`, `cloud/deploy.sh`, `docs/handoff.md`: both sides adding lines in
+    one place) were resolved by keeping both. Alex: pull before working on that branch again.
+  - A blind review of #56 found faults inside the new feed comparison (none in what already ran): a decoded hour
+    done again was counted twice in Snowflake, an hour decoded too early stayed incomplete for good, one
+    malformed event ended a task, some events were dropped with no count, and Windows paths were not matched.
+    All are fixed in this change, each with a test; the entry above says how.
+  - **Not fixed, on purpose:** the comparison's tolerance (1% or 10 events) is still an unmeasured guess, and a
+    lost part of under 1% of an hour would pass it. The firehose's sequence-gap count cannot close that gap as
+    written (commits are kept by revision, not relay order). It needs a measured day to set.
+  - **Snowflake, run for real as `MVM_LOADER`:** `DERIVED_STAGE` and `STREAM_BLUESKY_FEED_HOURLY` now exist (the
+    table is empty). The new COPY was run into a temporary table over the hours already decoded: every file
+    loaded with no error, and a table of the first version's shape took the two `ALTER TABLE`s. Those files were
+    written before rows carried `run_id` and `decoded_at`, so both columns are null for them; a row with a
+    decode time has not been through Snowflake yet.
+  - **Still to do:** replace the live procedure `LOAD_STREAMS` with the file's version (it adds the fifth COPY;
+    not run, since it is the procedure the live loads use), redeploy `mvm-firehose-decode` from `main`, and decode
+    the hours already under `derived/` again with `--force` so their rows carry a decode time.
+  - Measured at 00:44 UTC from all 153,059 part manifests: 7,493 GB raw and 1,118 GB stored in `landing/`
+    (GDELT whole feed 5,796 raw / 452 stored, raw firehose 797 / 509, full Bluesky stream 439 / 122, GDELT NFL
+    rows 295 / 23, Kalshi quotes 117 / 8, Kalshi trades 35 / 4). `gcloud storage du` over the bucket read
+    1,103.8 GB between 00:33 and 00:46 UTC while the GDELT job was still landing files. Snowflake: 1.26 billion
+    rows (28.8 GB) in `RAW`, 324 million (5.8 GB) in `MART`.
