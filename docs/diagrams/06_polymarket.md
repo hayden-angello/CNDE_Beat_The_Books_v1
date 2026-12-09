@@ -50,7 +50,8 @@ flowchart TD
 `TAG`, `EVENTS_PER_PAGE` 50, `MAX_PAGES_PER_PASS` 400, `MARKETS_EVERY_SECONDS` 300, `CLOSED_EVERY_SECONDS` 3600,
 `CLOSED_LOOKBACK_SECONDS` 3 days, `BOOKS_EVERY_SECONDS` 300, `BOOKS_PER_REQUEST` 500, `BOOKS_PAUSE_SECONDS` 0.2,
 `RETRY_SECONDS` 30, `SHORT_PASSES_REFUSED_IN_A_ROW` 2 and `MAX_PARTS_WAITING` 12 are in `stream/polymarket.py`.
-A market line joins its event line on `event_id, received_at`. Polymarket's CDN keeps each page 300 s, so a pass
+The hourly pass over closed events also stops at the first event that closed before the 3-day window. A market
+line joins its event line on `event_id, received_at`. Polymarket's CDN keeps each page 300 s, so a pass
 can show prices up to 5 minutes old.
 
 ## B. The two trade tapes: polymarket_trades and polymarket_fills
@@ -88,7 +89,8 @@ flowchart TD
     landed --> load
 ```
 
-**How to read this:** rows have no id and true repeats exist, so no second is ever read for writing twice; if a
+**How to read this:** a read that reaches the 1,000-page cap before the saved second is still written and the
+position moves on; the trades between are not captured and the gap is logged. Rows have no id and true repeats exist, so no second is ever read for writing twice; if a
 restart writes a second into two parts, each part holds a full copy and the Snowflake views `POLYMARKET_TRADES` and
 `POLYMARKET_FILLS` keep the rows of one part. Constants in `stream/polymarket.py`: `PAGE_SIZE` 1000,
 `PAGE_PAUSE_SECONDS` 0.2, `TRADES_POLL_SECONDS` 30, `SETTLE_SECONDS` 60, `FIRST_READ_SECONDS` 600, `HANDOVER_SECONDS`

@@ -22,7 +22,7 @@ flowchart TD
     wQuotes("PartWriter kalshi_quotes")
     wDetails("PartWriter kalshi_market_details")
     wTrades("PartWriter kalshi_trades")
-    flush("flusher every 2 s: close a part at 300 s or 64 MiB;<br/>upload part then manifest; failed uploads retried")
+    flush("flusher every 2 s: close a part at 300 s or 64 MiB;<br/>each stream's parts upload oldest first, part then manifest;<br/>a failed upload stays first in line")
     lQuotes[("landing/kalshi_quotes<br/>received_at, series, ticker, status, updated_time,<br/>yes_bid, yes_ask, no_bid, no_ask, last_price,<br/>yes_bid_size, yes_ask_size, volume, volume_24h, open_interest")]
     lDetails[("landing/kalshi_market_details<br/>received_at, series, market: the full object,<br/>result filled in once settled")]
     lTrades[("landing/kalshi_trades<br/>received_at, trade_id, ticker, created_time, taker_side,<br/>taker_book_side, taker_outcome_side, is_block_trade,<br/>yes_price, no_price, contracts")]

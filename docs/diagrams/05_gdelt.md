@@ -3,7 +3,7 @@
 ```mermaid
 flowchart TD
     subgraph entries["Three entry points, one module: stream/gdelt.py"]
-        live("mvm-news service, live:<br/>a worker thread, one pass every 300 s")
+        live("mvm-news service, live:<br/>a worker thread, the next pass 300 s after the last ends")
         deep{"first pass, or 3 h since<br/>the last clean long pass?"}
         hist("mvm-news-history job, backfill<br/>--stream gdelt_nfl, from 2025-06-01")
         whole("mvm-news-whole job, backfill<br/>--stream gdelt_news, from 2026-09-01")
@@ -22,9 +22,9 @@ flowchart TD
     nfl[("landing/gdelt_nfl/dt=/hr=/gdelt_nfl-stamp.jsonl.gz<br/>date, url, ngram, pre, post, pos, lang, type,<br/>file, why, teams, sentiment")]
     manifest[("_manifests/stream/dt=/stream-stamp.json<br/>counts, reasons, rows spread over the quarter hour")]
     liveFail("live: a file failing in 3 passes is left<br/>until the next long look back")
-    histFail("history: a task stops after 20 files fail;<br/>exit 1 if any failed; a rerun skips landed files")
-    sfNews("GDELT_NEWS external table<br/>refreshed every 60 min")
-    sfNfl("LOAD_GDELT_NFL task every 30 min<br/>into STREAM_GDELT_NFL")
+    histFail("history: a task stops once more than 20 files fail;<br/>exit 1 if any failed; a rerun skips landed files")
+    sfNews[("GDELT_NEWS external table<br/>refreshed every 60 min")]
+    sfNfl[("STREAM_GDELT_NFL table, filled by the<br/>LOAD_GDELT_NFL task every 30 min")]
 
     live --> deep
     deep -->|"yes: look back 24 h"| minutes

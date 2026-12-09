@@ -11,11 +11,12 @@ flowchart TD
     dropped("connection ended: wait 1 s,<br/>doubling up to 60 s, then reconnect")
     part("PartWriter bluesky_firehose, framing length:<br/>4-byte big-endian length, then the CBOR message")
     flusher("flusher every 2 s: close a part at<br/>300 s or 64 MiB")
-    upload("upload the part, then its manifest;<br/>a failed upload stays queued and is retried")
+    upload("upload the closed parts oldest first:<br/>the part, then its manifest; a failed upload<br/>ends the pass and stays first in line")
+    hold("8 parts waiting to upload: close the connection,<br/>read nothing until fewer wait,<br/>then reconnect from the saved cursor")
     seq("decode the seq of the part's last frame<br/>with cbor2")
     landed[("landing/bluesky_firehose/dt=/hr=/*.frames.gz<br/>every repository event, untouched")]
     manifests[("_manifests/bluesky_firehose/dt=/*.json<br/>events, raw_bytes, gz_bytes, minutes")]
-    sigterm("SIGTERM: reader gets 3 s, then final flush")
+    sigterm("SIGTERM: reader gets 3 s, then a final flush,<br/>which stops at the first upload that fails")
     profile("stream.profile: volume and rate<br/>from the manifests only")
 
     cursor -->|"read on every reconnect"| connect
@@ -27,11 +28,16 @@ flowchart TD
     upload --> manifests
     upload --> seq -->|"saved after the part lands"| cursor
     sigterm -.-> upload
+    upload -.->|"8 parts waiting"| hold
+    hold -.-> connect
     manifests --> profile
 ```
 
-Nothing downstream parses these parts in real time; Snowflake has no table over `landing/bluesky_firehose`.
-`RELAY`, `CURSOR_KEY`, `MAX_FRAME` = 16 MiB, the 1 to 60 s backoff and `SHUTDOWN_WAIT_SECONDS` = 3 are in
+The cursor is the relay seq of the newest part landed in order, so it never passes a part that has not landed;
+after a hold the frames of the parts still waiting are received a second time. Nothing downstream parses these
+parts in real time; Snowflake has no table over `landing/bluesky_firehose`.
+`RELAY`, `CURSOR_KEY`, `MAX_FRAME` = 16 MiB, the 1 to 60 s backoff, `MAX_PARTS_WAITING` = 8 and
+`SHUTDOWN_WAIT_SECONDS` = 3 are in
 `stream/firehose.py`; the length framing (`framing="length"`, `.frames.gz`) and part limits are `PartWriter` in
 `stream/sink.py`; `PART_SECONDS=300` is set by `cloud/deploy.sh firehose`.
 
@@ -56,7 +62,7 @@ flowchart TD
     rows[("derived/bluesky_feed_hourly/dt=/hr=/feed-hour.jsonl.gz<br/>feed, hour_utc, event_type, collection, action, events,<br/>bytes, distinct_dids, complete, run_id, decoded_at")]
     outMan[("derived/_manifests/bluesky_feed_hourly<br/>written last: marks the hour done")]
     runs[("derived/_runs/firehose_decode/run/task-NNN-of-MMM.json")]
-    summary("summarize task: derived/summary/firehose_decode.md<br/>and reports/firehose_decode.md")
+    summary("summarize task: derived/summary/firehose_decode.md<br/>and, on a local run, reports/firehose_decode.md")
     load("Snowflake LOAD_STREAMS every 30 min<br/>into STREAM_BLUESKY_FEED_HOURLY")
     check("warehouse/check.py feeds check, compare_feeds:<br/>posts, likes, reposts per hour, latest decode only,<br/>hours complete in both feeds, within 1% or 10 events")
 
@@ -76,8 +82,8 @@ flowchart TD
 ```
 
 **How to read this:** one worker owns one whole feed-hour, so de-duplication and distinct-account counts stay exact.
-An hour decoded incomplete is decoded again on the next run; each row carries its `run_id` so the check reads only
-the newest decode. Constants are in `stream/firehose_decode.py`: `PAD_BEFORE` 2 min, `PAD_AFTER` 15 min,
+An hour decoded incomplete is decoded again on the next run; each row carries its `run_id` and `decoded_at`, and the
+check reads only the rows with the newest `decoded_at` (a retried task keeps its run id). Constants are in `stream/firehose_decode.py`: `PAD_BEFORE` 2 min, `PAD_AFTER` 15 min,
 `PART_SECONDS` 300, `MIN_MINUTE_SHARE` 0.5, `TAIL_MINUTES` 3, `FEED_COLLECTIONS`, `FEED_TOLERANCE` 0.01 and
-`MIN_ABS_DIFF` 10 (the docstring calls the last two unmeasured guesses). Task count, workers and resources are
+`MIN_ABS_DIFF` 10 (a comment above them calls the last two unmeasured guesses). Task count, workers and resources are
 `DECODE_TASKS` and the `decode-firehose` step in `cloud/deploy.sh`; the load is in `sql/snowflake/stream_ingest.sql`.

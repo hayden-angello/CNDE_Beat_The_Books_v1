@@ -2,7 +2,7 @@
 
 Shapes in every diagram: square boxes are outside data sources, rounded boxes are our processes
 (services, jobs, procedures), cylinders are storage (bucket prefixes, tables, files), hexagons are
-triggers (timers, tasks, a person running a script). Labels on arrows are cadences.
+triggers (timers, tasks, a person running a script). Labels on arrows are cadences or the step that moves the data.
 
 ## A. Collect: every source, its collector, and where it lands in the bucket
 
@@ -18,7 +18,7 @@ flowchart LR
         sOdds["The Odds API v4"]
         sMet["Open-Meteo forecast and archive"]
     end
-    subgraph collectors["Collectors on Cloud Run"]
+    subgraph collectors["Collectors on Cloud Run, and their timers"]
         cCap("mvm-capture<br/>service, always on")
         cFh("mvm-firehose<br/>service, always on")
         cNews("mvm-news<br/>service, always on")
@@ -41,7 +41,7 @@ flowchart LR
     sJet -->|"WebSocket, continuous"| cCap
     sKal -->|"quotes 15 s, trades 2 s, settled 1 h"| cCap
     sRelay -->|"WebSocket, continuous"| cFh
-    sGd -->|"a pass every 5 min"| cNews
+    sGd -->|"a pass, then 5 min rest"| cNews
     sGd -->|"one-time history"| cHist
     sPm -->|"polls 5 min, tapes 30 s"| cPm
     sKal -->|"one-time, markets closed since 2025-08-01"| cKh
@@ -61,8 +61,12 @@ flowchart LR
     cRef -->|"synced after every step"| lLake
 ```
 
-Every live collector writes gzip JSON-lines parts plus a manifest per part under `landing/<stream>/dt=/hr=/`
-(`stream/sink.py`, `PartWriter`, `part_seconds` from `PART_SECONDS=300` in `cloud/deploy.sh`, `part_bytes` 64 MiB).
+Every collector writes gzip parts under `landing/<stream>/dt=/hr=/` and one manifest per part under
+`landing/_manifests/<stream>/dt=/`. Parts are JSON lines, with two exceptions: the firehose's `.frames.gz` (a 4-byte
+length, then the CBOR message) and `gdelt_news` (GDELT's published file, byte for byte). `mvm-capture`,
+`mvm-firehose` and `mvm-polymarket` close a part at 300 s (`PART_SECONDS=300` in `cloud/deploy.sh`) or 64 MiB
+(`part_seconds`, `part_bytes` in `PartWriter`, `stream/sink.py`); `mvm-kalshi-history` uses the same limits from
+`PartWriter`'s defaults; the GDELT collectors land one part per GDELT file.
 Cadences: `KALSHI_INTERVAL` 15 s (`stream/service.py`), `POLL_SECONDS` 2 s (`stream/kalshi_trades.py`),
 `SETTLED_EVERY_SECONDS` 3600 (`stream/kalshi.py`), `LIVE_POLL_SECONDS` 300 (`stream/gdelt.py`),
 `MARKETS_EVERY_SECONDS`/`BOOKS_EVERY_SECONDS` 300 and `TRADES_POLL_SECONDS` 30 (`stream/polymarket.py`).
@@ -73,8 +77,9 @@ The four timers and their modes are the `JOBS` list in `cloud/deploy.sh schedule
 ```mermaid
 flowchart LR
     subgraph bucket["The bucket"]
-        bSlim[("landing slim streams<br/>bluesky_nfl, kalshi_*")]
-        bBig[("landing/bluesky<br/>landing/gdelt_news")]
+        bSlim[("landing slim streams<br/>bluesky_nfl, kalshi_quotes,<br/>kalshi_trades, kalshi_market_details")]
+        bJet[("landing/bluesky")]
+        bNews[("landing/gdelt_news")]
         bNew[("landing new streams<br/>polymarket_*, gdelt_nfl, kalshi_trades_history")]
         bFh[("landing/bluesky_firehose")]
         bDer[("derived/bluesky_feed_hourly")]
@@ -91,7 +96,7 @@ flowchart LR
         pSil("pipeline.silver, pipeline.odds<br/>Silver parquet")
         pMod("pipeline.features, pipeline.gold<br/>game and yards models")
         pBoard("pipeline.board<br/>edge board")
-        pExp("warehouse.export<br/>16 stage parquet files")
+        pExp("warehouse.export<br/>up to 16 stage parquet files")
     end
     legacy("capture.py and pipeline.bluesky<br/>laptop, legacy")
     pg[("Cloud SQL<br/>operational store")]
@@ -103,16 +108,17 @@ flowchart LR
     duck[("local DuckDB<br/>data/warehouse.duckdb")]
     app("Streamlit mvm-app: Edge board, Scorecard,<br/>Model vs. market, Whale watcher,<br/>Data and pipeline, Ask the warehouse")
     mcp("MCP server, read-only<br/>list_tables, describe_table, list_questions,<br/>ask, edge_board, run_sql")
-    rep("reports and evaluation<br/>pipeline.results, evaluation/*")
+    rep("reports<br/>pipeline.results, evaluation/*")
 
     bFh --> jDec
-    bBig --> jDec
+    bJet --> jDec
     jDec --> bDer
-    bBig --> jScan
+    bJet --> jScan
     bSlim --> tLs
     bDer --> tLs
     bNew --> tLc
-    bBig --> tExt
+    bJet --> tExt
+    bNews --> tExt
     tLs -->|"COPY INTO"| sfRaw
     tLc -->|"COPY INTO"| sfRaw
     tExt -->|"read in place"| sfRaw
@@ -120,13 +126,16 @@ flowchart LR
     pSil --> pExp
     pMod --> pExp
     legacy -.-> pExp
-    pBoard -->|"oltp.load, every refresh"| pg
+    pBoard -->|"oltp.load, at the end of every run"| pg
     pg -->|"quotes and picks"| pExp
     pExp -->|"warehouse.build, every refresh"| sfRaw
     sfRaw --> sfStg --> sfMart
     sfMart --> app
     sfMart --> mcp
-    sfMart --> rep
+    pMod -->|"Gold and Silver parquet"| rep
+    sfMart -->|"tone and trade-flow reports only"| rep
+    sfRaw -->|"whale watcher, trade tape"| app
+    sfRaw -->|"run_sql"| mcp
     app -.->|"track a pick"| pg
     pExp -.->|"local build"| duck
     bSlim -.->|"warehouse.stream_load"| duck
@@ -134,7 +143,9 @@ flowchart LR
 
 Snowflake copies the slim streams on 30-minute tasks and reads the two largest in place as external tables refreshed
 hourly (`SCHEDULE` in `sql/snowflake/stream_ingest.sql` and `collector_ingest.sql`); the raw firehose is never loaded,
-only its decoded hourly counts. Every `mvm-refresh` run rebuilds the batch side in full: 16 stage files (`TABLES` in
+only its decoded hourly counts (in the SQL file; not yet live on 9 December, see `08_snowflake_loads.md`). Every `mvm-refresh` run rebuilds the batch side in full: up to 16 stage files (the builders in `TABLES` in
 `warehouse/export.py`) replace RAW, then `sql/staging` and `sql/mart` run (`LAYERS` in `warehouse/build.py`). The same
-SQL runs on local DuckDB through sqlglot (`warehouse/engine.py`), chosen by `WAREHOUSE_TARGET`. Tabs: the `st.tabs`
+SQL runs on local DuckDB through sqlglot (`warehouse/engine.py`): the app and the MCP server take the target from `WAREHOUSE_TARGET`, `warehouse.build` from
+`--target`. `oltp.load` runs only when `OLTP_URL` is set. The market, yardage and game reports read the lake's
+parquet files; only the tone and trade-flow reports query the warehouse. Tabs: the `st.tabs`
 list in `app/streamlit_app.py`; MCP tools: the functions in `mcp_server/server.py`.

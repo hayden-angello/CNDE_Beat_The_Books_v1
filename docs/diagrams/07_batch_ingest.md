@@ -8,7 +8,7 @@ flowchart TD
     closeNight{{"mvm-close-night<br/>Mon, Thu 18:15"}}
     closeSun{{"mvm-close-sunday<br/>Sun 11:00, 14:00, 18:00"}}
     full{{"mvm-full<br/>Tue, Fri 6:00"}}
-    hand{{"by hand: cloud/deploy.sh run<br/>grade or rebuild"}}
+    hand{{"by hand: cloud/deploy.sh run MODE<br/>any of the five modes, default board"}}
     job("mvm-refresh job, cloud/refresh.py --mode<br/>2 CPU, 8 GiB, 4 h timeout, no retries")
     pull("pull the lake: download every object<br/>under lake/, 32 threads")
     lake[("the bucket: lake/landing, lake/data")]
@@ -17,7 +17,7 @@ flowchart TD
     sync("after every step: upload the files<br/>changed since it began to lake/")
     oltp("oltp.load, when OLTP_URL is set")
     pg[("Cloud SQL operational store<br/>quotes, boards, tracked picks")]
-    build("warehouse.build --target snowflake:<br/>export 16 stage files, replace RAW,<br/>run STG and MART SQL, reconciliation checks")
+    build("warehouse.build --target snowflake:<br/>export up to 16 stage files, replace RAW,<br/>run STG and MART SQL, reconciliation checks")
     sf[("Snowflake RAW, STG, MART")]
     after("upload stage parquet to stage/,<br/>build reports to reports/snowflake/")
     archive[("the bucket: stage/, reports/snowflake/")]
