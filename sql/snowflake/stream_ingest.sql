@@ -40,14 +40,21 @@ CREATE TABLE IF NOT EXISTS STREAM_KALSHI_MARKET_DETAILS (
 -- The full firehose and Jetstream, decoded and counted by UTC hour, collection and action
 -- (stream/firehose_decode.py, run as the job mvm-firehose-decode; added Dec 8, 2026). Its output is written
 -- under derived/, outside landing/, so the landed-bytes total counts nothing twice. Counts only, no account IDs.
--- On a setup that is already running, run this CREATE STAGE, this CREATE TABLE and the CREATE OR REPLACE
--- PROCEDURE below; nothing else changes. A rerun of a decoded hour rewrites its file under the same name, which
--- COPY skips; warehouse/check.py reads SELECT DISTINCT so a reloaded file cannot double an hour.
+-- On a setup that is already running, run this CREATE STAGE, this CREATE TABLE, the two ALTER TABLEs and the
+-- CREATE OR REPLACE PROCEDURE below; nothing else changes. Decoding an hour again (an hour first decoded
+-- incomplete, or a run with --force) rewrites its file under the same name with new contents, and COPY loads a
+-- changed file again, so the table holds such an hour once per decode. Every row carries its decode's RUN_ID and
+-- DECODED_AT, and warehouse/check.py compares only the latest decode of each feed and hour. Rows loaded before
+-- those columns existed have neither, and the check leaves them out.
 CREATE STAGE IF NOT EXISTS DERIVED_STAGE
     URL = 'gcs://<BUCKET>/derived/' STORAGE_INTEGRATION = MVM_GCS FILE_FORMAT = JSONL_GZ;
 CREATE TABLE IF NOT EXISTS STREAM_BLUESKY_FEED_HOURLY (
     FEED VARCHAR, HOUR_UTC TIMESTAMP_NTZ, EVENT_TYPE VARCHAR, COLLECTION VARCHAR, ACTION VARCHAR,
-    EVENTS NUMBER, BYTES NUMBER, DISTINCT_DIDS NUMBER, COMPLETE BOOLEAN, _PART VARCHAR);
+    EVENTS NUMBER, BYTES NUMBER, DISTINCT_DIDS NUMBER, COMPLETE BOOLEAN, _PART VARCHAR, RUN_ID VARCHAR,
+    DECODED_AT TIMESTAMP_NTZ);
+-- added Dec 8 after review, for a table created from the first version without them
+ALTER TABLE STREAM_BLUESKY_FEED_HOURLY ADD COLUMN IF NOT EXISTS RUN_ID VARCHAR;
+ALTER TABLE STREAM_BLUESKY_FEED_HOURLY ADD COLUMN IF NOT EXISTS DECODED_AT TIMESTAMP_NTZ;
 
 -- The five loads, as one procedure so the task and a person run the same thing.
 CREATE OR REPLACE PROCEDURE LOAD_STREAMS()
@@ -89,10 +96,12 @@ BEGIN
                $1:market:volume_fp::FLOAT, METADATA$FILENAME
         FROM @STREAM_STAGE/kalshi_market_details/)
     PATTERN = '.*[.]jsonl[.]gz' ON_ERROR = CONTINUE;
-    COPY INTO STREAM_BLUESKY_FEED_HOURLY FROM (
+    COPY INTO STREAM_BLUESKY_FEED_HOURLY (FEED, HOUR_UTC, EVENT_TYPE, COLLECTION, ACTION, EVENTS, BYTES,
+                                          DISTINCT_DIDS, COMPLETE, _PART, RUN_ID, DECODED_AT) FROM (
         SELECT $1:feed::VARCHAR, CONVERT_TIMEZONE('UTC', $1:hour_utc::TIMESTAMP_TZ)::TIMESTAMP_NTZ,
                $1:event_type::VARCHAR, $1:collection::VARCHAR, $1:action::VARCHAR, $1:events::NUMBER,
-               $1:bytes::NUMBER, $1:distinct_dids::NUMBER, $1:complete::BOOLEAN, METADATA$FILENAME
+               $1:bytes::NUMBER, $1:distinct_dids::NUMBER, $1:complete::BOOLEAN, METADATA$FILENAME,
+               $1:run_id::VARCHAR, CONVERT_TIMEZONE('UTC', $1:decoded_at::TIMESTAMP_TZ)::TIMESTAMP_NTZ
         FROM @DERIVED_STAGE/bluesky_feed_hourly/)
     PATTERN = '.*[.]jsonl[.]gz' ON_ERROR = CONTINUE;
     RETURN 'loaded';

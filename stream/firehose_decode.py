@@ -15,17 +15,23 @@ hour: two independent copies of one network should report the same events.
 
 The unit of work is one UTC hour of one feed. `run` splits those across Cloud Run job tasks
 (CLOUD_RUN_TASK_INDEX / CLOUD_RUN_TASK_COUNT, as stream/player_scan.py does) and across the CPUs of each
-task; `cloud/deploy.sh decode-firehose` runs it as its own job. An hour whose output manifest already exists
-is skipped, so a rerun does only what is missing. One worker owning a whole hour keeps the de-duplication
-and the distinct-account counts exact; splitting an hour's parts across tasks would make both approximate.
+task; `cloud/deploy.sh decode-firehose` runs it as its own job. An hour whose output manifest says it is
+complete is skipped, so a rerun does only what is missing; an hour decoded incomplete (its late parts had not
+landed yet) is decoded again. Every row carries the decode's run id and time, so when a redecoded hour's file
+is loaded again the warehouse check reads only the latest decode. One worker owning a whole hour keeps the
+de-duplication and the distinct-account counts exact; splitting an hour's parts across tasks would make both
+approximate.
 
 An event belongs to the hour of its own timestamp, not to the folder its part landed in: an event at
 12:59:59.9 can land in a part opened at 13:00:00. For a commit that is its revision (`rev`, a TID: the clock
 of the account's host when the commit was made), which both feeds carry, so a commit falls in the same hour
 in both. Jetstream's `time_us` is when Jetstream itself processed the event: on Dec 5 it stalled from 13:24
-to 13:30 and stamped the backlog 13:30, about 140,000 events in two minutes. Other events (#identity,
-#account, #sync) have no revision and go by the firehose's `time` and Jetstream's `time_us`. So an hour reads the
-parts in its folder plus the neighbours whose time window reaches into it, and keeps only its own events.
+to 13:30 and stamped the backlog with the minute it caught up. Other events (#identity, #account, #sync) have
+no revision and go by the firehose's `time` and Jetstream's `time_us`. So an hour reads the parts in its
+folder plus the neighbours whose time window reaches into it, and keeps only its own events. An event in the
+hour's own folder that belongs to an hour that will not read its part (a revision clock hours off, say) is
+counted nowhere else, so it is counted as `out_of_window`; an event whose fields have the wrong shape is
+counted as `undecodable`, with the first few reasons in the manifest.
 Repeats are dropped: firehose messages by the relay's sequence number (a reconnect re-reads the open part),
 Jetstream events by account, revision, collection, record key and operation (it rewinds 5 s on reconnect).
 An hour is marked complete when every one of its minutes, by the events' own times, holds at least half the
@@ -36,7 +42,8 @@ a later part. Such receive gaps are recorded in the hour's manifest. Only hours 
 feeds are compared.
 
 Output under --out, in stream/sink.py's layout. Counts only: no account IDs, no post text.
-  bluesky_feed_hourly/dt=YYYY-MM-DD/hr=HH/<feed>-YYYY-MM-DDTHH.jsonl.gz   one row per type, collection, action
+  bluesky_feed_hourly/dt=YYYY-MM-DD/hr=HH/<feed>-YYYY-MM-DDTHH.jsonl.gz   one row per type, collection, action,
+                                                                          each with the run id and decode time
   _manifests/bluesky_feed_hourly/dt=YYYY-MM-DD/<feed>-YYYY-MM-DDTHH.json  the hour's totals and checks
   _runs/firehose_decode/<run>/task-NNN-of-MMM.json                         each task's run time
 --out must not be inside landing/: stream.profile adds up every manifest there, and these are derived counts.
@@ -80,11 +87,16 @@ TAIL_MINUTES = 3  # the parts read must still be receiving in the last minutes o
 TIME_US = re.compile(rb'"time_us":\s*(\d+)')
 PART_NAME = re.compile(r"-(\d{8}T\d{6})-\d+\.(?:frames|jsonl)\.gz$")
 # The check: per hour, collection and action, the firehose and Jetstream may differ by this share of
-# Jetstream's count, or by MIN_ABS_DIFF events, whichever is larger. Set from the first measured day.
+# Jetstream's count, or by MIN_ABS_DIFF events, whichever is larger. Both numbers are unmeasured guesses:
+# no decoded day has been looked at yet. Set them from the first measured day before relying on the check.
 FEED_COLLECTIONS = ("app.bsky.feed.post", "app.bsky.feed.like", "app.bsky.feed.repost")
 FEED_TOLERANCE = 0.01
 MIN_ABS_DIFF = 10
 MAX_LISTED = 20  # mismatched parts named in a manifest
+MAX_ERRORS = 5  # reasons kept in a manifest for events that could not be counted
+# What one malformed event can raise while it is counted (a text where bytes belong, a list for an account,
+# a JSON object nested too deep). Caught around each event only, so the hour goes on.
+MALFORMED = (ValueError, TypeError, AttributeError, KeyError, IndexError, RecursionError)
 
 
 # ---------- DAG-CBOR, the firehose's encoding (RFC 8949, restricted as the IPLD DAG-CBOR spec says) ----------
@@ -247,6 +259,8 @@ def _cid_end(data: bytes, pos: int) -> int:
 
 def car_blocks(car: bytes) -> dict[bytes, bytes]:
     """binary CID -> block bytes, for a CAR v1 file: a varint-sized header, then varint-sized (CID, block)."""
+    if not isinstance(car, bytes):
+        raise DecodeError(f"the CAR is {type(car).__name__}, not bytes")
     blocks = {}
     try:
         header_size, pos = _varint(car, 0)
@@ -287,6 +301,24 @@ def hour_key(moment: datetime) -> str:
     return f"{moment:%Y-%m-%dT%H}"
 
 
+def jetstream_window(hour: datetime) -> tuple[int, int]:
+    """What Jetstream's own clock (time_us) can read for an hour's events: late by up to PAD_AFTER."""
+    return (int((hour - PAD_BEFORE).timestamp()) * 1_000_000,
+            int((hour + timedelta(hours=1) + PAD_AFTER).timestamp()) * 1_000_000)
+
+
+def reads_part(hour: datetime, opened: datetime) -> bool:
+    """Does the count of `hour` read a part opened at `opened`, if the part lies in the hour's folder or a
+    neighbour's? It reads every part whose time window reaches into the hour."""
+    start, end = hour - PAD_BEFORE, hour + timedelta(hours=1) + PAD_AFTER
+    return opened < end and opened + timedelta(seconds=PART_SECONDS + 60) > start
+
+
+def time_hour_us(when: str) -> int:
+    """The start of the hour of a firehose `time` ("2026-12-05T13:..."), in microseconds since 1970."""
+    return int(datetime.strptime(when[:13], "%Y-%m-%dT%H").replace(tzinfo=timezone.utc).timestamp()) * 1_000_000
+
+
 class Counts:
     """What one feed did in one hour (or, with hour None, in a whole part): events, bytes and accounts per
     (event type, collection, action), and the totals behind them."""
@@ -295,14 +327,34 @@ class Counts:
         self.hour = hour
         self.key = hour_key(hour) if hour else None
         self.index = int(hour.timestamp()) * 1_000_000 // US_PER_HOUR if hour else None
-        if hour:  # what Jetstream's own clock can read for this hour's events: late by up to PAD_AFTER
-            self.window = (int((hour - PAD_BEFORE).timestamp()) * 1_000_000,
-                           int((hour + timedelta(hours=1) + PAD_AFTER).timestamp()) * 1_000_000)
+        if hour:
+            self.window = jetstream_window(hour)
         self.cells: dict[tuple, list] = {}
         self.stats = Counter()
         self.seen: set = set()
         self.seq_low = self.seq_high = None
         self.by_minute = [0] * 60  # events kept, by the minute of their own time
+        self.part_opened: datetime | None = None  # when the part being counted opened, if decode_hour knows it
+        self.errors: list[str] = []  # why the first few undecodable events could not be counted
+
+    def undecodable(self, error: Exception) -> None:
+        self.stats["undecodable"] += 1
+        if len(self.errors) < MAX_ERRORS:
+            self.errors.append(f"{type(error).__name__}: {error}"[:200])
+
+    def outside_hour(self, event_us: int, received_us: int | None = None) -> None:
+        """An event from this hour's own folder that belongs to another hour. That hour counts it only if it is
+        a neighbour, reads this part and (for Jetstream, `received_us`) holds its time_us in its window;
+        otherwise no hour counts it, and it is counted here as out_of_window."""
+        event_index = event_us // US_PER_HOUR
+        other = datetime.fromtimestamp(event_index * 3600, timezone.utc)
+        counted_there = (abs(event_index - self.index) == 1 and self.part_opened is not None
+                         and reads_part(other, self.part_opened))
+        if counted_there and received_us is not None:
+            start, end = jetstream_window(other)
+            counted_there = start <= received_us < end
+        if not counted_there:
+            self.stats["out_of_window"] += 1
 
     def add(self, event_type: str, collection: str, action: str, size: int, account) -> None:
         cell = self.cells.get((event_type, collection, action))
@@ -328,13 +380,14 @@ class Counts:
 
 
 def count_firehose(frame: bytes, counts: Counts, own: bool = True) -> None:
-    """Count one landed firehose message, if its own time falls in the hour being counted."""
+    """Count one landed firehose message, if its own time falls in the hour being counted. A message whose
+    fields have the wrong shape raises DecodeError before anything is counted (count_part catches it)."""
     stats = counts.stats
     try:
         header, body = decode_message(frame)
-    except DecodeError:
+    except DecodeError as error:
         if own:
-            stats["undecodable"] += 1
+            counts.undecodable(error)
         return
     when = body.get("time")
     if not isinstance(when, str) or len(when) < 13:  # #info and error frames carry no time
@@ -342,9 +395,20 @@ def count_firehose(frame: bytes, counts: Counts, own: bool = True) -> None:
             stats["no_time"] += 1
         return
     kind = header.get("t") if header.get("op") == 1 else "#error"
+    if not isinstance(kind, str):
+        raise DecodeError(f"the message type is {type(kind).__name__}, not text")
+    # checked before the hour test, so a malformed event is counted by its own folder's hour, whatever its time
+    account = body.get("repo") if kind == "#commit" else body.get("did") or body.get("repo")
+    if account is not None and not isinstance(account, str):
+        raise DecodeError(f"the account is {type(account).__name__}, not text")
+    ops = (body.get("ops") or []) if kind == "#commit" else []
+    if not isinstance(ops, list):
+        raise DecodeError(f"ops is {type(ops).__name__}, not a list")
     us = tid_us(body.get("rev")) if kind == "#commit" else None  # a commit belongs to the hour of its revision
     if counts.index is not None and ((us // US_PER_HOUR != counts.index) if us is not None
                                      else when[:13] != counts.key):
+        if own:
+            counts.outside_hour(us if us is not None else time_hour_us(when))
         return
     seq = body.get("seq")
     if isinstance(seq, int):
@@ -357,16 +421,15 @@ def count_firehose(frame: bytes, counts: Counts, own: bool = True) -> None:
     stats["bytes"] += size
     if us is not None:
         counts.by_minute[us // 60_000_000 % 60] += 1
-    elif when[14:16].isdigit() and int(when[14:16]) < 60:
+    elif when[14:16].isdecimal() and int(when[14:16]) < 60:  # isdigit() passes "²", which int() rejects
         counts.by_minute[int(when[14:16])] += 1
     if kind == "#commit":
         stats["commits_by_revision" if us is not None else "commits_by_time_no_revision"] += 1
     if kind != "#commit":
         stats[kind] += 1
-        counts.add(str(kind).lstrip("#") or "unknown", "", "", size, body.get("did") or body.get("repo"))
+        counts.add(kind.lstrip("#") or "unknown", "", "", size, account)
         return
     stats["commits"] += 1
-    account, ops = body.get("repo"), body.get("ops") or []
     if not ops:
         counts.add("commit", "", "", size, account)
         return
@@ -404,7 +467,8 @@ def count_firehose(frame: bytes, counts: Counts, own: bool = True) -> None:
 
 
 def count_jetstream(line: bytes, counts: Counts, own: bool = True) -> None:
-    """Count one landed Jetstream event (one JSON line), if its own time falls in the hour being counted."""
+    """Count one landed Jetstream event (one JSON line), if its own time falls in the hour being counted. An
+    event whose fields have the wrong shape raises before anything is counted (count_part catches it)."""
     stats = counts.stats
     found = TIME_US.search(line, 0, 200)
     if found is None:
@@ -412,19 +476,23 @@ def count_jetstream(line: bytes, counts: Counts, own: bool = True) -> None:
             stats["no_time"] += 1
         return
     time_us = int(found.group(1))
-    if counts.index is not None and not counts.window[0] <= time_us < counts.window[1]:
-        return  # cannot belong to this hour: skip the JSON parse
+    # A neighbour's part: an event outside the window cannot belong to this hour, so skip the JSON parse. The
+    # hour's own parts are parsed whole, so an event that belongs to no hour that reads it is counted.
+    if counts.index is not None and not own and not counts.window[0] <= time_us < counts.window[1]:
+        return
     try:
         event = json.loads(line)
-    except ValueError:
+    except ValueError as error:
         if own:
-            stats["undecodable"] += 1
+            counts.undecodable(error)
         return
     if not isinstance(event, dict):
         if own:
-            stats["undecodable"] += 1
+            counts.undecodable(DecodeError("the line is not a JSON object"))
         return
     kind, account = event.get("kind"), event.get("did")
+    if account is not None and not isinstance(account, str):
+        raise DecodeError(f"the account is {type(account).__name__}, not text")
     if kind == "commit":
         commit = event.get("commit") or {}
         collection, action = commit.get("collection") or "", commit.get("operation") or ""
@@ -438,11 +506,14 @@ def count_jetstream(line: bytes, counts: Counts, own: bool = True) -> None:
         key = ("other", line)
     # A commit belongs to the hour of its revision, as on the firehose. time_us is when Jetstream itself
     # processed the event: after a stall it stamps minutes of backlog with the minute it caught up.
-    us = tid_us((event.get("commit") or {}).get("rev")) if kind == "commit" else None
+    us = tid_us(commit.get("rev")) if kind == "commit" else None
     when = us if us is not None else time_us
+    key_hash = hash(key)  # before the hour test: an unhashable field is undecodable in its own folder's hour
     if counts.index is not None and when // US_PER_HOUR != counts.index:
+        if own:
+            counts.outside_hour(when, time_us)
         return
-    if not counts.first_time(hash(key)):
+    if not counts.first_time(key_hash):
         return
     size = len(line) + 1  # the newline, as the manifests count it
     counts.by_minute[when // 60_000_000 % 60] += 1
@@ -457,6 +528,16 @@ def count_jetstream(line: bytes, counts: Counts, own: bool = True) -> None:
     counts.add(str(kind or "unknown"), collection, action, size, account)
 
 
+def count_event(count, message: bytes, counts: Counts, own: bool) -> None:
+    """Count one event with `count` (count_firehose or count_jetstream). An event whose fields have the wrong
+    shape is counted as undecodable by its own folder's hour, and the hour goes on."""
+    try:
+        count(message, counts, own)
+    except MALFORMED as error:
+        if own:
+            counts.undecodable(error)
+
+
 def count_part(feed: str, data: bytes, counts: Counts, own: bool = True) -> tuple[int, int]:
     """Count a decompressed part into `counts`; (messages in the part, their raw bytes) for the manifest check."""
     messages = size = 0
@@ -465,7 +546,7 @@ def count_part(feed: str, data: bytes, counts: Counts, own: bool = True) -> tupl
             for frame in split_frames(data):
                 messages += 1
                 size += len(frame)
-                count_firehose(frame, counts, own)
+                count_event(count_firehose, frame, counts, own)
         except DecodeError:
             counts.stats["cut_off_parts"] += 1
     else:
@@ -474,7 +555,7 @@ def count_part(feed: str, data: bytes, counts: Counts, own: bool = True) -> tupl
                 continue
             messages += 1
             size += len(line) + 1
-            count_jetstream(line, counts, own)
+            count_event(count_jetstream, line, counts, own)
     return messages, size
 
 
@@ -502,6 +583,12 @@ def write_bytes(uri: str, data: bytes) -> None:
     writing(uri, data)
 
 
+def as_key(uri: str) -> str:
+    """A location in the one form the patterns below match: a gs:// key as it is, a local path with / between
+    folders (on Windows the listing returns backslashes)."""
+    return uri if uri.startswith("gs://") else Path(uri).as_posix()
+
+
 # ---------- one hour of one feed ----------
 
 def part_opened(key: str) -> datetime | None:
@@ -511,11 +598,11 @@ def part_opened(key: str) -> datetime | None:
 
 def manifest_of(landing: str, key: str) -> str:
     """landing/<source>/dt=D/hr=HH/<name><suffix> -> landing/_manifests/<source>/dt=D/<name>.json"""
-    found = re.search(r"/([^/]+)/dt=(\d{4}-\d{2}-\d{2})/hr=\d{2}/([^/]+?)\.(?:frames|jsonl)\.gz$", key)
+    found = re.search(r"/([^/]+)/dt=(\d{4}-\d{2}-\d{2})/hr=\d{2}/([^/]+?)\.(?:frames|jsonl)\.gz$", as_key(key))
     if not found:
         raise ValueError(f"not a landed part: {key}")
     source, day, name = found.groups()
-    return f"{landing.rstrip('/')}/_manifests/{source}/dt={day}/{name}.json"
+    return f"{as_key(landing).rstrip('/')}/_manifests/{source}/dt={day}/{name}.json"
 
 
 def parts_for_hour(landing: str, feed: str, hour: datetime) -> tuple[list[str], set[str]]:
@@ -524,11 +611,10 @@ def parts_for_hour(landing: str, feed: str, hour: datetime) -> tuple[list[str], 
     source, suffix = FEEDS[feed]
     keys = []
     for moment in (hour - timedelta(hours=1), hour, hour + timedelta(hours=1)):
-        keys += list_files(f"{landing.rstrip('/')}/{source}/dt={moment:%Y-%m-%d}/hr={moment:%H}", suffix)
-    start, end = hour - PAD_BEFORE, hour + timedelta(hours=1) + PAD_AFTER
-    reach = timedelta(seconds=PART_SECONDS + 60)
+        keys += [as_key(key) for key in
+                 list_files(f"{landing.rstrip('/')}/{source}/dt={moment:%Y-%m-%d}/hr={moment:%H}", suffix)]
     timed = sorted((opened, key) for key in set(keys) if (opened := part_opened(key)) is not None)
-    selected = [key for opened, key in timed if opened < end and opened + reach > start]
+    selected = [key for opened, key in timed if reads_part(hour, opened)]
     own_folder = f"/dt={hour:%Y-%m-%d}/hr={hour:%H}/"
     return selected, {key for key in selected if own_folder in key}
 
@@ -562,14 +648,28 @@ def out_keys(feed: str, hour: datetime) -> tuple[str, str, str]:
             f"_manifests/{OUT_SOURCE}/dt={hour:%Y-%m-%d}/{name}.json")
 
 
+def decoded_complete(manifest_text: str | None) -> bool:
+    """Does an hour's output manifest say it was decoded complete? An incomplete hour is decoded again: the
+    parts it lacked may have landed since."""
+    if not manifest_text:
+        return False
+    try:
+        return bool(json.loads(manifest_text).get("complete"))
+    except (ValueError, AttributeError):  # unreadable, or not a JSON object: decode the hour again
+        return False
+
+
 def decode_hour(job: tuple) -> dict:
     """Decode and count one hour of one feed, write its rows and manifest, and return the manifest."""
     landing, out, feed, hour_iso, force, task, tasks, run_id = job
     hour = datetime.fromisoformat(hour_iso)
     sink = open_sink(out)
     name, rows_key, manifest_key = out_keys(feed, hour)
-    if not force and sink.get_text(manifest_key):
+    previous = sink.get_text(manifest_key)
+    if not force and decoded_complete(previous):
         return {"feed": feed, "hour_utc": hour_key(hour), "skipped": True}
+    if previous and not force:
+        log.info("%s %s: decoded incomplete before, decoding it again", feed, hour_key(hour))
     started = time.monotonic()
     selected, own = parts_for_hour(landing, feed, hour)
     counts = Counts(hour)
@@ -582,6 +682,7 @@ def decode_hour(job: tuple) -> dict:
             received.update(m["minute"] for m in manifest.get("minutes", []) if m.get("events"))
         raw = read_bytes(key)
         gz_read += len(raw)
+        counts.part_opened = part_opened(key)
         messages, size = count_part(feed, gzip.decompress(raw), counts, own=key in own)
         if key in own and manifest is not None:
             checked += 1
@@ -593,10 +694,13 @@ def decode_hour(job: tuple) -> dict:
                                    "manifest_raw_bytes": manifest.get("raw_bytes")})
     judged = completeness(hour, counts.by_minute, received)
     complete = bool(selected) and judged["complete"]
-    rows = counts.rows(feed, complete)
+    # Each row names its decode: a redecoded hour's file has new contents, so Snowflake's COPY loads it again
+    # beside the old rows, and warehouse/check.py keeps only the latest decode of each feed and hour.
+    decoded_at = datetime.now(timezone.utc).isoformat()
+    rows = [dict(row, run_id=run_id, decoded_at=decoded_at) for row in counts.rows(feed, complete)]
     body = "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows).encode()
     with tempfile.NamedTemporaryFile(suffix=".jsonl.gz", delete=False) as handle:
-        handle.write(gzip.compress(body))
+        handle.write(gzip.compress(body, mtime=0))  # no timestamp in the header: the same rows, the same bytes
         local = handle.name
     try:
         sink.put(Path(local), rows_key)
@@ -605,15 +709,25 @@ def decode_hour(job: tuple) -> dict:
         os.remove(local)
     stats = dict(counts.stats)
     if counts.seq_low is not None:
+        # Not a count of lost messages: the span runs from the lowest to the highest relay sequence number kept
+        # in this hour, and commits are kept by revision, not by relay order, so it also covers every message of
+        # the neighbouring hours relayed in between (and any numbers the relay never used).
         stats["seq_span"] = counts.seq_high - counts.seq_low + 1
         stats["seqs_in_span_not_seen"] = stats["seq_span"] - len(counts.seen)
+    if stats.get("undecodable"):
+        log.warning("%s %s: %d events could not be counted, the first because %s", feed, hour_key(hour),
+                    stats["undecodable"], "; ".join(counts.errors))
+    if stats.get("out_of_window"):
+        log.warning("%s %s: %d events in the hour's own parts belong to an hour that does not read them",
+                    feed, hour_key(hour), stats["out_of_window"])
     manifest = {"source": OUT_SOURCE, "part": name, "key": rows_key, "events": len(rows), "raw_bytes": len(body),
                 "gz_bytes": gz_bytes, "feed": feed, "hour_utc": f"{hour_key(hour)}:00:00Z", "complete": complete,
                 **{k: v for k, v in judged.items() if k != "complete"},
                 "parts_read": len(selected), "parts_in_hour_folder": len(own), "gz_bytes_read": gz_read,
                 "parts_without_manifest": without_manifest, "parts_checked": checked,
                 "parts_matching_manifest": matching, "parts_mismatched": mismatched, "stats": stats,
-                "seconds": round(time.monotonic() - started, 1), "task": task, "tasks": tasks, "run": run_id,
+                "undecodable_examples": counts.errors, "seconds": round(time.monotonic() - started, 1),
+                "task": task, "tasks": tasks, "run": run_id, "decoded_at": decoded_at,
                 "finished_at": datetime.now(timezone.utc).isoformat()}
     sink.put_text(manifest_key, json.dumps(manifest))  # last: the manifest marks the hour done
     return manifest
@@ -649,7 +763,7 @@ def shard(items: list, task: int, tasks: int) -> list:
 
 def run(landing: str, out: str, start: date, end: date, hours: list[int] | None = None,
         feeds: tuple[str, ...] = tuple(FEEDS), workers: int | None = None, force: bool = False) -> dict:
-    if re.search(r"(^|/)landing(/|$)", out.rstrip("/")):
+    if re.search(r"(^|/)landing(/|$)", as_key(out).rstrip("/")):
         raise ValueError("--out must not be inside landing/: stream.profile would count these files as landed")
     task, tasks = int(os.environ.get("CLOUD_RUN_TASK_INDEX", 0)), int(os.environ.get("CLOUD_RUN_TASK_COUNT", 1))
     run_id = os.environ.get("CLOUD_RUN_EXECUTION") or f"local-{datetime.now(timezone.utc):%Y%m%dT%H%M%S}"
@@ -668,12 +782,17 @@ def run(landing: str, out: str, start: date, end: date, hours: list[int] | None 
         if r.get("skipped"):
             log.info("%s %s: already done, skipped", r["feed"], r["hour_utc"])
         else:
-            log.info("%s %s: %s messages, %.2f GB raw, complete=%s, %d of %d parts match their manifests, %.0f s",
+            log.info("%s %s: %s messages, %.2f GB raw, complete=%s, %d of %d parts match their manifests, "
+                     "%d undecodable, %d out of window, %.0f s",
                      r["feed"], r["hour_utc"], f"{r['stats'].get('messages', 0):,}",
                      r["stats"].get("bytes", 0) / 1e9, r["complete"], r["parts_matching_manifest"],
-                     r["parts_checked"], r["seconds"])
+                     r["parts_checked"], r["stats"].get("undecodable", 0), r["stats"].get("out_of_window", 0),
+                     r["seconds"])
+    decoded = [r for r in results if not r.get("skipped")]
     summary = {"run": run_id, "task": task, "tasks": tasks, "workers": workers or 1, "start": str(start),
-               "end": str(end), "feed_hours": len(jobs), "skipped": sum(1 for r in results if r.get("skipped")),
+               "end": str(end), "feed_hours": len(jobs), "skipped": len(results) - len(decoded),
+               "undecodable": sum(r["stats"].get("undecodable", 0) for r in decoded),
+               "out_of_window": sum(r["stats"].get("out_of_window", 0) for r in decoded),
                "seconds": round(time.monotonic() - started, 1),
                "finished_at": datetime.now(timezone.utc).isoformat()}
     write_bytes(f"{out.rstrip('/')}/_runs/firehose_decode/{run_id}/task-{task:03d}-of-{tasks:03d}.json",
@@ -685,7 +804,7 @@ def check_part(path: str, manifest_path: str | None = None) -> dict:
     """Decode one landed part, count everything in it (every hour), and compare with its manifest."""
     feed = "firehose" if path.endswith(".frames.gz") else "jetstream"
     if manifest_path is None:
-        found = re.match(r"(.*)/[^/]+/dt=\d{4}-\d{2}-\d{2}/hr=\d{2}/[^/]+$", path)
+        found = re.match(r"(.*)/[^/]+/dt=\d{4}-\d{2}-\d{2}/hr=\d{2}/[^/]+$", as_key(path))
         manifest_path = manifest_of(found.group(1), path) if found else None
     started = time.monotonic()
     counts = Counts(None)
@@ -699,7 +818,7 @@ def check_part(path: str, manifest_path: str | None = None) -> dict:
               "manifest_raw_bytes": manifest.get("raw_bytes") if manifest else None,
               "matches_manifest": (messages, size) == (manifest.get("events"), manifest.get("raw_bytes"))
               if manifest else None,
-              "stats": dict(counts.stats), "seconds": round(seconds, 2),
+              "stats": dict(counts.stats), "undecodable_examples": counts.errors, "seconds": round(seconds, 2),
               "mb_per_second": round(size / 1e6 / seconds, 1) if seconds else None,
               "top": sorted(counts.rows(feed, True), key=lambda r: -r["events"])[:12]}
     return result
@@ -763,7 +882,8 @@ def report_markdown(manifests: list[dict], rows: list[dict], runs: list[dict]) -
                   f"{max(r['seconds'] for r in these) / 60:.1f} minutes.", ""]
     lines += ["## What was decoded", "",
               "| Feed | Hours (complete) | Parts read | Messages kept | Raw GB in those hours | Repeats dropped | "
-              "Undecodable | Parts matching their manifest | Worker minutes |", "|---|---|---|---|---|---|---|---|---|"]
+              "Undecodable | Out of window | Parts matching their manifest | Worker minutes |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
     for feed in FEEDS:
         part = [m for m in done if m["feed"] == feed]
         if not part:
@@ -773,7 +893,7 @@ def report_markdown(manifests: list[dict], rows: list[dict], runs: list[dict]) -
             s.update({k: v for k, v in m["stats"].items() if isinstance(v, int)})
         lines.append(f"| {feed} | {len(part)} ({sum(m['complete'] for m in part)}) | "
                      f"{sum(m['parts_read'] for m in part):,} | {s['messages']:,} | {s['bytes'] / 1e9:,.1f} | "
-                     f"{s['duplicates']:,} | {s['undecodable']:,} | "
+                     f"{s['duplicates']:,} | {s['undecodable']:,} | {s['out_of_window']:,} | "
                      f"{sum(m['parts_matching_manifest'] for m in part):,} of {sum(m['parts_checked'] for m in part):,} | "
                      f"{sum(m['seconds'] for m in part) / 60:,.1f} |")
     fire = Counter()
@@ -786,7 +906,9 @@ def report_markdown(manifests: list[dict], rows: list[dict], runs: list[dict]) -
                   f"{fire['records_missing']:,} not found, {fire['records_of_another_type']:,} of another type than "
                   f"their collection; {fire['#identity']:,} #identity, {fire['#account']:,} #account and "
                   f"{fire['#sync']:,} #sync events. Parts read include the neighbours of each hour, so the boundary "
-                  "parts are read twice; messages and bytes count each event once, in the hour of its own time."]
+                  "parts are read twice; messages and bytes count each event once, in the hour of its own time. "
+                  "Out of window: events in an hour's own parts that belong to an hour that does not read those "
+                  "parts, so no hour counts them."]
     result = compare_feeds(rows)
     lines += ["", "## Firehose against Jetstream", ""]
     if not result["hours"]:
@@ -861,7 +983,7 @@ def main() -> None:
     r.add_argument("--hours", default="0-23", help='UTC hours of each day: "0-23", "13" or "9-11"')
     r.add_argument("--feeds", default=",".join(FEEDS))
     r.add_argument("--workers", type=int, default=None)
-    r.add_argument("--force", action="store_true", help="redo hours that are already done")
+    r.add_argument("--force", action="store_true", help="redo hours already decoded complete")
     s = sub.add_parser("summarize", help="write reports/firehose_decode.md from what the tasks wrote")
     s.add_argument("--out", required=True)
     args = parser.parse_args()
