@@ -119,6 +119,7 @@ sqlglot) and Postgres runs in Docker, so every number can be reproduced without 
 | `fact_live_quote` | a Kalshi market at one 15-second poll | the live quote stream: 165M rows by 4 December, growing about 50M a day |
 | `fact_team_buzz` | a team in a 15-minute window | posts naming the team from the live stream, with their tone |
 | `fact_kickoff_weather` | a game the forecast covers | wind, gust and precipitation at kickoff from Open-Meteo; shown on the dashboard, not used by the yardage model (it added nothing in `reports/yards_eval.md`) |
+| `fact_ev_quote` | one side of one contract on a saved +EV board | the book's price against a fair probability from Pinnacle and Circa (or our other books), the EV, whether it is +EV, and whether our yards model agrees (high priority); graded like `fact_pick` |
 | `dim_player` | a player during one spell of unchanged team, position and number | slowly changing, type 2: a traded player's old games stay with his old team |
 | `dim_game`, `dim_team`, `dim_date`, `dim_market`, `dim_book` | a game, team, day, Kalshi market, sportsbook | `dim_market` holds the backfilled series and, with `source = 'live_capture'`, every other market the live capture quoted |
 
@@ -139,6 +140,7 @@ and compares the SQL build with the pandas pipeline row for row.
 | **nflverse** | Public release files: `ingest/nflverse.py` | 86 files, 281 MB: 522,805 roster rows, 209,998 box-score lines, 63,956 injury rows, 3,300 games, 2015 to now; refreshed nightly in season | MIT-licensed code; data owned by the NFL and others, used with attribution | Column types change between seasons; players listed on two teams in one week; depth charts before 2025 carry no publication time |
 | **Open-Meteo** kickoff weather | Free forecast API, no key: `ingest/weather.py`, run by the refresh job before every Silver build and in every `close` run | One forecast per game at its stadium (wind, gust, precipitation over the kickoff hour and the next two): 2,450 games from the 2018 season on, plus upcoming games within 15 days; stadium coordinates in `raw.nfl_stadiums` | CC BY 4.0, free for non-commercial use. Credit: [Weather data by Open-Meteo.com](https://open-meteo.com/) | Past games use the historical forecast archive (a forecast made a few hours ahead), while the live board uses one made up to three days ahead; retractable roofs are blank in the schedule; a dome game still has its stadium's forecast |
 | **The Odds API** | REST API with a free key: `ingest/odds_api.py` | About 480 prices per game per pull across four books; 500 credits a month, 2 to 4 per game per pull | Free plan terms; coursework only | Prices change by the minute; alternate lines quote one side only; a credit budget |
+| **OddsPapi** sharp books | REST API, free plan: `ingest/oddspapi.py`, run by the refresh job in `board` and `close` mode | Pinnacle and Circa over/under prices, player names included, for every NFL player's rushing and receiving yards on upcoming games, saved raw as JSON under `landing/oddspapi/sharp/`; priced against our board by `pipeline/ev.py` | Free plan: 250 counted requests a month, blocked (never charged) past that. One counted request returns one book's odds for every NFL game, so a run costs two, about 15 a week, behind a reserve of 40 | The free plan's price history covers finished games only, so live prices cost requests; OddsPapi never says a line was pulled, so a line left untouched while the book moved another is treated as taken down |
 
 **The big-data rule** is met on both velocity and volume. Since 17 November 2026 a capture service on Cloud Run has written the full Bluesky stream (every public event on the network, about 400 a second) and a quote every 15 seconds for every open market in Kalshi's per-game NFL series (the 3 the model prices until 3 December, 32 since) to Cloud Storage, in five-minute parts; since December it also reads Kalshi's public trade tape, every trade on every market (235 to 330 a second on the evening of 3 December). In its first 14.5 days that was 504 million Bluesky events (304 GB of raw JSON) and 120 million Kalshi quotes (43 GB): about 350 GB, far past a laptop's memory and most laptops' disks. Since 4 December a second service also lands Bluesky's raw firehose, about 150 GB a day, which puts everything landed on track for roughly 2 TB raw by the December 11 deadline (`docs/handoff.md` has the latest measured totals). `stream/firehose_decode.py` decodes that raw firehose (DAG-CBOR messages carrying CAR files of signed records) as a sharded Cloud Run job, one UTC hour per worker, and counts every operation by collection and action; `warehouse/check.py` then checks its posts, likes and reposts against Jetstream's, hour by hour, since two feeds of one network should agree (`reports/firehose_decode.md`). A one-time scan of the whole stream for posts naming players (`stream/player_scan.py`) ran as 8 Cloud Run tasks in parallel over 497 million events (`reports/bluesky_player_scan.md`). Snowflake reads the full stream in place as an external table: one day of it, 35 million events in 20 GB of JSON, takes a minute on the smallest warehouse (`reports/firehose_volume.md`). Only the slim streams (NFL posts, Kalshi quotes, Kalshi trades) are copied into tables. Since 8 December three more collectors run, each documented in `docs/new_collectors.md`: GDELT's feed of every word of the world's online news (about 65 GB of raw JSON a day, with its NFL rows back to June 2025), Polymarket's NFL markets, order books and whole trade tape (about 23 GB a day), and a one-time read of every past trade in the three Kalshi series the model prices (an estimated 50 million trades). `python -m stream.profile gs://BUCKET/landing` recomputes the rates from what actually landed.
 
@@ -230,6 +232,24 @@ under of each market, and "Browse a game" shows every contract the books priced 
 edge or without, beside the model's own line for that game. The table can be narrowed to a game or a
 player.
 
+## Reading the +EV board
+
+`pipeline/ev.py` prices every side of every contract on each new edge board against a fair probability
+taken from sharper books, the way a positive-EV scanner does: Pinnacle and Circa's price for the same line
+with the vig removed (four ways, keeping the lowest probability for the side), else their price moved to the
+book's line (log-odds between two of their lines, or a normal curve from the nearest one, at most 15% away),
+else the median of our other books on that line. EV is the fair probability times the decimal price, minus 1.
+A side is **+EV** when that clears 3% on an exact sharp line, or 5% otherwise; over 20% is treated as a stale
+or mismatched price, not a bet. It writes `data/board/ev.md` and `ev.csv`, and the warehouse loads every saved
+one into `mart.fact_ev_quote`.
+
+A side is **high priority** when it is +EV *and* our yards model, on its own, also puts that side above its
+break-even: the sharp market and the model agree that the soft book is wrong. The dashboard lists those first
+on the edge board, with the EV beside each disagreement, and the "+EV" tab has every priced side and the graded
+record so far (`sql/analysis/ev_board.sql`, `ev_record.sql`). It is paper tracking like the rest of the board:
++EV says a soft book is out of line with the sharp ones, not that the bet wins, and the model's overs keep their
+caution. The sharp prices come from OddsPapi's free plan (two counted requests a run); without its key the step uses our books' consensus.
+
 ## Reading the scorecard and the whale watcher
 
 The scorecard grades each pick at the price on the last board saved before kickoff. Under its summary
@@ -254,9 +274,9 @@ week's features change, which is how we know no feature looks ahead.
 
 | Folder | What it holds |
 |---|---|
-| `ingest/` | Collectors that write raw source files to `landing/`: nflverse, Kalshi and sportsbook odds |
+| `ingest/` | Collectors that write raw source files to `landing/`: nflverse, Kalshi, sportsbook odds, the sharp books (OddsPapi) and the kickoff forecast |
 | `stream/` | The always-on capture service (Bluesky, Kalshi quotes and Kalshi's trade tape) and the stream profiler |
-| `pipeline/` | Silver and Gold builds, player features (`features.py`), the yardage model (`yards.py`), the game model (`games.py`), the Bluesky feed (`bluesky.py`), sportsbook props (`odds.py`) and the edge board (`board.py`) |
+| `pipeline/` | Silver and Gold builds, player features (`features.py`), the yardage model (`yards.py`), the game model (`games.py`), the Bluesky feed (`bluesky.py`), sportsbook props (`odds.py`), the edge board (`board.py`) and the +EV board (`ev.py`) |
 | `evaluation/` | Metrics, the walk-forward model comparisons, and bet simulation against Kalshi and sportsbook prices |
 | `oltp/` | The operational store: a third-normal-form Postgres schema and its loader |
 | `warehouse/` | Stage export, the engine that runs one SQL dialect on Snowflake or DuckDB, the build and the reconciliation |

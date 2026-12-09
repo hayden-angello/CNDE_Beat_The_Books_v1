@@ -20,7 +20,9 @@ store (Cloud SQL), and the Snowflake build then reads quotes, picks and tracked 
 A step that fails is logged and the run carries on where that is safe: a failed odds pull skips the
 board (an empty board must never replace the last good one), but the warehouse still rebuilds. If the
 operational store cannot be loaded, the build reads quotes and picks from the lake files instead.
-Settings: GCS_BUCKET, ODDS_API_KEY and OLTP_URL (Secret Manager, both optional), SNOWFLAKE_* as in .env.example.
+Settings: GCS_BUCKET, ODDS_API_KEY, ODDSPAPI_KEY and OLTP_URL (Secret Manager, all optional), SNOWFLAKE_* as in
+.env.example. In board and close mode, ingest.oddspapi and pipeline.ev then price the new board against Pinnacle and
+Circa (OddsPapi's free endpoint) for the +EV board; without ODDSPAPI_KEY they use our books' consensus.
 """
 from __future__ import annotations
 
@@ -40,17 +42,20 @@ log = logging.getLogger("refresh")
 NFLVERSE = ["-m", "ingest.nflverse"]  # re-downloads the current season, skips the rest
 WEATHER = ["-m", "ingest.weather"]  # game-day forecast at each kickoff; a failure leaves the previous file
 ODDS = ["-m", "ingest.odds_api", "props"]
+EV = ["-m", "pipeline.ev"]  # prices the new board against the sharp books for the +EV board
 STEPS = {
     # the forecast is pulled before every silver build: silver drops a played game that its season's
     # forecast file does not reach yet, and the pull is what extends that file
     "grade": [NFLVERSE, WEATHER, ["-m", "pipeline.silver"], ["-m", "pipeline.odds"]],
     # in this run the feature table and the warehouse see that forecast too
     "board": [NFLVERSE, WEATHER, ["-m", "pipeline.silver"], ["-m", "pipeline.features"],
-              ODDS + ["--max-credits", "80"], ["-m", "pipeline.odds"], ["-m", "pipeline.board"]],
+              ODDS + ["--max-credits", "80"], ["-m", "pipeline.odds"], ["-m", "pipeline.board"],
+              ["-m", "ingest.oddspapi", "--hours", "100"], EV],
     # the board is rebuilt here too, so the last board before kickoff has the latest injury report and
     # the closing prices, and notices players a book has taken down since the morning
     "close": [NFLVERSE, WEATHER, ODDS + ["--hours", "3", "--max-credits", "40"], ["-m", "pipeline.odds"],
-              ["-m", "pipeline.board"]],
+              ["-m", "pipeline.board"],
+              ["-m", "ingest.oddspapi", "--hours", "4"], EV],
     "rebuild": [NFLVERSE, WEATHER, ["-m", "pipeline.silver"], ["-m", "pipeline.odds"],
                 ["-m", "pipeline.gold"], ["-m", "pipeline.features"],
                 ["-m", "pipeline.results"]],
@@ -63,7 +68,7 @@ STEPS = {
 # skipped without a key. pipeline.odds is not here: it only parses the pulls already in the lake, and
 # without it Silver has no sportsbook_props, so the board, prop quotes and picks vanish from Snowflake.
 NEEDS_ODDS = {"ingest.odds_api", "pipeline.board"}
-AFTER_ODDS = {"pipeline.odds", "pipeline.board"}  # skipped when the odds pull failed
+AFTER_ODDS = {"pipeline.odds", "pipeline.board", "ingest.oddspapi", "pipeline.ev"}  # skipped if the odds pull failed
 AFTER_KALSHI = {"pipeline.silver", "pipeline.gold", "pipeline.results"}  # never rebuilt without the history
 KALSHI_HISTORY = REPO / "landing" / "kalshi" / "candles"
 

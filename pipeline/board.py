@@ -117,6 +117,9 @@ def score(contracts: pd.DataFrame, features: pd.DataFrame, now: pd.Timestamp) ->
     return board.dropna(subset=["edge"])[keep].sort_values("edge", ascending=False).reset_index(drop=True)
 
 
+OVER_FLAG = "model overs lost in the backtest"
+
+
 def flags(board: pd.DataFrame) -> pd.Series:
     """Reasons to distrust a disagreement, from where the model has trailed the market in backtests.
 
@@ -128,7 +131,7 @@ def flags(board: pd.DataFrame) -> pd.Series:
     reasons = [
         (pulled, "a book stopped pricing him today: likely ruled out"),
         (board["p_active"] < 0.5, "our data says he is out, but a book is pricing him"),
-        (board["side"] == "over", "model overs lost in the backtest"),
+        (board["side"] == "over", OVER_FLAG),
         (board["report_code"] > 0, "on the injury report"),
         (board["games_prior"].fillna(0) < THIN_HISTORY_GAMES, "few career games"),
         (board["days_since_last"].fillna(999) > LONG_LAYOFF_DAYS, "long layoff"),
