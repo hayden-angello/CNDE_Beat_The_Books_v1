@@ -40,6 +40,15 @@ class LocalSink:
         target = self.root / key
         return target.read_text(encoding="utf-8") if target.exists() else None
 
+    def keys(self, prefix: str) -> list[str]:
+        """Every key that starts with this prefix, relative to the root (the form put() takes), sorted."""
+        base = self.root / prefix
+        folder = base if prefix == "" or prefix.endswith("/") else base.parent
+        if not folder.is_dir():
+            return []
+        found = (path.relative_to(self.root).as_posix() for path in folder.rglob("*") if path.is_file())
+        return sorted(key for key in found if key.startswith(prefix))
+
     def __str__(self) -> str:
         return str(self.root)
 
@@ -65,6 +74,12 @@ class GcsSink:
     def get_text(self, key: str) -> str | None:
         blob = self.bucket.blob(self._name(key))
         return blob.download_as_text() if blob.exists() else None
+
+    def keys(self, prefix: str) -> list[str]:
+        """Every key that starts with this prefix, relative to the sink's own prefix (the form put() takes),
+        sorted."""
+        skip = len(self.prefix) + 1 if self.prefix else 0
+        return sorted(blob.name[skip:] for blob in self.bucket.list_blobs(prefix=self._name(prefix)))
 
     def __str__(self) -> str:
         return f"gs://{self.bucket.name}/{self.prefix}"

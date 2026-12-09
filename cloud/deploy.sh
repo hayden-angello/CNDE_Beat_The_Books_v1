@@ -61,6 +61,52 @@ case "${1:-help}" in
       --service-account "$SA" --no-allow-unauthenticated --min-instances 1 --max-instances 1 \
       --no-cpu-throttling --cpu 1 --memory 1Gi --timeout 3600 --command python --args=-m,stream.firehose \
       --set-env-vars "STREAM_SINK=gs://${GCS_BUCKET}/landing,PART_SECONDS=300" ;;
+  news)     # GDELT's world news as published, and its NFL rows (stream/gdelt.py live): its own always-on
+            # service, so it can't touch mvm-capture. A timer would be cheaper but needs an IAM grant from an Owner.
+    SA="mvm-capture@${GCP_PROJECT}.iam.gserviceaccount.com"
+    grant "serviceAccount:${SA}" roles/storage.objectAdmin "storage buckets" "gs://${GCS_BUCKET}"
+    BUILD=$(mktemp -d) && cp -r stream "$BUILD/" && cp stream/Dockerfile "$BUILD/Dockerfile"
+    gcloud run deploy mvm-news --project "$GCP_PROJECT" --region "$REGION" --source "$BUILD" \
+      --service-account "$SA" --no-allow-unauthenticated --min-instances 1 --max-instances 1 \
+      --no-cpu-throttling --cpu 1 --memory 1Gi --timeout 3600 --command python --args=-m,stream.gdelt,live \
+      --set-env-vars "STREAM_SINK=gs://${GCS_BUCKET}/landing" ;;
+  news-history) # the NFL rows of GDELT's past files (stream/gdelt.py backfill), newest day first:
+            # cloud/deploy.sh news-history [first UTC day] [last UTC day]. Runs for hours; a rerun skips what landed.
+    SA="mvm-capture@${GCP_PROJECT}.iam.gserviceaccount.com"
+    FIRST="${2:-2025-06-01}"; LAST="${3:-$(date -u +%F)}"
+    BUILD=$(mktemp -d) && cp -r stream "$BUILD/" && cp stream/Dockerfile "$BUILD/Dockerfile"
+    gcloud run jobs deploy mvm-news-history --project "$GCP_PROJECT" --region "$REGION" --source "$BUILD" \
+      --service-account "$SA" --tasks "${NEWS_TASKS:-16}" --parallelism "${NEWS_TASKS:-16}" --cpu 1 --memory 1Gi \
+      --task-timeout 24h --max-retries 3 --command python \
+      --args="-m,stream.gdelt,backfill,--sink,gs://${GCS_BUCKET}/landing,--start,${FIRST},--end,${LAST}"
+    gcloud run jobs execute mvm-news-history --project "$GCP_PROJECT" --region "$REGION" ;;
+  news-whole) # GDELT's past files kept whole, as the live service keeps them (stream/gdelt.py backfill --stream
+            # gdelt_news): cloud/deploy.sh news-whole [first UTC day] [last UTC day]. A job of its own, so the
+            # NFL-rows job is not redeployed while it runs. A rerun skips what landed.
+    SA="mvm-capture@${GCP_PROJECT}.iam.gserviceaccount.com"
+    FIRST="${2:-2026-09-01}"; LAST="${3:-$(date -u +%F)}"
+    BUILD=$(mktemp -d) && cp -r stream "$BUILD/" && cp stream/Dockerfile "$BUILD/Dockerfile"
+    gcloud run jobs deploy mvm-news-whole --project "$GCP_PROJECT" --region "$REGION" --source "$BUILD" \
+      --service-account "$SA" --tasks "${NEWS_TASKS:-16}" --parallelism "${NEWS_TASKS:-16}" --cpu 1 --memory 1Gi \
+      --task-timeout 24h --max-retries 3 --command python \
+      --args="-m,stream.gdelt,backfill,--stream,gdelt_news,--sink,gs://${GCS_BUCKET}/landing,--start,${FIRST},--end,${LAST}"
+    gcloud run jobs execute mvm-news-whole --project "$GCP_PROJECT" --region "$REGION" ;;
+  polymarket) # Polymarket's NFL markets, order books and its whole trade tape (stream/polymarket.py): its own
+            # always-on service, so it can't touch mvm-capture
+    SA="mvm-capture@${GCP_PROJECT}.iam.gserviceaccount.com"
+    grant "serviceAccount:${SA}" roles/storage.objectAdmin "storage buckets" "gs://${GCS_BUCKET}"
+    BUILD=$(mktemp -d) && cp -r stream "$BUILD/" && cp stream/Dockerfile "$BUILD/Dockerfile"
+    gcloud run deploy mvm-polymarket --project "$GCP_PROJECT" --region "$REGION" --source "$BUILD" \
+      --service-account "$SA" --no-allow-unauthenticated --min-instances 1 --max-instances 1 \
+      --no-cpu-throttling --cpu 1 --memory 1Gi --timeout 3600 --command python --args=-m,stream.polymarket \
+      --set-env-vars "STREAM_SINK=gs://${GCS_BUCKET}/landing,PART_SECONDS=300" ;;
+  kalshi-history) # every past trade of Kalshi's priced NFL series (ingest/kalshi_trades_history.py), one task held
+            # well under Kalshi's rate limit so the live capture is never starved. Runs for hours; a rerun resumes.
+    SA="mvm-capture@${GCP_PROJECT}.iam.gserviceaccount.com"
+    gcloud run jobs deploy mvm-kalshi-history --project "$GCP_PROJECT" --region "$REGION" --source . \
+      --service-account "$SA" --tasks 1 --cpu 1 --memory 2Gi --task-timeout 24h --max-retries 3 --command python \
+      --args="-m,ingest.kalshi_trades_history,--sink,gs://${GCS_BUCKET}/landing,--since,${2:-2025-08-01}"
+    gcloud run jobs execute mvm-kalshi-history --project "$GCP_PROJECT" --region "$REGION" ;;
   capture-status)  # how much the streams have landed, from the manifests
     gcloud storage du -s "gs://${GCS_BUCKET}/landing/bluesky" "gs://${GCS_BUCKET}/landing/kalshi_quotes" || true
     gcloud run services logs read mvm-capture --project "$GCP_PROJECT" --region "$REGION" --limit 20 || true ;;
@@ -153,7 +199,7 @@ JOBS
       --args "cloud/refresh.py,--mode,${2:-board}" ;;
   status)   # one look at everything that runs (no bucket size: listing 100k+ objects takes minutes): capture revision, recent refresh runs, timers, today's parts
     echo "== services (revision, deployed)"
-    for svc in mvm-capture mvm-firehose "$APP"; do
+    for svc in mvm-capture mvm-firehose mvm-news mvm-polymarket "$APP"; do
       gcloud run services describe "$svc" --project "$GCP_PROJECT" --region "$REGION" \
         --format "value(metadata.name,status.latestReadyRevisionName,metadata.annotations.'serving.knative.dev/lastModifier',status.conditions[0].lastTransitionTime)" || true
     done
@@ -163,7 +209,9 @@ JOBS
     echo "== timers"
     gcloud scheduler jobs list --project "$GCP_PROJECT" --location "$REGION" --format 'value(name.basename(),state,schedule)' || true
     echo "== parts landed today (UTC) per stream"
-    for src in bluesky bluesky_nfl bluesky_firehose kalshi_quotes kalshi_market_details kalshi_trades; do
+    for src in bluesky bluesky_nfl bluesky_firehose kalshi_quotes kalshi_market_details kalshi_trades \
+               gdelt_news gdelt_nfl polymarket_events polymarket_markets polymarket_books polymarket_trades \
+               polymarket_fills kalshi_trades_history; do
       printf '%s ' "$src"; gcloud storage ls "gs://${GCS_BUCKET}/landing/${src}/dt=$(date -u +%F)/**" 2>/dev/null | wc -l
     done ;;
   teardown) # remove what costs credits; the bucket is kept unless you delete it yourself
@@ -171,7 +219,12 @@ JOBS
       gcloud scheduler jobs delete "$j" --project "$GCP_PROJECT" --location "$REGION" --quiet || true; done
     gcloud run jobs delete mvm-refresh --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run jobs delete mvm-player-scan --project "$GCP_PROJECT" --region "$REGION" --quiet || true
+    gcloud run jobs delete mvm-news-history --project "$GCP_PROJECT" --region "$REGION" --quiet || true
+    gcloud run jobs delete mvm-news-whole --project "$GCP_PROJECT" --region "$REGION" --quiet || true
+    gcloud run jobs delete mvm-kalshi-history --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete mvm-firehose --project "$GCP_PROJECT" --region "$REGION" --quiet || true
+    gcloud run services delete mvm-news --project "$GCP_PROJECT" --region "$REGION" --quiet || true
+    gcloud run services delete mvm-polymarket --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete "$APP" --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     gcloud run services delete mvm-capture --project "$GCP_PROJECT" --region "$REGION" --quiet || true
     echo "Delete the Cloud SQL instance in the console, and the bucket with: gcloud storage rm -r gs://${GCS_BUCKET}" ;;
