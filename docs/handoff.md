@@ -945,7 +945,7 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     rows 295 / 23, Kalshi quotes 117 / 8, Kalshi trades 35 / 4). `gcloud storage du` over the bucket read
     1,103.8 GB between 00:33 and 00:46 UTC while the GDELT job was still landing files. Snowflake: 1.26 billion
     rows (28.8 GB) in `RAW`, 324 million (5.8 GB) in `MART`.
-- **Dec 9, 03:00 UTC (Aidan's Claude): a blind review of everything, and the fixes that did not touch teammates' code.**
+- **Dec 9, 02:30 UTC (Aidan's Claude): a blind review of everything, and the fixes that did not touch teammates' code.**
   - **The record is `docs/agentcodebase-review.md`:** seven reviews by separate agents (Alex's #56, Nisshanth's
     yardage branch, the collectors, everything after collection, Google Cloud read-only, Snowflake read-only,
     and diagrams drawn from the code), every finding with its status, what was found sound, what is loaded but
