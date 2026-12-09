@@ -95,3 +95,10 @@ def test_suspicious_ev_is_never_flagged_and_pulled_or_alt_contracts_behave():
     alt = out[out["book"] == "fanduel"]
     assert list(alt["side"]) == ["over"] and alt.iloc[0]["method"] == "sharp_shift"  # alts are over-only
     assert "betmgm" not in set(out["book"])  # a book that has taken the player down is not offering a bet
+
+
+def test_the_over_only_caution_follows_the_side_being_priced():
+    from pipeline.ev import side_flags
+    assert side_flags("model overs lost in the backtest; on the injury report", "under") == "on the injury report"
+    assert side_flags("on the injury report", "over") == "on the injury report; model overs lost in the backtest"
+    assert side_flags(float("nan"), "under") == ""

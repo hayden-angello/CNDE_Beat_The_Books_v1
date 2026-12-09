@@ -32,6 +32,7 @@ import numpy as np
 import pandas as pd
 
 from ingest import REPO_ROOT
+from pipeline.board import OVER_FLAG
 
 log = logging.getLogger("ev")
 
@@ -219,6 +220,12 @@ def consensus_fair(contract, others: pd.DataFrame) -> tuple[dict | None, str]:
             "+".join(sorted(same["book"].unique())))
 
 
+def side_flags(flags, side: str) -> str:
+    """A board row's cautions belong to the model's side; the over-only one follows the side being priced."""
+    kept = [f for f in ("" if pd.isna(flags) else str(flags)).split("; ") if f and f != OVER_FLAG]
+    return "; ".join(kept + [OVER_FLAG] if side == "over" else kept)
+
+
 def score(board: pd.DataFrame, sharp: pd.DataFrame | None) -> pd.DataFrame:
     """One row per side of every contract a book is still offering, with its fair price, EV and the model's view.
 
@@ -271,7 +278,7 @@ def score(board: pd.DataFrame, sharp: pd.DataFrame | None) -> pd.DataFrame:
                 "is_plus_ev": plus and not suspicious, "is_suspicious": suspicious,
                 "model_p_side": model_p, "model_edge": model_edge,
                 "is_high_priority": plus and not suspicious and model_edge > 0,
-                "flags": "" if pd.isna(c.flags) else c.flags})
+                "flags": side_flags(c.flags, side)})
     out = pd.DataFrame(rows, columns=columns)
     return out.sort_values(["is_high_priority", "ev_pct"], ascending=[False, False], na_position="last") \
               .reset_index(drop=True)
