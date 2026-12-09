@@ -139,7 +139,8 @@ and nothing downstream parses them. A restart resumes from the last landed seque
 
 **The collectors added on 8 December** (decisions and measurements in `docs/new_collectors.md`), one
 `deploy.sh` step each: `news` runs `stream/gdelt.py live` as the always-on service `mvm-news`;
-`news-history [first day] [last day]` runs the one-time job over GDELT's past files; `polymarket` runs
+`news-history [first day] [last day]` runs the one-time job over GDELT's past files for their NFL rows, and
+`news-whole [first day] [last day]` the one that keeps the files whole (job `mvm-news-whole`); `polymarket` runs
 `stream/polymarket.py` as the always-on service `mvm-polymarket`; `kalshi-history [since]` runs
 `ingest/kalshi_trades_history.py` as the one-time job `mvm-kalshi-history`. All four write under `landing/` as
 the `mvm-capture` service account and need no key, so an Editor can deploy them. A rerun of either job goes on
@@ -161,7 +162,7 @@ replaces the last good board. Each odds run refuses to spend more than 80 credit
 |---|---|---|
 | Capture service `mvm-capture` | Cloud Run, us-east1, always on | service account `mvm-capture` (bucket write only) |
 | News `mvm-news` and Polymarket `mvm-polymarket` (since 8 Dec) | Cloud Run, us-east1, always on, one instance each | service account `mvm-capture` (bucket write only); the feeds are public and need no key |
-| History jobs `mvm-news-history` and `mvm-kalshi-history` (one-time, started 8 Dec) | Cloud Run jobs, us-east1 | service account `mvm-capture`; no key |
+| History jobs `mvm-news-history`, `mvm-news-whole` and `mvm-kalshi-history` (one-time, started 8 Dec) | Cloud Run jobs, us-east1 | service account `mvm-capture`; no key |
 | Landing bucket | `gs://cnde-btb-127429465661` (`landing/`, `stage/`) | IAM |
 | Snowflake warehouse | `MARKET_VS_MODEL` on account `PSBXEVH-YD10556`, warehouse `MVM_WH` | user `MVM_SERVICE`, key pair (private key in Secret Manager `snowflake-key`) |
 | Stream loads | Snowflake tasks `LOAD_STREAMS_EVERY_30_MIN`, `REFRESH_FIREHOSE_HOURLY` | role `MVM_LOADER` |
