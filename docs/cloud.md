@@ -137,6 +137,17 @@ step failing, run `ingest.kalshi_backfill` on a laptop and
 `landing/bluesky_firehose/`. It is there for volume. Parts are length-prefixed binary frames (`.frames.gz`),
 and nothing downstream parses them. A restart resumes from the last landed sequence number.
 
+**The collectors added on 8 December** (decisions and measurements in `docs/new_collectors.md`), one
+`deploy.sh` step each: `news` runs `stream/gdelt.py live` as the always-on service `mvm-news`;
+`news-history [first day] [last day]` runs the one-time job over GDELT's past files for their NFL rows, and
+`news-whole [first day] [last day]` the one that keeps the files whole (job `mvm-news-whole`); `polymarket` runs
+`stream/polymarket.py` as the always-on service `mvm-polymarket`; `kalshi-history [since]` runs
+`ingest/kalshi_trades_history.py` as the one-time job `mvm-kalshi-history`. All four write under `landing/` as
+the `mvm-capture` service account and need no key, so an Editor can deploy them. A rerun of either job goes on
+from what has landed. An always-on service is one vCPU and 1 GiB kept allocated, about $1.75 of credit a day
+at Cloud Run's listed prices. A timer would be cheaper for GDELT, which publishes every 15 minutes, but a
+Cloud Scheduler trigger needs an IAM grant from an Owner.
+
 **Who can deploy:** every `deploy.sh` step adds an IAM binding only when it's missing, so an Editor can run
 `capture`, `app`, `refresh`, `schedule` and `scan` once the bindings exist. Only the first setup and
 `grant-snowflake` need the project Owner. `bash cloud/deploy.sh status` is a quick health check: capture and
@@ -150,6 +161,8 @@ replaces the last good board. Each odds run refuses to spend more than 80 credit
 | Piece | Where | How it signs in |
 |---|---|---|
 | Capture service `mvm-capture` | Cloud Run, us-east1, always on | service account `mvm-capture` (bucket write only) |
+| News `mvm-news` and Polymarket `mvm-polymarket` (since 8 Dec) | Cloud Run, us-east1, always on, one instance each | service account `mvm-capture` (bucket write only); the feeds are public and need no key |
+| History jobs `mvm-news-history`, `mvm-news-whole` and `mvm-kalshi-history` (one-time, started 8 Dec) | Cloud Run jobs, us-east1 | service account `mvm-capture`; no key |
 | Landing bucket | `gs://cnde-btb-127429465661` (`landing/`, `stage/`) | IAM |
 | Snowflake warehouse | `MARKET_VS_MODEL` on account `PSBXEVH-YD10556`, warehouse `MVM_WH` | user `MVM_SERVICE`, key pair (private key in Secret Manager `snowflake-key`) |
 | Stream loads | Snowflake tasks `LOAD_STREAMS_EVERY_30_MIN`, `REFRESH_FIREHOSE_HOURLY` | role `MVM_LOADER` |
