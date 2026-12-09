@@ -46,10 +46,17 @@ with a citation of the GDELT Project (https://www.gdeltproject.org/).
 **Not checked yet:** the matcher's precision over a larger hand-read sample, and whether the rule misses
 NFL articles that name only players. Both are for the warehouse step.
 
-**A gap in the source:** GDELT's server holds no Web News NGrams files for late June 2025: at least 22 June to
-1 July. Asked directly on 8 December, three hours of each of six days in that span returned no file, while
-7 June and 9 July returned 7 to 9 files an hour. The history job logs such a day as "0 files landed". It is
-the offseason, so no game week is affected.
+**A gap in the source:** GDELT's server holds no Web News NGrams files for 17 days, 15 June to 1 July 2025.
+The history job asked for every minute of those days and was told each time that there is no file (no request
+failed or went unanswered), and logs each as "0 files landed". Asked directly on 8 December, three hours of
+each of six days from 22 June to 1 July returned no file, while 7 June and 9 July returned 7 to 9 files an
+hour. It is the offseason, so no game week is affected.
+
+**How the two history jobs ended (9 December):** the NFL-rows job read 100,515 files from 1 June 2025 to 8
+December 2026 and kept 796,653,859 rows (295.1 GB raw, 22.6 GB stored); the whole-file job kept 18,535 files
+from 1 September 2026 (18.3 billion rows, 6,060.8 GB raw, 472.7 GB stored). All 16 tasks of each succeeded, no
+file failed and no row was unreadable. Of the whole feed from 2 September to 7 December, the rows of NFL
+articles are 0.94% of the bytes.
 
 ## 2. Polymarket (`stream/polymarket.py`)
 

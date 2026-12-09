@@ -191,6 +191,121 @@ def test_a_failed_upload_is_kept_and_retried(tmp_path):
     assert read_parts(tmp_path, "bluesky") == [{"x": 1}]
 
 
+class FailingSink(LocalSink):
+    """A local folder that fails on demand: a part whose key is in `failing_keys` fails every time it is put, and
+    the next `position_failures` saves under _state/ fail. Records the key of every part that was put."""
+
+    def __init__(self, root):
+        super().__init__(root)
+        self.failing_keys, self.position_failures, self.put_keys = set(), 0, []
+
+    def put(self, local_path, key):
+        if key in self.failing_keys:
+            raise OSError(f"network down putting {key}")
+        self.put_keys.append(key)
+        super().put(local_path, key)
+
+    def put_text(self, key, text):
+        if key.startswith("_state/") and self.position_failures:
+            self.position_failures -= 1
+            raise OSError(f"network down saving {key}")
+        super().put_text(key, text)
+
+
+def capture_into(sink, tmp_path, sources):
+    """A capture with no readers, whose streams write into this sink."""
+    capture = Capture(str(tmp_path), [], [], 3600, 1, bluesky_on=False, trades_on=False)
+    capture.sink = sink
+    capture.writers = {name: PartWriter(name, sink, 3600, tmp_dir=str(tmp_path)) for name in sources}
+    return capture
+
+
+def test_a_failed_position_save_never_stops_a_flush_and_is_retried(tmp_path):
+    sink = FailingSink(tmp_path)
+    sink.position_failures = 1
+
+    async def run():
+        capture = capture_into(sink, tmp_path, ["bluesky"])
+        capture.writers["bluesky"].write('{"x":1}', 7)
+        await capture.flush(everything=True)                    # the part lands; saving the position fails
+        assert capture.pending == [] and sink.get_text(bluesky.CURSOR_KEY) is None
+        await capture.flush()
+
+    asyncio.run(run())
+    assert len(sink.put_keys) == 1                              # landed once, never uploaded again
+    assert sink.get_text(bluesky.CURSOR_KEY) == "7"             # saved on the next flush
+
+
+def test_a_stream_lands_in_order_and_its_position_waits_for_a_failed_part(tmp_path):
+    sink = FailingSink(tmp_path)
+
+    async def run():
+        capture = capture_into(sink, tmp_path, ["bluesky", "kalshi_quotes"])
+        bluesky_writer, quotes_writer = capture.writers["bluesky"], capture.writers["kalshi_quotes"]
+        bluesky_writer.write('{"x":1}', 1)
+        first = bluesky_writer.close_part()
+        bluesky_writer.write('{"x":2}', 2)
+        second = bluesky_writer.close_part()
+        capture.pending += [(bluesky_writer, first), (bluesky_writer, second)]
+        quotes_writer.write('{"q":1}', 3)
+        sink.failing_keys.add(first["key"])
+        await capture.flush(everything=True)
+        assert [part for _, part in capture.pending] == [first, second]  # the second was not tried
+        assert second["key"] not in sink.put_keys and sink.get_text(bluesky.CURSOR_KEY) is None
+        assert read_parts(tmp_path, "kalshi_quotes") == [{"q": 1}]     # the other stream still landed
+        sink.failing_keys.clear()
+        await capture.flush()
+        assert capture.pending == []
+        return first, second
+
+    first, second = asyncio.run(run())
+    assert sink.put_keys.index(first["key"]) < sink.put_keys.index(second["key"])
+    assert sink.get_text(bluesky.CURSOR_KEY) == "2"
+    assert read_parts(tmp_path, "bluesky") == [{"x": 1}, {"x": 2}]
+
+
+def test_the_last_flush_lands_the_parts_behind_a_failed_one_and_holds_the_position(tmp_path):
+    sink = FailingSink(tmp_path)
+
+    async def run():
+        capture = capture_into(sink, tmp_path, ["bluesky", "kalshi_quotes"])
+        quotes_writer, bluesky_writer = capture.writers["kalshi_quotes"], capture.writers["bluesky"]
+        quotes_writer.write('{"q":1}', 1)
+        stuck_quotes = quotes_writer.close_part()
+        bluesky_writer.write('{"x":1}', 5)
+        stuck_posts = bluesky_writer.close_part()
+        capture.pending += [(quotes_writer, stuck_quotes), (bluesky_writer, stuck_posts)]
+        sink.failing_keys.update({stuck_quotes["key"], stuck_posts["key"]})
+        quotes_writer.write('{"q":2}', 2)                       # the open parts at shutdown
+        bluesky_writer.write('{"x":2}', 6)
+        await capture.last_flush()
+        return capture, stuck_quotes, stuck_posts
+
+    capture, stuck_quotes, stuck_posts = asyncio.run(run())
+    assert [part for _, part in capture.pending] == [stuck_quotes, stuck_posts]
+    assert read_parts(tmp_path, "kalshi_quotes") == [{"q": 2}]  # quotes cannot be read again, so they land
+    assert read_parts(tmp_path, "bluesky") == [{"x": 2}]
+    assert sink.get_text(bluesky.CURSOR_KEY) is None            # a restart reads from before the failed part
+
+
+def test_the_final_flush_lands_every_stream_when_saving_a_position_fails(tmp_path):
+    sink = FailingSink(tmp_path)
+    sink.position_failures = 100
+    sources = ["bluesky", "kalshi_quotes", "kalshi_market_details", "kalshi_trades"]
+
+    async def run():
+        capture = capture_into(sink, tmp_path, sources)
+        for number, writer in enumerate(capture.writers.values()):
+            writer.write('{"n":%d}' % number, number + 1)
+        await capture.flush(everything=True)
+        return capture
+
+    capture = asyncio.run(run())
+    assert capture.pending == []
+    assert [read_parts(tmp_path, name) for name in sources] == [[{"n": number}] for number in range(len(sources))]
+    assert sink.get_text(bluesky.CURSOR_KEY) is None and sink.get_text(kalshi_trades.POSITION_KEY) is None
+
+
 def test_live_series_cover_every_backfilled_series_once():
     """fact_live_quote joins live quotes to the backfilled markets, so the capture must keep polling every series
     the backfill lists (the ones the model prices), and poll each series only once."""

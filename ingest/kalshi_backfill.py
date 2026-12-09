@@ -124,6 +124,10 @@ def fetch_candles_batch(session: RateLimitedSession, records: list[dict]) -> int
     body = session.get_json(f"{KALSHI}/markets/candlesticks", params)
     ingest_ts = datetime.now(timezone.utc).isoformat()
     by_ticker = {m["market_ticker"]: m.get("candlesticks", []) for m in body.get("markets", [])}
+    absent = [r["market"]["ticker"] for r in records if r["market"]["ticker"] not in by_ticker]
+    if absent:
+        log.warning("%d of %d markets asked for were not in the reply and are saved with no candles: %s",
+                    len(absent), len(records), ", ".join(absent[:5]))
     for record in records:
         ticker = record["market"]["ticker"]
         write_candles(record["series"], ticker, {

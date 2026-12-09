@@ -50,8 +50,12 @@ CONSERVED = [("mart.fact_market_price", "volume", "raw.kalshi_candles", "volume"
 # a fact that also holds rows from another source: compare only the rows that came from the raw table
 FROM_RAW_ONLY = {"mart.dim_market": "source = 'backfill'"}  # the rest are markets only the live capture saw
 MAX_UNKNOWN_PLAYER_SHARE = 0.005  # stat lines whose player never appears on a weekly roster
-# the raw tables Snowflake's 30-minute task copies from the bucket (sql/snowflake/stream_ingest.sql)
-STREAM_TABLES = ("stream_bluesky_nfl", "stream_kalshi_quotes", "stream_kalshi_trades", "stream_bluesky_feed_hourly")
+# the raw tables Snowflake's 30-minute tasks copy from the bucket (sql/snowflake/stream_ingest.sql and
+# collector_ingest.sql). Every one is loaded with ON_ERROR = CONTINUE, so every one is checked for skipped rows.
+STREAM_TABLES = ("stream_bluesky_nfl", "stream_kalshi_quotes", "stream_kalshi_market_details",
+                 "stream_kalshi_trades", "stream_bluesky_feed_hourly", "stream_kalshi_trades_history",
+                 "stream_polymarket_trades", "stream_polymarket_fills", "stream_polymarket_events",
+                 "stream_polymarket_markets", "stream_polymarket_books", "stream_gdelt_nfl")
 LOAD_HISTORY_DAYS = 13  # Snowflake keeps 14 days of load history and rejects a start older than that
 # The NFL-post load skipped rows until it was repaired at this time (issue #27). Those rows were restored, so
 # the history before it is not counted again.
