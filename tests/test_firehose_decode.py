@@ -306,6 +306,7 @@ def test_one_hour_end_to_end_and_a_rerun_skips_it(tmp_path):
     for m in (fire, jets):
         assert m["complete"] and m["parts_checked"] == m["parts_matching_manifest"] == 12
         assert m["stats"]["messages"] == 180  # 60 minutes x 3, nothing from 12:59 or 14:00 counted
+        assert "out_of_window" not in m["stats"] and "undecodable" not in m["stats"]  # every event accounted for
     assert fire["parts_read"] > fire["parts_in_hour_folder"]  # the neighbours were read too
     rows = [json.loads(line) for p in out.glob("bluesky_feed_hourly/dt=*/hr=*/*.jsonl.gz")
             for line in gzip.decompress(p.read_bytes()).splitlines()]
@@ -390,22 +391,30 @@ def test_differences_beyond_the_tolerance_fail():
 
 # ---------- the reconciliation check ----------
 
+TABLE_COLUMNS = ["feed", "hour_utc", "event_type", "collection", "action", "events", "bytes", "distinct_dids",
+                 "complete", "_part", "run_id", "decoded_at"]
+
+
 class FakeSnowflake:
     target = "snowflake"
 
-    def __init__(self, rows: list[dict] | None):
+    def __init__(self, rows: list[dict] | None, columns: list[str] = TABLE_COLUMNS):
         self.rows = rows
+        self.columns = columns
 
     def query(self, sql: str):
         if "information_schema.tables" in sql:
             names = ["stream_bluesky_feed_hourly"] if self.rows is not None else []
             return pd.DataFrame({"table_name": pd.Series(names, dtype=object)})
+        if "information_schema.columns" in sql:
+            return pd.DataFrame({"column_name": pd.Series([c.upper() for c in self.columns], dtype=object)})
         return pd.DataFrame(self.rows)
 
 
 def test_the_reconciliation_compares_the_two_feeds():
     rows = [{"feed": feed, "hour_utc": pd.Timestamp("2026-12-05 13:00"), "event_type": "commit",
-             "collection": c, "action": "create", "events": n, "complete": True}
+             "collection": c, "action": "create", "events": n, "complete": True, "run_id": "run-1",
+             "decoded_at": pd.Timestamp("2026-12-08 10:00")}
             for feed in ("firehose", "jetstream") for c, n in (("app.bsky.feed.post", 1000), ("app.bsky.feed.like", 5000))]
     checks = check.Checks()
     check.feed_checks(FakeSnowflake(rows), checks)
@@ -459,3 +468,136 @@ def test_without_revisions_a_stall_shows_as_a_hole(tmp_path):
     m = json.loads(next(out.glob("_manifests/bluesky_feed_hourly/dt=*/jetstream-*.json")).read_text())
     assert not m["complete"] and m["thin_minute_count"] == 6 and m["events_by_minute"][30] == 21
     assert m["stats"]["commits_by_time_no_revision"] == 180
+
+
+# ---------- review fixes: reruns, incomplete hours, malformed events, events no hour reads, local paths ----------
+
+def altered(frame: bytes, **fields) -> bytes:
+    """A firehose message with some of its body's fields replaced, as a broken relay or host might send it."""
+    header, body = fd.decode_message(frame)
+    return enc(header) + enc(dict(body, **fields))
+
+
+def test_every_row_names_its_decode_and_the_file_has_no_timestamp(tmp_path):
+    landing, out = tmp_path / "landing", tmp_path / "derived"
+    landing_for_one_hour(landing)
+    summary = fd.run(str(landing), str(out), date(2026, 12, 5), date(2026, 12, 5), [13], feeds=("jetstream",),
+                     workers=1)
+    manifest = json.loads(next(out.glob("_manifests/bluesky_feed_hourly/dt=*/jetstream-*.json")).read_text())
+    raw = next(out.glob("bluesky_feed_hourly/dt=*/hr=*/jetstream-*.jsonl.gz")).read_bytes()
+    assert raw[4:8] == b"\x00\x00\x00\x00"  # gzip's mtime field: the same rows give the same bytes
+    rows = [json.loads(line) for line in gzip.decompress(raw).splitlines()]
+    assert rows and all(r["run_id"] == summary["run"] and r["decoded_at"] == manifest["decoded_at"] for r in rows)
+
+
+def test_the_check_reads_only_the_latest_decode_of_each_hour():
+    """An hour decoded twice is in the table twice (COPY loads the rewritten file again); only the latest
+    decode counts. A row from before rows carried a decode time is left out and said so."""
+    def row(feed, events, decoded_at, complete=True):
+        return {"feed": feed, "hour_utc": pd.Timestamp("2026-12-05 13:00"), "event_type": "commit",
+                "collection": "app.bsky.feed.post", "action": "create", "events": events, "complete": complete,
+                "run_id": "run-1" if decoded_at else None, "decoded_at": pd.Timestamp(decoded_at) if decoded_at else pd.NaT}
+    rows = [row("firehose", 900, "2026-12-08 10:00", complete=False),  # first decode, before the late parts
+            row("firehose", 1000, "2026-12-08 11:00"),  # decoded again once they landed
+            row("jetstream", 1000, "2026-12-08 10:00"),
+            row("firehose", 500, None)]  # loaded before rows named their decode
+    checks = check.Checks()
+    check.feed_checks(FakeSnowflake(rows), checks)
+    (result,) = checks.rows
+    assert result["passed"] and result["expected"] == result["actual"] == 1000
+    assert "1 rows of earlier decodes left out" in result["note"] and "1 rows with no decode time" in result["note"]
+    checks = check.Checks()
+    check.feed_checks(FakeSnowflake(rows, columns=TABLE_COLUMNS[:10]), checks)  # the ALTER TABLEs not run yet
+    assert checks.rows[0]["skipped"] and "ALTER TABLE" in checks.rows[0]["note"]
+
+
+def test_an_hour_decoded_incomplete_is_decoded_again_once_its_parts_land(tmp_path):
+    landing, out, held = tmp_path / "landing", tmp_path / "derived", tmp_path / "held"
+    landing_for_one_hour(landing)
+    held.mkdir()
+    late = [path for stamp_ in ("1405", "1410") for path in landing.rglob(f"bluesky-20261205T{stamp_}*")]
+    for path in late:  # Jetstream's parts after 14:05 have not landed yet
+        path.rename(held / path.name)
+    first = fd.run(str(landing), str(out), date(2026, 12, 5), date(2026, 12, 5), [13], feeds=("jetstream",), workers=1)
+    manifest_path = next(out.glob("_manifests/bluesky_feed_hourly/dt=*/jetstream-*.json"))
+    assert first["skipped"] == 0 and not json.loads(manifest_path.read_text())["complete"]
+    for path in late:
+        (held / path.name).rename(path)
+    again = fd.run(str(landing), str(out), date(2026, 12, 5), date(2026, 12, 5), [13], feeds=("jetstream",), workers=1)
+    assert again["skipped"] == 0 and json.loads(manifest_path.read_text())["complete"]
+    third = fd.run(str(landing), str(out), date(2026, 12, 5), date(2026, 12, 5), [13], feeds=("jetstream",), workers=1)
+    assert third["skipped"] == 1  # complete now: left alone without --force
+
+
+def test_one_malformed_event_is_counted_as_undecodable_and_the_hour_goes_on(tmp_path):
+    t = HOUR + timedelta(minutes=5)
+    good = commit(1, "did:plc:a", t, [("create", "app.bsky.feed.post", post("hi"))])
+    frames = [good,
+              altered(commit(2, "did:plc:b", t, [("create", "app.bsky.feed.post", post("yo"))]), blocks="text"),
+              altered(commit(3, "did:plc:c", t, [("delete", "app.bsky.feed.post", None)]), ops=7),
+              altered(commit(4, "did:plc:d", t, [("delete", "app.bsky.feed.post", None)]), repo=["did:plc:d"]),
+              enc({"op": 1, "t": "#identity"}) + enc({"seq": 5, "did": {"a": 1}, "time": stamp(t)}),
+              other("#identity", 6, "did:plc:e", t)]
+    counts = fd.Counts(HOUR)
+    fd.count_part("firehose", b"".join(len(f).to_bytes(4, "big") + f for f in frames), counts)
+    s = counts.stats
+    assert (s["undecodable"], s["messages"], s["bad_car"]) == (3, 3, 1)  # a text CAR: the commit counts, its records not
+    assert len(counts.errors) == 3 and "ops is int" in counts.errors[0]
+    us = int(t.timestamp() * 1_000_000)
+    lines = [jet("did:plc:a", t, "app.bsky.feed.post", "create", "k1", tid(t)),
+             json.dumps({"did": "did:plc:b", "time_us": us, "kind": "commit", "commit": "x"}).encode(),
+             json.dumps({"did": ["did:plc:c"], "time_us": us, "kind": "commit", "commit": {}}).encode(),
+             json.dumps({"did": "did:plc:d", "time_us": us, "kind": "identity", "identity": 5}).encode()]
+    counts = fd.Counts(HOUR)
+    fd.count_part("jetstream", b"".join(line + b"\n" for line in lines), counts)
+    assert (counts.stats["undecodable"], counts.stats["messages"]) == (3, 1) and len(counts.errors) == 3
+    landing, out = tmp_path / "landing", tmp_path / "derived"
+    land(landing, "firehose", HOUR + timedelta(minutes=5), frames)
+    fd.run(str(landing), str(out), date(2026, 12, 5), date(2026, 12, 5), [13], feeds=("firehose",), workers=1)
+    manifest = json.loads(next(out.glob("_manifests/bluesky_feed_hourly/dt=*/firehose-*.json")).read_text())
+    assert manifest["stats"]["undecodable"] == 3 and len(manifest["undecodable_examples"]) == 3
+
+
+def test_events_no_hour_reads_are_counted_out_of_window(tmp_path):
+    """Hour 13 reads its own folder. An event of hour 12 in the part opened at 13:00 is hour 12's (it reads
+    parts opened before 13:15); one in the part opened at 13:30, or one hours off, is read by no hour."""
+    landing, out = tmp_path / "landing", tmp_path / "derived"
+    at_1300, at_1330 = HOUR, HOUR + timedelta(minutes=30)
+    land(landing, "firehose", at_1300, [
+        commit(1, "did:plc:a", at_1300 + timedelta(seconds=1), [("delete", "app.bsky.feed.post", None)],
+               rev=tid(HOUR - timedelta(seconds=2))),  # hour 12's, and hour 12 reads this part
+        commit(2, "did:plc:b", at_1300 + timedelta(seconds=10), [("delete", "app.bsky.feed.post", None)])])
+    land(landing, "firehose", at_1330, [
+        commit(3, "did:plc:c", at_1330 + timedelta(seconds=10), [("delete", "app.bsky.feed.post", None)],
+               rev=tid(HOUR - timedelta(seconds=1))),  # hour 12's, but hour 12 does not read this part
+        commit(4, "did:plc:d", at_1330 + timedelta(seconds=10), [("delete", "app.bsky.feed.post", None)],
+               rev=tid(HOUR - timedelta(hours=3))),  # a host clock three hours behind
+        other("#identity", 5, "did:plc:e", HOUR - timedelta(hours=2)),
+        commit(6, "did:plc:f", at_1330 + timedelta(seconds=20), [("delete", "app.bsky.feed.post", None)])])
+    land(landing, "jetstream", at_1300, [jet("did:plc:a", HOUR - timedelta(seconds=2), "app.bsky.feed.post",
+                                             "delete", "k1", tid(HOUR - timedelta(seconds=2)),
+                                             processed=at_1300 + timedelta(seconds=1))])
+    land(landing, "jetstream", at_1330, [jet("did:plc:c", HOUR - timedelta(seconds=1), "app.bsky.feed.post",
+                                             "delete", "k3", tid(HOUR - timedelta(seconds=1)),
+                                             processed=at_1330 + timedelta(seconds=10)),
+                                         jet("did:plc:f", at_1330, "app.bsky.feed.post", "delete", "k6", tid(at_1330))])
+    summary = fd.run(str(landing), str(out), date(2026, 12, 5), date(2026, 12, 5), [13], workers=1)
+    manifests = {p.name: json.loads(p.read_text()) for p in out.glob("_manifests/bluesky_feed_hourly/dt=*/*.json")}
+    fire, jets = manifests["firehose-2026-12-05T13.json"], manifests["jetstream-2026-12-05T13.json"]
+    assert (fire["stats"].get("out_of_window"), fire["stats"]["messages"]) == (3, 2)
+    assert (jets["stats"].get("out_of_window"), jets["stats"]["messages"]) == (1, 1)
+    assert summary["out_of_window"] == 4
+    assert "| Out of window |" in fd.summarize(str(out), write_repo=False)
+
+
+def test_local_paths_with_the_systems_separator_are_matched(tmp_path):
+    """On Windows a local listing returns backslashes; the patterns match on /."""
+    root = tmp_path / "landing"
+    key = land(root, "jetstream", HOUR, [jet("did:plc:a", HOUR, "app.bsky.feed.post", "create", "k1", tid(HOUR))])
+    expected = root / "_manifests" / "bluesky" / "dt=2026-12-05" / "bluesky-20261205T130000-0000.json"
+    assert fd.manifest_of(str(root), key) == expected.as_posix()
+    selected, own = fd.parts_for_hour(str(root), "jetstream", HOUR)
+    assert len(selected) == 1 and own == set(selected)
+    assert fd.check_part(key)["matches_manifest"]
+    with pytest.raises(ValueError):
+        fd.run(str(root), str(root / "derived"), date(2026, 12, 5), date(2026, 12, 5))

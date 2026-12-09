@@ -8,7 +8,7 @@ Seven kinds of check, in the order the data moves:
   oltp     the operational store against RAW (every quote and pick made it across)
   load     stage files against RAW (what is staged is what the warehouse holds)
   stream   the live streams' parts against RAW (Snowflake's load skipped no row)
-  feeds    the full firehose against Jetstream, hour by hour (two feeds of one network agree)
+  feeds    the full firehose against Jetstream, hour by hour, latest decode only (two feeds of one network agree)
   model    RAW against the star schema (no row lost or doubled by a join, keys are keys)
   python   the SQL build against the pandas pipeline (two implementations, one answer)
 
@@ -148,9 +148,26 @@ def stream_checks(wh: Warehouse, checks: Checks) -> None:
                    0, int(history["skipped"]))
 
 
+def latest_decodes(records: list[dict]) -> tuple[list[dict], int]:
+    """The rows of the latest decode of each feed and hour, and how many rows carry no decode time.
+
+    Redecoding an hour rewrites its file with new contents, so Snowflake's COPY loads it again and the table
+    holds the hour once per decode. A decode is told by its decoded_at (every row of one decode shares it; the
+    run id alone is not enough, since a retried Cloud Run task keeps its execution's id). Rows loaded before
+    rows carried a decode time cannot be placed in a decode, so they are left out and counted."""
+    dated = [r for r in records if not pd.isna(r.get("decoded_at"))]
+    latest = {}
+    for r in dated:
+        key = (r["feed"], r["hour_utc"])
+        latest[key] = max(latest.get(key, r["decoded_at"]), r["decoded_at"])
+    kept = [r for r in dated if r["decoded_at"] == latest[(r["feed"], r["hour_utc"])]]
+    return kept, len(records) - len(dated)
+
+
 def feed_checks(wh: Warehouse, checks: Checks) -> None:
     """The full firehose against Jetstream: the same posts, likes and reposts in every hour both feeds
-    received whole. stream/firehose_decode.py counts both feeds; this reads its hourly table."""
+    received whole. stream/firehose_decode.py counts both feeds; this reads its hourly table, latest decode
+    of each feed and hour only."""
     from stream.firehose_decode import FEED_COLLECTIONS, compare_feeds  # stdlib only, no cloud client
     name = "Bluesky posts, likes and reposts: full firehose = Jetstream, hour by hour"
     if wh.target != "snowflake":
@@ -159,22 +176,39 @@ def feed_checks(wh: Warehouse, checks: Checks) -> None:
     if "stream_bluesky_feed_hourly" not in tables(wh, "raw"):
         checks.skip("feeds", name, "raw.stream_bluesky_feed_hourly is not in this warehouse")
         return
+    found = wh.query("SELECT column_name FROM information_schema.columns WHERE LOWER(table_schema) = 'raw' "
+                     "AND LOWER(table_name) = 'stream_bluesky_feed_hourly'")
+    if "decoded_at" not in set(found["column_name"].str.lower()):
+        checks.skip("feeds", name, "raw.stream_bluesky_feed_hourly has no decoded_at column yet: run its "
+                    "ALTER TABLEs in sql/snowflake/stream_ingest.sql")
+        return
     listed = ", ".join(f"'{c}'" for c in FEED_COLLECTIONS)
-    rows = wh.query("SELECT DISTINCT feed, hour_utc, event_type, collection, action, events, complete "
-                    "FROM raw.stream_bluesky_feed_hourly "
+    # DISTINCT drops only a file loaded twice with the same contents; latest_decodes drops earlier decodes
+    rows = wh.query("SELECT DISTINCT feed, hour_utc, event_type, collection, action, events, complete, run_id, "
+                    "decoded_at FROM raw.stream_bluesky_feed_hourly "
                     f"WHERE event_type = 'commit' AND collection IN ({listed})")
     records = [dict(r, hour_utc=pd.Timestamp(r["hour_utc"]).strftime("%Y-%m-%dT%H")) for r in rows.to_dict("records")]
-    result = compare_feeds(records)
+    kept, undated = latest_decodes(records)
+    superseded = len(records) - len(kept) - undated
+    log.info("feeds: %d rows read, %d of earlier decodes and %d with no decode time left out, %d compared",
+             len(records), superseded, undated, len(kept))
+    undated_note = (f"{undated:,} rows with no decode time (loaded before rows carried one) were left out: "
+                    "decode those hours again with --force") if undated else ""
+    result = compare_feeds(kept)
     if not result["hours"]:
-        checks.skip("feeds", name, "no hour was received whole by both feeds yet")
+        checks.skip("feeds", name, "no hour was received whole by both feeds yet"
+                    + (f"; {undated_note}" if undated_note else ""))
         return
     worst = result["worst"]
     note = (f"{len(result['hours'])} hours from {result['hours'][0]} to {result['hours'][-1]} UTC, "
-            f"{len(result['cells'])} hour, collection and action cells; each may differ by "
-            f"{result['tolerance']:.0%} or {result['min_abs']} events, whichever is more")
+            f"{len(result['cells'])} hour, collection and action cells, latest decode of each hour only "
+            f"({superseded:,} rows of earlier decodes left out); each may differ by "
+            f"{result['tolerance']:.0%} or {result['min_abs']} events, whichever is more (an unmeasured guess)")
     if worst and worst["share"] is not None:
         note += (f"; the largest gap was {worst['diff']:+,} {worst['collection'].rsplit('.', 1)[-1]} "
                  f"{worst['action']}s in {worst['hour_utc']} ({worst['share']:+.2%})")
+    if undated_note:
+        note += f"; {undated_note}"
     checks.add("feeds", name, result["jetstream"], result["firehose"], result["passed"], note)
 
 

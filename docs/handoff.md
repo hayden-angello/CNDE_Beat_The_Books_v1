@@ -860,7 +860,7 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     303 Kalshi quotes a second with no failure line.
 
 - **Dec 8 (Alex + Alex's Claude): the raw firehose is decoded and counted beside Jetstream (branch
-  `claude/charming-carson-m3lfo0`, PR open, not merged, not deployed).**
+  `claude/charming-carson-m3lfo0`, merged as #56 on Dec 9; the job `mvm-firehose-decode` has run from the branch).**
   - `stream/firehose_decode.py`: decodes each landed `.frames.gz` part (DAG-CBOR messages, the CAR file in each
     `#commit`) and counts, per UTC hour, operations by collection and action plus `#identity`, `#account` and
     `#sync`, each with events, bytes and distinct accounts. Jetstream's parts are counted the same way.
@@ -870,13 +870,15 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - **The unit of work is one feed-hour, not one input part.** That keeps repeats (firehose by `seq`,
     Jetstream by account, rev, collection, rkey and operation) and distinct accounts exact. An hour reads its
     own folder plus the neighbouring parts that reach into it, and keeps events by their own timestamp. Reruns
-    skip any hour whose output manifest exists (`--force` redoes it). Every part read inside its own hour is
+    skip any hour whose output manifest says it is complete and decode an incomplete hour again, since its late
+    parts may have landed since (`--force` redoes complete hours too). Every part read inside its own hour is
     checked against its landing manifest (messages and bytes).
   - **Commits are put in the hour of their revision** (`rev`, a TID stamped by the account's host when the
     commit was made), which both feeds carry, so a commit lands in the same hour in both. Jetstream's
     `time_us` is when Jetstream processed the event: on Dec 5 it stalled 13:24-13:30 and 13:39-13:40, then
-    stamped the backlog with the catch-up minute (129,294 events in 13:30 against ~21,500 a minute), so its
-    own clock cannot be compared minute by minute or even hour by hour. Events with no revision
+    stamped the backlog with the catch-up minute, so its own clock cannot be compared minute by minute or even
+    hour by hour. (No code in the repo reproduces the per-minute figures from that day; the fixture
+    `test_jetstream_stalling_and_catching_up_changes_no_hour` models the stall.) Events with no revision
     (`#identity`, `#account`) go by each feed's time.
   - An hour is `complete` when every one of its minutes holds at least half the hour's median minute, and
     its parts were still receiving 15 minutes past the hour (late arrivals). A minute with nothing received
@@ -885,20 +887,60 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - Output goes to `gs://BUCKET/derived/` (not `landing/`, so `stream.profile` counts nothing twice): one
     `.jsonl.gz` and one manifest per feed-hour. Counts only: no account IDs, no text.
   - **Tests use synthetic parts** built in the real wire format with made-up accounts
-    (`tests/test_firehose_decode.py`, 34 tests, stdlib and pytest only). A real part would put Bluesky account
-    IDs in the repo.
+    (`tests/test_firehose_decode.py`, 46 tests, stdlib, pandas and pytest). A real part would put Bluesky
+    account IDs in the repo.
   - `cloud/deploy.sh decode-firehose FIRST [LAST] [HOURS]` deploys and runs `mvm-firehose-decode` as its own
     job (`DECODE_TASKS`, default 8), then summarizes. It does not touch `mvm-capture` or `mvm-firehose`.
     `teardown` deletes it.
   - `sql/snowflake/stream_ingest.sql`: new `DERIVED_STAGE`, `STREAM_BLUESKY_FEED_HOURLY` and a fifth COPY in
-    `LOAD_STREAMS()`. These need running as `MVM_LOADER`: the CREATE STAGE, the CREATE TABLE and the CREATE OR
-    REPLACE PROCEDURE.
+    `LOAD_STREAMS()`. These need running as `MVM_LOADER`: the CREATE STAGE, the CREATE TABLE, the two ALTER
+    TABLEs (`RUN_ID`, `DECODED_AT`) and the CREATE OR REPLACE PROCEDURE.
   - `warehouse/check.py`: a new `feeds` check (firehose = Jetstream posts, likes and reposts in every hour
     compared; each cell may differ by 1% or 10 events) and a load check for the new table. Both are skipped
     until the table exists, so the Snowflake run reads 76 passed, 2 skipped; 78 passed once it is loaded.
-    The 1% is a starting guess: set it from the first measured day before relying on it.
+    The 1% and the 10 events are unmeasured: no decoded day has been looked at yet. Set them from the first
+    measured day before relying on the check.
+  - **Review fixes (branch `fix/firehose-decode-review`).** (1) Decoding an hour again rewrites its file with
+    new contents, and COPY loads a changed file again, so the table can hold an hour twice. Every row now
+    carries `run_id` and `decoded_at`, and the `feeds` check compares only the latest `decoded_at` of each feed
+    and hour (the run id alone is not enough: a retried Cloud Run task keeps its execution's id). Rows with no
+    `decoded_at`, loaded before this fix, are left out and the check's note counts them; decode those hours
+    again with `--force`. The rows file is gzipped with no timestamp. (2) Incomplete hours are decoded again
+    on a rerun (above). (3) An event with fields of the wrong shape (a text CAR, `ops` that is not a list, an
+    account that is not text, a Jetstream `commit` that is not an object) is counted as `undecodable`, with
+    the first five reasons in the manifest's `undecodable_examples`, and the hour goes on. (4) An event in an
+    hour's own parts that belongs to an hour that does not read those parts (a revision clock hours off, or
+    an event of the previous hour in a part opened after :15) is counted as `out_of_window` in the manifest,
+    the run summary, the log and the report; before, it was dropped without a count. (5) The firehose stat
+    `seqs_in_span_not_seen` is not a count of lost messages: commits are kept by revision, not relay order,
+    so the hour's sequence span also covers the neighbouring hours' messages. It is not used for
+    completeness or in the comparison. (6) Local paths are matched with `/` on Windows too.
   - **Staged rollout, numbers shown after each stage:** (1) one downloaded part locally:
     `python -m stream.firehose_decode part <file>.frames.gz`; (2) one hour on one task:
     `DECODE_TASKS=1 bash cloud/deploy.sh decode-firehose 2026-12-05 2026-12-05 13`; (3) one full day on 8-16
     tasks: `DECODE_TASKS=16 bash cloud/deploy.sh decode-firehose 2026-12-05`. Then copy the summary into
     `reports/firehose_decode.md` (`gcloud storage cp gs://BUCKET/derived/summary/firehose_decode.md reports/`).
+- **Dec 9, 01:30 UTC (Aidan's Claude): #54, #55 and #56 merged; the firehose decode fixed after a review.**
+  - Merged in this order at Aidan's word: #54 and #55 (00:35 UTC), then #56 after `main` was merged into Alex's
+    branch and the three conflicts (`README.md`, `cloud/deploy.sh`, `docs/handoff.md`: both sides adding lines in
+    one place) were resolved by keeping both. Alex: pull before working on that branch again.
+  - A blind review of #56 found faults inside the new feed comparison (none in what already ran): a decoded hour
+    done again was counted twice in Snowflake, an hour decoded too early stayed incomplete for good, one
+    malformed event ended a task, some events were dropped with no count, and Windows paths were not matched.
+    All are fixed in this change, each with a test; the entry above says how.
+  - **Not fixed, on purpose:** the comparison's tolerance (1% or 10 events) is still an unmeasured guess, and a
+    lost part of under 1% of an hour would pass it. The firehose's sequence-gap count cannot close that gap as
+    written (commits are kept by revision, not relay order). It needs a measured day to set.
+  - **Snowflake, run for real as `MVM_LOADER`:** `DERIVED_STAGE` and `STREAM_BLUESKY_FEED_HOURLY` now exist (the
+    table is empty). The new COPY was run into a temporary table over the hours already decoded: every file
+    loaded with no error, and a table of the first version's shape took the two `ALTER TABLE`s. Those files were
+    written before rows carried `run_id` and `decoded_at`, so both columns are null for them; a row with a
+    decode time has not been through Snowflake yet.
+  - **Still to do:** replace the live procedure `LOAD_STREAMS` with the file's version (it adds the fifth COPY;
+    not run, since it is the procedure the live loads use), redeploy `mvm-firehose-decode` from `main`, and decode
+    the hours already under `derived/` again with `--force` so their rows carry a decode time.
+  - Measured at 00:44 UTC from all 153,059 part manifests: 7,493 GB raw and 1,118 GB stored in `landing/`
+    (GDELT whole feed 5,796 raw / 452 stored, raw firehose 797 / 509, full Bluesky stream 439 / 122, GDELT NFL
+    rows 295 / 23, Kalshi quotes 117 / 8, Kalshi trades 35 / 4). `gcloud storage du` over the bucket read
+    1,103.8 GB between 00:33 and 00:46 UTC while the GDELT job was still landing files. Snowflake: 1.26 billion
+    rows (28.8 GB) in `RAW`, 324 million (5.8 GB) in `MART`.
