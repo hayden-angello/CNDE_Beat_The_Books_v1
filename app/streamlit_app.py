@@ -158,10 +158,11 @@ def top_sides(board: pd.DataFrame, disagreements: pd.DataFrame) -> None:
 
 def with_bet(contracts: pd.DataFrame) -> pd.DataFrame:
     """The board's rows with the two columns the tables print: the market's name and the bet as text."""
-    return contracts.assign(
-        market=contracts["family"].map(FAMILY),
-        bet=contracts["side"] + " " + contracts["line"].map("{:g}".format) + contracts["is_alt"].map(
-            {True: " (alt)", False: ""}))
+    # built row by row: on an empty frame, string + float Series arithmetic fails on Arrow-backed strings
+    bet = [f"{side} {line:g}{' (alt)' if pd.notna(alt) and bool(alt) else ''}"
+           for side, line, alt in zip(contracts["side"], contracts["line"], contracts["is_alt"])]
+    return contracts.assign(market=contracts["family"].map(FAMILY),
+                            bet=pd.Series(bet, index=contracts.index, dtype=object))
 
 
 def game_browser(contracts: pd.DataFrame, games: list[str], chosen: str) -> None:
