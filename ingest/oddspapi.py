@@ -188,6 +188,12 @@ def pull(hours: float) -> int:
 
 # ---------- matching to our board (used by pipeline.ev) ----------
 
+def _name_key(name) -> str:
+    """Order-free player name: Pinnacle lists 'DeVito, Tommy' where our board has 'Tommy DeVito'."""
+    from pipeline.silver import normalize_name
+    return " ".join(sorted(normalize_name(name or "").split()))
+
+
 def _nickname(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", str(name).lower().split()[-1]) if name else ""
 
@@ -231,7 +237,6 @@ def drop_dead_lines(frame: pd.DataFrame) -> pd.DataFrame:
 def sharp_quotes(board: pd.DataFrame, max_age: timedelta = timedelta(hours=12)) -> pd.DataFrame | None:
     """Sharp over/under prices for the board's games and players, from each sharp book's newest saved pull."""
     from pipeline.odds import TEAM_CODES
-    from pipeline.silver import normalize_name
 
     market_list = load(ROOT / "markets.json")
     if not market_list or board.empty:
@@ -240,7 +245,7 @@ def sharp_quotes(board: pd.DataFrame, max_age: timedelta = timedelta(hours=12)) 
     teams = load(ROOT / f"participants_{NFL_SPORT}.json") or {}
     nick_to_code = {_nickname(full): code for full, code in TEAM_CODES.items()}
     games = board.drop_duplicates("game_id")[["game_id", "team", "opponent", "kickoff_utc"]]
-    roster = board.drop_duplicates(["game_id", "gsis_id"]).assign(norm=lambda d: d["full_name"].map(normalize_name))
+    roster = board.drop_duplicates(["game_id", "gsis_id"]).assign(norm=lambda d: d["full_name"].map(_name_key))
     cutoff = pd.Timestamp(now_utc() - max_age)
     rows = []
     for book in SHARP_BOOKS:
@@ -263,7 +268,7 @@ def sharp_quotes(board: pd.DataFrame, max_age: timedelta = timedelta(hours=12)) 
             players = roster[roster["game_id"] == game_id].set_index("norm")["gsis_id"].to_dict()
             for q in latest_quotes(f, books=(book,)):
                 m = yards.get(q["market_id"])
-                gsis = players.get(normalize_name(q["player_name"] or ""))
+                gsis = players.get(_name_key(q["player_name"]))
                 if m is None or gsis is None or q["outcome_id"] not in (m["over"], m["under"]):
                     continue
                 rows.append({**q, "game_id": game_id, "gsis_id": gsis, "family": m["family"], "line": m["line"],

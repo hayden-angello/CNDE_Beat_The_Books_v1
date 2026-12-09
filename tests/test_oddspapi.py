@@ -54,13 +54,13 @@ def _price(price, minutes_ago, name):
     return {"price": price, "active": True, "changedAt": t.isoformat(), "playerName": name}
 
 
-def test_sharp_quotes_match_the_board_by_teams_kickoff_and_player_name(tmp_path, monkeypatch):
+def test_sharp_quotes_match_the_board_by_teams_kickoff_and_player_name_in_either_order(tmp_path, monkeypatch):
     monkeypatch.setattr(oddspapi, "ROOT", tmp_path)
     kickoff = (datetime.now(timezone.utc) + timedelta(hours=20)).replace(microsecond=0)
     fixture = {"fixtureId": "f1", "startTime": kickoff.isoformat(), "participant1Id": 9, "participant2Id": 8,
                "bookmakerOdds": {"pinnacle": {"markets": {"101": {"outcomes": {
-                   "1": {"players": {"77": _price(1.95, 10, "A.J. Brown Jr.")}},
-                   "2": {"players": {"77": _price(1.90, 10, "A.J. Brown Jr.")}}}}}}}}
+                   "1": {"players": {"77": _price(1.95, 10, "Brown Jr., A.J.")}},
+                   "2": {"players": {"77": _price(1.90, 10, "Brown A.J.")}}}}}}}}
     (tmp_path / "markets.json").write_text(json.dumps(MARKETS))
     (tmp_path / "participants_14.json").write_text(json.dumps({"9": "Philadelphia Eagles", "8": "Dallas Cowboys"}))
     pull = {"book": "pinnacle", "fetched_at": datetime.now(timezone.utc).isoformat(), "fixtures": [fixture]}
