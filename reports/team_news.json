@@ -1,0 +1,78 @@
+{
+  "features": {
+    "teamnews_tone_vs_opponent": "The team's tone in the 72 hours before the snapshot minus the opponent's.",
+    "teamnews_tone_vs_usual": "The team's tone in those 72 hours minus its tone in the 28 days before them.",
+    "teamnews_opponent_tone_vs_usual": "The same for the opponent.",
+    "teamnews_volume_vs_opponent": "ln(1 + the team's articles in the 72 hours) minus ln(1 + the opponent's).",
+    "teamnews_volume_vs_usual": "ln(1 + the team's articles in the 72 hours) minus ln(1 + its 28-day count scaled to 72 hours).",
+    "teamnews_opponent_volume_vs_usual": "The same for the opponent."
+  },
+  "coverage": [
+    {
+      "season": 2025,
+      "markets": 556,
+      "with_news": 556,
+      "without_news": 0,
+      "share_with_news": 1.0,
+      "median_team_articles": 488.0
+    },
+    {
+      "season": 2026,
+      "markets": 384,
+      "with_news": 384,
+      "without_news": 0,
+      "share_with_news": 1.0,
+      "median_team_articles": 460.0
+    }
+  ],
+  "distribution": [
+    {
+      "feature": "teamnews_tone_vs_opponent",
+      "with_value": 940.0,
+      "mean": 1.4763604050866443e-19,
+      "p10": -0.0843887868901878,
+      "median": 1.0408340855860843e-17,
+      "p90": 0.08438878689018775
+    },
+    {
+      "feature": "teamnews_tone_vs_usual",
+      "with_value": 940.0,
+      "mean": 0.0012535754554392205,
+      "p10": -0.0676259058959583,
+      "median": 0.002262736458924868,
+      "p90": 0.06583695069951451
+    },
+    {
+      "feature": "teamnews_opponent_tone_vs_usual",
+      "with_value": 940.0,
+      "mean": 0.001253575455439219,
+      "p10": -0.06762590589595828,
+      "median": 0.0022627364589248664,
+      "p90": 0.06583695069951451
+    },
+    {
+      "feature": "teamnews_volume_vs_opponent",
+      "with_value": 940.0,
+      "mean": 0.0,
+      "p10": -0.4523434351465151,
+      "median": 0.0,
+      "p90": 0.45234343514651515
+    },
+    {
+      "feature": "teamnews_volume_vs_usual",
+      "with_value": 940.0,
+      "mean": -0.267774440216419,
+      "p10": -0.7152563799616073,
+      "median": -0.32968776217986395,
+      "p90": 0.2708769810175626
+    },
+    {
+      "feature": "teamnews_opponent_volume_vs_usual",
+      "with_value": 940.0,
+      "mean": -0.267774440216419,
+      "p10": -0.7152563799616073,
+      "median": -0.32968776217986395,
+      "p90": 0.2708769810175626
+    }
+  ]
+}

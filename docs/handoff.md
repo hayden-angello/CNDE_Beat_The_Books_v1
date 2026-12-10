@@ -1152,3 +1152,52 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     news text model if time allows; the last full refresh, the slides and reports (#30) and a dashboard redeploy;
     Alex's firehose items. The GDELT history run `mvm-news-history-2746r` is still going (60% at 02:19 UTC, no
     failed file). Open pull request: #57 (Alex's measured day).
+- **Dec 10, 04:39 UTC (Aidan's Claude): news tested as two more signals, neither kept; the tests named in one doc; #67 merged.**
+  - **Read first:** `docs/signal_tests.md`. Aidan asked that each thing we try gets a name and a write-up. It
+    names the method (the price-plus test, `evaluation/combiner.py`) and the five tests: price bands, model
+    add-on, order flow, team news tone and player availability news. Each has its question, inputs, result,
+    decisions and what was not checked.
+  - **Why:** Aidan's order after price bands and order flow was news about players and teams, so that the GDELT
+    rows we collect are tried as a model input before they are called dashboard content.
+  - **Team news tone** (`sql/signals/news_team_tone.sql`, `evaluation/team_news.py`, `reports/team_news.md`). Six
+    numbers per game-winner market: each side's tone and article count in the 72 hours before the price, against
+    the opponent and against its own previous 28 days. All 940 game-winner markets have news.
+    - Result on the 814 scored game-winner markets: +0.0046 (-0.0003 to +0.0095). Not kept.
+  - **Player availability news** (`sql/signals/news_player_availability.sql`, `evaluation/news_availability.py`,
+    `reports/news_availability.md`). Six numbers per player and game: how often he is named in the 72 hours
+    before the price, against his own usual level, and the share of those mentions near doubt words or return
+    words. The player is named in 96% to 98% of the 43,829 yardage markets.
+    - Result: +0.0009 (+0.0003 to +0.0016), worse. Receiving +0.0013 (+0.0005 to +0.0022); rushing +0.0002
+      (-0.0010 to +0.0013). Not kept.
+    - Hand check (`reports/news_availability_handcheck.csv`): 40 of 40 random matched passages refer to the
+      player; 31 of 40 passages with a doubt word are about his availability.
+  - **One bet result cleared zero, and is not treated as a finding.** Player news on rushing yards at a 5-point
+    edge: 154 bets, +24.1% (+3.0% to +45.7%). It is 1 of the 80 bet results in `reports/combiner.md` (33 are wholly
+    below zero), the rushing Brier score did not improve, and a one-off split that is not in the repo puts 142 of
+    the 154 bets in 2025 (+27%) and 12 in 2026 (-14%).
+  - **Decisions and their reasons** (the full list is in the doc):
+    - **A new folder, `sql/signals/`,** for the two news queries. Every query in `sql/analysis/` appears in the
+      dashboard's question list, and a query that reads all NFL news rows should not be one click away there.
+    - **Features were fixed before any outcome was read.** The agents that built the signal files never ran the
+      combiner; I ran it once per signal in review.
+    - **Names shared by two players are left out, not guessed:** 5 players, 547 markets.
+    - **Bare "out" and bare "returns" are not doubt or return words.** About half their hits in sample passages
+      were phrases like "stood out" or kick returns.
+    - **Tone leaves out passages that name two teams,** because VADER gives one score for the passage.
+  - **Cost.** The player query reads every English NFL news row since August 2025 and takes 13 minutes on the
+    X-Small warehouse. It ran twice (once to draw the hand-check sample). The team query takes 18 seconds.
+  - **Built by** two agents on separate files and reviewed by me. 391 tests pass, 5 skipped.
+  - **#67 merged** Dec 10, 04:27 UTC, on Aidan's word, after 380 tests passed.
+  - **A local dashboard error, in case someone else sees it:** `module 'warehouse.whales' has no attribute
+    'picks_by_game'` on the Whale watcher tab. The cause was a dashboard process on Aidan's laptop started before
+    that function was written. Streamlit re-reads the page script but keeps modules it has imported, so restart
+    a local dashboard after a pull. The deployed dashboard was not affected.
+    - The app test does not reach the whale tab's data: it runs on the local DuckDB warehouse, which has no live
+      trade tables. `tests/test_whales.py` covers the functions.
+  - **Not checked:** old articles that GDELT re-read count as recent (2 of 80 sampled passages); daily
+    completeness of the news stream; why recent news volume runs below the 28-day level for both signals; no
+    team-tagged article was read by hand.
+  - **Left to do:** the news text model (plan to be agreed with Aidan first); the last full refresh, the slides
+    and reports (#30) and a dashboard redeploy; Alex's firehose items. The GDELT history run
+    `mvm-news-history-2746r` still has all 32 tasks running at 04:39 UTC. Open pull request: #57 (Alex's
+    measured day).
