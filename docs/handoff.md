@@ -1096,3 +1096,59 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     pending); the last full refresh, then the slides and the remaining reports (#30) and a dashboard redeploy;
     with Alex: replace the live `LOAD_STREAMS`, redeploy `mvm-firehose-decode`, decode the old hours again;
     record both history jobs' final counts when they end. Open pull request: #57 (Alex's measured day).
+- **Dec 10, 03:54 UTC (Aidan's Claude): a test of whether anything adds to Kalshi's price; price bands and order flow do not.**
+  - **Why:** Aidan wants every dataset we collect tried as a model input before it is called dashboard content. He
+    chose the order: price bands, Kalshi order flow, then news about players and teams (next). The sharp-book gap is
+    left to Hayden (342 rows so far); the Polymarket gap is dropped (its data starts Dec 8).
+  - **The test (`evaluation/combiner.py`, report `reports/combiner.md`).** A logistic regression on Kalshi's last
+    price before kickoff, refit every week on earlier weeks only, scored on 41,350 liquid markets from 414 games
+    (2025 week 5 to 2026 week 13). A group of inputs is kept only if the Brier score falls and the 95% interval
+    from resampling whole games stays below zero.
+    - Every later signal is a file in `data/signals/` (a `ticker` column and numeric columns). The combiner reads
+      each one and tests it twice: added to the price alone, and added to the bands and the model.
+  - **Results** (Brier change against what each group was added to; lower is better):
+    - Ten-cent price bands per market family: +0.0003 (+0.0002 to +0.0005). Worse.
+    - The model's probability: +0.0002 (+0.0000 to +0.0004). Worse.
+    - Order flow added to the price: +0.0004 (-0.0000 to +0.0008). No help. By family: receiving +0.0007 (worse),
+      rushing -0.0001 (-0.0009 to +0.0007), game winner +0.0001 (-0.0020 to +0.0021).
+    - Bets after fees: no variant has a pooled return above zero. The best is order flow at a 0.05 edge, -4.6%
+      (-11.8% to +2.9%) on 965 bets.
+  - **Order flow (`sql/analysis/kalshi_flow_before_kickoff.sql`, `evaluation/order_flow.py`, report
+    `reports/order_flow.md`).** Seven numbers per market from `RAW.KALSHI_TRADES_HISTORY`, using only trades before
+    the price's own time (`snapshot_utc`): trades, contracts, net buying by takers (all, the last 3 hours, and
+    orders of 500 contracts or more), and where the last trade sat against earlier trades and against the mid.
+    - 38,584 of 44,769 settled markets have a trade before their price (all game winners, 78% to 91% of yardage).
+    - Takers mostly buy yes. Net buying before the price (yes minus no, over all contracts) has a median of
+      1.00 in receiving markets, 0.97 in rushing and 0.84 in game winners. So only the differences between
+      markets can carry a signal.
+  - **Decisions and their reasons:**
+    - **Ten-cent bands of equal width,** so the edges are not fitted to the bias we had measured (rushing overs at
+      50 to 80 cents). Regularisation is scikit-learn's default and nothing is tuned on the scored weeks.
+    - **The first 4 weeks only train.** They hold game winners only, so the first yardage weeks are predicted from
+      little. That is about 2% of the scored markets.
+    - **An empty signal value takes the training weeks' mean.** The first version filled 0, which reads as a real
+      value where the mean is far from 0 (net buying averages about 0.8). Found in review. With the 0 fill, order
+      flow on top of the bands and the model was +0.0008 (+0.0003 to +0.0014); with the mean, +0.0005 (0.0000 to
+      +0.0009).
+    - **Each signal is also tested on the price alone.** Added in review, after the first run, because the bands
+      and the model each add noise and the cleaner question is the signal against the price.
+    - **Late means the 3 hours before the price** (inactives are announced about 90 minutes before kickoff). **A
+      large order is 500 contracts,** about the 95th percentile before kickoff (349 to 468 by family), fixed in the
+      SQL so that no trade after the price can move it.
+    - **The order-flow query is a named query,** so it shows in the dashboard's question list and to the MCP server.
+  - **Why the bands fail,** from a one-off look that is not in the repo: the rushing over bias is still there in
+    2026, but long shots that were underpriced in 2025 are not in 2026, and the correction learned on 2025 costs
+    more there than it gains.
+  - **Built by** two agents on separate files and reviewed by me. 380 tests pass, 5 skipped.
+  - **Not checked:** one coefficient per input is shared by all three market families; the dashboard was not
+    opened with the new query in its list.
+  - **The Kalshi history job ended Dec 9, 15:00 UTC** with every series read: 49,276,356 trades (44,627,708 game
+    winner, 2,251,271 rushing, 2,397,191 receiving), the same count as `RAW.STREAM_KALSHI_TRADES_HISTORY`. Two
+    yardage markets stayed more than 1% under Kalshi's volume after three reads and are left. The job exits with
+    an error when any are left, so Cloud Run lists the run as failed; the data is in.
+  - **Sizes at Dec 9, 23:50 UTC,** from 380,149 part manifests: 8,821 GB raw, 1,317 GB stored, 22.9 billion
+    records. Snowflake: 3.06 billion rows in loaded tables (72 GB).
+  - **Left to do:** news as player availability and team news tone, as two more signal files (next); then the
+    news text model if time allows; the last full refresh, the slides and reports (#30) and a dashboard redeploy;
+    Alex's firehose items. The GDELT history run `mvm-news-history-2746r` is still going (60% at 02:19 UTC, no
+    failed file). Open pull request: #57 (Alex's measured day).
