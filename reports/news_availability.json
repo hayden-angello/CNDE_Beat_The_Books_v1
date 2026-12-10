@@ -1,0 +1,255 @@
+{
+  "features": {
+    "news_log_mentions_72h": "ln(1 + mentions of the player's full name in the 72 hours before the cutoff).",
+    "news_log_articles_72h": "ln(1 + distinct articles (URLs) with a mention in those 72 hours).",
+    "news_articles_vs_usual": "news_log_articles_72h minus ln(1 + the player's articles in the 28 days before those 72 hours, scaled to 72 hours); above 0 is more coverage than he usually gets.",
+    "news_doubt_share_72h": "Share of the 72-hour mentions whose window holds a doubt word; empty with no mention.",
+    "news_return_share_72h": "Share of the 72-hour mentions whose window holds a return word; empty with no mention.",
+    "news_doubt_share_vs_usual": "news_doubt_share_72h minus the doubt share over the 28 usual days; empty unless both windows have a mention."
+  },
+  "doubt_words": [
+    "doubtful",
+    "questionable",
+    "limited",
+    "injury",
+    "injuries",
+    "injured",
+    "inactive",
+    "ruled",
+    "sidelined",
+    "ir",
+    "did not practice",
+    "didnt practice",
+    "dnp",
+    "day-to-day",
+    "week-to-week",
+    "concussion",
+    "hamstring",
+    "ankle",
+    "knee",
+    "sat out",
+    "sit out",
+    "sits out",
+    "sitting out",
+    "is out",
+    "be out",
+    "was out",
+    "remains out",
+    "out indefinitely",
+    "out for the season"
+  ],
+  "return_words": [
+    "return from",
+    "returns from",
+    "returned from",
+    "returning from",
+    "returns after",
+    "returned after",
+    "returns to practice",
+    "returned to practice",
+    "back at practice",
+    "back to practice",
+    "activated",
+    "cleared",
+    "full participant",
+    "fully participated",
+    "full practice",
+    "no injury designation"
+  ],
+  "coverage": [
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "markets": 8871,
+      "name_ambiguous": 155,
+      "with_mention": 8575,
+      "without_mention": 141,
+      "share_with_mention": 0.9666328486078233
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "markets": 20638,
+      "name_ambiguous": 243,
+      "with_mention": 19771,
+      "without_mention": 624,
+      "share_with_mention": 0.9579901153212521
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "markets": 4373,
+      "name_ambiguous": 94,
+      "with_mention": 4269,
+      "without_mention": 10,
+      "share_with_mention": 0.9762176995197804
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "markets": 9947,
+      "name_ambiguous": 55,
+      "with_mention": 9771,
+      "without_mention": 121,
+      "share_with_mention": 0.9823062229818036
+    }
+  ],
+  "unmatched_players": [
+    {
+      "full_name": "DeVonta Smith",
+      "gsis_id": "00-0036912",
+      "markets": 153,
+      "reason": "name shared with another rostered player"
+    },
+    {
+      "full_name": "Devin Neal",
+      "gsis_id": "00-0040202",
+      "markets": 38,
+      "reason": "name shared with another rostered player"
+    },
+    {
+      "full_name": "Justin Jefferson",
+      "gsis_id": "00-0036322",
+      "markets": 216,
+      "reason": "name shared with another rostered player"
+    },
+    {
+      "full_name": "Lamar Jackson",
+      "gsis_id": "00-0034796",
+      "markets": 101,
+      "reason": "name shared with another rostered player"
+    },
+    {
+      "full_name": "Michael Carter",
+      "gsis_id": "00-0036924",
+      "markets": 39,
+      "reason": "name shared with another rostered player"
+    }
+  ],
+  "distribution": [
+    {
+      "family": "rec_yds",
+      "feature": "news_log_mentions_72h",
+      "with_value": 29111.0,
+      "mean": 2.8925784418268,
+      "p10": 1.3862943611198906,
+      "median": 2.9444389791664403,
+      "p90": 4.3694478524670215
+    },
+    {
+      "family": "rec_yds",
+      "feature": "news_log_articles_72h",
+      "with_value": 29111.0,
+      "mean": 2.7052712255665154,
+      "p10": 1.3862943611198906,
+      "median": 2.70805020110221,
+      "p90": 4.127134385045092
+    },
+    {
+      "family": "rec_yds",
+      "feature": "news_articles_vs_usual",
+      "with_value": 29111.0,
+      "mean": -0.48007215135125214,
+      "p10": -1.4048707466928256,
+      "median": -0.48644928015731237,
+      "p90": 0.4383036293896332
+    },
+    {
+      "family": "rec_yds",
+      "feature": "news_doubt_share_72h",
+      "with_value": 28346.0,
+      "mean": 0.07910164238340506,
+      "p10": 0.0,
+      "median": 0.0,
+      "p90": 0.266667
+    },
+    {
+      "family": "rec_yds",
+      "feature": "news_return_share_72h",
+      "with_value": 28346.0,
+      "mean": 0.009049367106470047,
+      "p10": 0.0,
+      "median": 0.0,
+      "p90": 0.005525
+    },
+    {
+      "family": "rec_yds",
+      "feature": "news_doubt_share_vs_usual",
+      "with_value": 28346.0,
+      "mean": -0.012321764411204403,
+      "p10": -0.175261,
+      "median": -0.010017,
+      "p90": 0.139583
+    },
+    {
+      "family": "rush_yds",
+      "feature": "news_log_mentions_72h",
+      "with_value": 14171.0,
+      "mean": 3.664048989467671,
+      "p10": 1.791759469228055,
+      "median": 3.784189633918261,
+      "p90": 5.19295685089021
+    },
+    {
+      "family": "rush_yds",
+      "feature": "news_log_articles_72h",
+      "with_value": 14171.0,
+      "mean": 3.437220971770311,
+      "p10": 1.791759469228055,
+      "median": 3.5263605246161616,
+      "p90": 4.890349128221754
+    },
+    {
+      "family": "rush_yds",
+      "feature": "news_articles_vs_usual",
+      "with_value": 14171.0,
+      "mean": -0.304294169407535,
+      "p10": -1.208960345836975,
+      "median": -0.34687094384211115,
+      "p90": 0.706328912436919
+    },
+    {
+      "family": "rush_yds",
+      "feature": "news_doubt_share_72h",
+      "with_value": 14040.0,
+      "mean": 0.072728375997151,
+      "p10": 0.0,
+      "median": 0.012903,
+      "p90": 0.221557
+    },
+    {
+      "family": "rush_yds",
+      "feature": "news_return_share_72h",
+      "with_value": 14040.0,
+      "mean": 0.008722366524216525,
+      "p10": 0.0,
+      "median": 0.0,
+      "p90": 0.013043
+    },
+    {
+      "family": "rush_yds",
+      "feature": "news_doubt_share_vs_usual",
+      "with_value": 14040.0,
+      "mean": -0.014978080199430201,
+      "p10": -0.166182,
+      "median": -0.010191,
+      "p90": 0.102206
+    }
+  ],
+  "handcheck": {
+    "doubt": {
+      "windows": 40,
+      "read": 40,
+      "refers_to_player": 40,
+      "doubt_hits": 40,
+      "doubt_about_availability": 31
+    },
+    "matched": {
+      "windows": 40,
+      "read": 40,
+      "refers_to_player": 40,
+      "doubt_hits": 4,
+      "doubt_about_availability": 3
+    }
+  }
+}

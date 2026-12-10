@@ -22,6 +22,21 @@
     ],
     "regularisation_c": 1.0,
     "signals": {
+      "news_availability": {
+        "features": [
+          "news_log_mentions_72h",
+          "news_log_articles_72h",
+          "news_articles_vs_usual",
+          "news_doubt_share_72h",
+          "news_return_share_72h",
+          "news_doubt_share_vs_usual"
+        ],
+        "markets_matched": 40536,
+        "markets": 41476,
+        "signal_rows": 43829,
+        "signal_rows_unmatched": 3293,
+        "empty_values_in_matched_rows": 5610
+      },
       "order_flow": {
         "features": [
           "flow_trades",
@@ -37,6 +52,21 @@
         "signal_rows": 38584,
         "signal_rows_unmatched": 2222,
         "empty_values_in_matched_rows": 34563
+      },
+      "team_news": {
+        "features": [
+          "teamnews_tone_vs_opponent",
+          "teamnews_tone_vs_usual",
+          "teamnews_opponent_tone_vs_usual",
+          "teamnews_volume_vs_opponent",
+          "teamnews_volume_vs_usual",
+          "teamnews_opponent_volume_vs_usual"
+        ],
+        "markets_matched": 940,
+        "markets": 41476,
+        "signal_rows": 940,
+        "signal_rows_unmatched": 0,
+        "empty_values_in_matched_rows": 0
       }
     },
     "variants": {
@@ -138,6 +168,69 @@
         ],
         "extends": "price + bands"
       },
+      "price + news_availability": {
+        "columns": [
+          "family_game_winner",
+          "family_rec_yds",
+          "family_rush_yds",
+          "price_logit",
+          "news_log_mentions_72h",
+          "news_log_articles_72h",
+          "news_articles_vs_usual",
+          "news_doubt_share_72h",
+          "news_return_share_72h",
+          "news_doubt_share_vs_usual",
+          "news_availability_missing"
+        ],
+        "extends": "price"
+      },
+      "price + bands + model + news_availability": {
+        "columns": [
+          "family_game_winner",
+          "family_rec_yds",
+          "family_rush_yds",
+          "price_logit",
+          "band_game_winner_0.0-0.1",
+          "band_game_winner_0.1-0.2",
+          "band_game_winner_0.2-0.3",
+          "band_game_winner_0.3-0.4",
+          "band_game_winner_0.4-0.5",
+          "band_game_winner_0.5-0.6",
+          "band_game_winner_0.6-0.7",
+          "band_game_winner_0.7-0.8",
+          "band_game_winner_0.8-0.9",
+          "band_game_winner_0.9-1.0",
+          "band_rec_yds_0.0-0.1",
+          "band_rec_yds_0.1-0.2",
+          "band_rec_yds_0.2-0.3",
+          "band_rec_yds_0.3-0.4",
+          "band_rec_yds_0.4-0.5",
+          "band_rec_yds_0.5-0.6",
+          "band_rec_yds_0.6-0.7",
+          "band_rec_yds_0.7-0.8",
+          "band_rec_yds_0.8-0.9",
+          "band_rec_yds_0.9-1.0",
+          "band_rush_yds_0.0-0.1",
+          "band_rush_yds_0.1-0.2",
+          "band_rush_yds_0.2-0.3",
+          "band_rush_yds_0.3-0.4",
+          "band_rush_yds_0.4-0.5",
+          "band_rush_yds_0.5-0.6",
+          "band_rush_yds_0.6-0.7",
+          "band_rush_yds_0.7-0.8",
+          "band_rush_yds_0.8-0.9",
+          "band_rush_yds_0.9-1.0",
+          "model_logit",
+          "news_log_mentions_72h",
+          "news_log_articles_72h",
+          "news_articles_vs_usual",
+          "news_doubt_share_72h",
+          "news_return_share_72h",
+          "news_doubt_share_vs_usual",
+          "news_availability_missing"
+        ],
+        "extends": "price + bands + model"
+      },
       "price + order_flow": {
         "columns": [
           "family_game_winner",
@@ -200,6 +293,69 @@
           "flow_late_drift",
           "flow_last_vs_mid",
           "order_flow_missing"
+        ],
+        "extends": "price + bands + model"
+      },
+      "price + team_news": {
+        "columns": [
+          "family_game_winner",
+          "family_rec_yds",
+          "family_rush_yds",
+          "price_logit",
+          "teamnews_tone_vs_opponent",
+          "teamnews_tone_vs_usual",
+          "teamnews_opponent_tone_vs_usual",
+          "teamnews_volume_vs_opponent",
+          "teamnews_volume_vs_usual",
+          "teamnews_opponent_volume_vs_usual",
+          "team_news_missing"
+        ],
+        "extends": "price"
+      },
+      "price + bands + model + team_news": {
+        "columns": [
+          "family_game_winner",
+          "family_rec_yds",
+          "family_rush_yds",
+          "price_logit",
+          "band_game_winner_0.0-0.1",
+          "band_game_winner_0.1-0.2",
+          "band_game_winner_0.2-0.3",
+          "band_game_winner_0.3-0.4",
+          "band_game_winner_0.4-0.5",
+          "band_game_winner_0.5-0.6",
+          "band_game_winner_0.6-0.7",
+          "band_game_winner_0.7-0.8",
+          "band_game_winner_0.8-0.9",
+          "band_game_winner_0.9-1.0",
+          "band_rec_yds_0.0-0.1",
+          "band_rec_yds_0.1-0.2",
+          "band_rec_yds_0.2-0.3",
+          "band_rec_yds_0.3-0.4",
+          "band_rec_yds_0.4-0.5",
+          "band_rec_yds_0.5-0.6",
+          "band_rec_yds_0.6-0.7",
+          "band_rec_yds_0.7-0.8",
+          "band_rec_yds_0.8-0.9",
+          "band_rec_yds_0.9-1.0",
+          "band_rush_yds_0.0-0.1",
+          "band_rush_yds_0.1-0.2",
+          "band_rush_yds_0.2-0.3",
+          "band_rush_yds_0.3-0.4",
+          "band_rush_yds_0.4-0.5",
+          "band_rush_yds_0.5-0.6",
+          "band_rush_yds_0.6-0.7",
+          "band_rush_yds_0.7-0.8",
+          "band_rush_yds_0.8-0.9",
+          "band_rush_yds_0.9-1.0",
+          "model_logit",
+          "teamnews_tone_vs_opponent",
+          "teamnews_tone_vs_usual",
+          "teamnews_opponent_tone_vs_usual",
+          "teamnews_volume_vs_opponent",
+          "teamnews_volume_vs_usual",
+          "teamnews_opponent_volume_vs_usual",
+          "team_news_missing"
         ],
         "extends": "price + bands + model"
       }
@@ -301,6 +457,56 @@
     },
     {
       "scope": "all",
+      "variant": "price + news_availability",
+      "parent": "price",
+      "markets": 41350,
+      "games": 414,
+      "brier_kalshi": 0.1738,
+      "brier": 0.1749,
+      "minus_kalshi": {
+        "change": 0.00113,
+        "ci95": [
+          0.00043,
+          0.00195
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": 0.00091,
+        "ci95": [
+          0.00027,
+          0.00163
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "all",
+      "variant": "price + bands + model + news_availability",
+      "parent": "price + bands + model",
+      "markets": 41350,
+      "games": 414,
+      "brier_kalshi": 0.1738,
+      "brier": 0.1754,
+      "minus_kalshi": {
+        "change": 0.00154,
+        "ci95": [
+          0.00081,
+          0.00239
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": 0.00078,
+        "ci95": [
+          0.00013,
+          0.00149
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "all",
       "variant": "price + order_flow",
       "parent": "price",
       "markets": 41350,
@@ -345,6 +551,56 @@
         "ci95": [
           0.0,
           0.00092
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "all",
+      "variant": "price + team_news",
+      "parent": "price",
+      "markets": 41350,
+      "games": 414,
+      "brier_kalshi": 0.1738,
+      "brier": 0.1741,
+      "minus_kalshi": {
+        "change": 0.00031,
+        "ci95": [
+          8e-05,
+          0.00055
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": 0.0001,
+        "ci95": [
+          0.0,
+          0.00019
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "all",
+      "variant": "price + bands + model + team_news",
+      "parent": "price + bands + model",
+      "markets": 41350,
+      "games": 414,
+      "brier_kalshi": 0.1738,
+      "brier": 0.1747,
+      "minus_kalshi": {
+        "change": 0.00086,
+        "ci95": [
+          0.00051,
+          0.00121
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": 0.0001,
+        "ci95": [
+          0.0,
+          0.0002
         ],
         "kept": false
       }
@@ -443,6 +699,56 @@
     },
     {
       "scope": "rec_yds",
+      "variant": "price + news_availability",
+      "parent": "price",
+      "markets": 27099,
+      "games": 390,
+      "brier_kalshi": 0.1735,
+      "brier": 0.175,
+      "minus_kalshi": {
+        "change": 0.00146,
+        "ci95": [
+          0.00058,
+          0.00239
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": 0.00131,
+        "ci95": [
+          0.0005,
+          0.0022
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "rec_yds",
+      "variant": "price + bands + model + news_availability",
+      "parent": "price + bands + model",
+      "markets": 27099,
+      "games": 390,
+      "brier_kalshi": 0.1735,
+      "brier": 0.1752,
+      "minus_kalshi": {
+        "change": 0.00168,
+        "ci95": [
+          0.00075,
+          0.00268
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": 0.00114,
+        "ci95": [
+          0.00035,
+          0.00198
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "rec_yds",
       "variant": "price + order_flow",
       "parent": "price",
       "markets": 27099,
@@ -487,6 +793,56 @@
         "ci95": [
           0.00016,
           0.00137
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "rec_yds",
+      "variant": "price + team_news",
+      "parent": "price",
+      "markets": 27099,
+      "games": 390,
+      "brier_kalshi": 0.1735,
+      "brier": 0.1737,
+      "minus_kalshi": {
+        "change": 0.00015,
+        "ci95": [
+          -6e-05,
+          0.00036
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": 1e-05,
+        "ci95": [
+          0.0,
+          2e-05
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "rec_yds",
+      "variant": "price + bands + model + team_news",
+      "parent": "price + bands + model",
+      "markets": 27099,
+      "games": 390,
+      "brier_kalshi": 0.1735,
+      "brier": 0.1741,
+      "minus_kalshi": {
+        "change": 0.00054,
+        "ci95": [
+          0.00018,
+          0.00093
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": -0.0,
+        "ci95": [
+          -1e-05,
+          1e-05
         ],
         "kept": false
       }
@@ -585,6 +941,56 @@
     },
     {
       "scope": "rush_yds",
+      "variant": "price + news_availability",
+      "parent": "price",
+      "markets": 13437,
+      "games": 384,
+      "brier_kalshi": 0.1719,
+      "brier": 0.1723,
+      "minus_kalshi": {
+        "change": 0.00042,
+        "ci95": [
+          -0.0008,
+          0.00163
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": 0.00017,
+        "ci95": [
+          -0.00095,
+          0.00129
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "rush_yds",
+      "variant": "price + bands + model + news_availability",
+      "parent": "price + bands + model",
+      "markets": 13437,
+      "games": 384,
+      "brier_kalshi": 0.1719,
+      "brier": 0.1731,
+      "minus_kalshi": {
+        "change": 0.00116,
+        "ci95": [
+          -0.00013,
+          0.00247
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": 0.00011,
+        "ci95": [
+          -0.00098,
+          0.00122
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "rush_yds",
       "variant": "price + order_flow",
       "parent": "price",
       "markets": 13437,
@@ -629,6 +1035,56 @@
         "ci95": [
           -0.00083,
           0.00072
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "rush_yds",
+      "variant": "price + team_news",
+      "parent": "price",
+      "markets": 13437,
+      "games": 384,
+      "brier_kalshi": 0.1719,
+      "brier": 0.1722,
+      "minus_kalshi": {
+        "change": 0.00026,
+        "ci95": [
+          -0.00022,
+          0.00075
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": 1e-05,
+        "ci95": [
+          -1e-05,
+          2e-05
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "rush_yds",
+      "variant": "price + bands + model + team_news",
+      "parent": "price + bands + model",
+      "markets": 13437,
+      "games": 384,
+      "brier_kalshi": 0.1719,
+      "brier": 0.173,
+      "minus_kalshi": {
+        "change": 0.00104,
+        "ci95": [
+          0.00038,
+          0.00173
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": -1e-05,
+        "ci95": [
+          -3e-05,
+          1e-05
         ],
         "kept": false
       }
@@ -727,6 +1183,56 @@
     },
     {
       "scope": "game_winner",
+      "variant": "price + news_availability",
+      "parent": "price",
+      "markets": 814,
+      "games": 407,
+      "brier_kalshi": 0.215,
+      "brier": 0.2169,
+      "minus_kalshi": {
+        "change": 0.00193,
+        "ci95": [
+          -0.00017,
+          0.0042
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": -0.00014,
+        "ci95": [
+          -0.00034,
+          6e-05
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "game_winner",
+      "variant": "price + bands + model + news_availability",
+      "parent": "price + bands + model",
+      "markets": 814,
+      "games": 407,
+      "brier_kalshi": 0.215,
+      "brier": 0.2182,
+      "minus_kalshi": {
+        "change": 0.00318,
+        "ci95": [
+          -5e-05,
+          0.00646
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": -0.00032,
+        "ci95": [
+          -0.0008,
+          0.00015
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "game_winner",
       "variant": "price + order_flow",
       "parent": "price",
       "markets": 814,
@@ -771,6 +1277,56 @@
         "ci95": [
           -0.0025,
           0.00179
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "game_winner",
+      "variant": "price + team_news",
+      "parent": "price",
+      "markets": 814,
+      "games": 407,
+      "brier_kalshi": 0.215,
+      "brier": 0.2217,
+      "minus_kalshi": {
+        "change": 0.00666,
+        "ci95": [
+          0.0012,
+          0.01243
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": 0.00459,
+        "ci95": [
+          -0.00029,
+          0.0095
+        ],
+        "kept": false
+      }
+    },
+    {
+      "scope": "game_winner",
+      "variant": "price + bands + model + team_news",
+      "parent": "price + bands + model",
+      "markets": 814,
+      "games": 407,
+      "brier_kalshi": 0.215,
+      "brier": 0.2237,
+      "minus_kalshi": {
+        "change": 0.0087,
+        "ci95": [
+          0.00315,
+          0.01475
+        ],
+        "kept": false
+      },
+      "minus_parent": {
+        "change": 0.0052,
+        "ci95": [
+          0.00019,
+          0.0103
         ],
         "kept": false
       }
@@ -1354,6 +1910,294 @@
       "beat_close_rate": 0.0
     },
     {
+      "variant": "price + news_availability",
+      "family": "rec_yds",
+      "min_edge": 0.03,
+      "bets": 637,
+      "games": 241,
+      "staked": 239.38,
+      "pnl": 1.62,
+      "roi": 0.0068,
+      "win_rate": 0.3783,
+      "avg_price": 0.3606,
+      "roi_ci95": [
+        -0.0846,
+        0.0995
+      ],
+      "avg_clv": -0.0181,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + news_availability",
+      "family": "rush_yds",
+      "min_edge": 0.03,
+      "bets": 328,
+      "games": 194,
+      "staked": 117.9,
+      "pnl": 14.1,
+      "roi": 0.1196,
+      "win_rate": 0.4024,
+      "avg_price": 0.3444,
+      "roi_ci95": [
+        -0.0338,
+        0.2733
+      ],
+      "avg_clv": -0.0144,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + news_availability",
+      "family": "game_winner",
+      "min_edge": 0.03,
+      "bets": 32,
+      "games": 16,
+      "staked": 17.34,
+      "pnl": -9.34,
+      "roi": -0.5387,
+      "win_rate": 0.25,
+      "avg_price": 0.5291,
+      "roi_ci95": [
+        -0.892,
+        -0.1327
+      ],
+      "avg_clv": -0.0058,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + news_availability",
+      "family": "all",
+      "min_edge": 0.03,
+      "bets": 997,
+      "games": 285,
+      "staked": 374.62,
+      "pnl": 6.38,
+      "roi": 0.017,
+      "win_rate": 0.3821,
+      "avg_price": 0.3607,
+      "roi_ci95": [
+        -0.0629,
+        0.0939
+      ],
+      "avg_clv": -0.0165,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + news_availability",
+      "family": "rec_yds",
+      "min_edge": 0.05,
+      "bets": 348,
+      "games": 162,
+      "staked": 133.89,
+      "pnl": 1.11,
+      "roi": 0.0083,
+      "win_rate": 0.3879,
+      "avg_price": 0.3694,
+      "roi_ci95": [
+        -0.1076,
+        0.1298
+      ],
+      "avg_clv": -0.021,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + news_availability",
+      "family": "rush_yds",
+      "min_edge": 0.05,
+      "bets": 154,
+      "games": 103,
+      "staked": 58.84,
+      "pnl": 14.16,
+      "roi": 0.2406,
+      "win_rate": 0.474,
+      "avg_price": 0.3666,
+      "roi_ci95": [
+        0.03,
+        0.4571
+      ],
+      "avg_clv": -0.0178,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + news_availability",
+      "family": "game_winner",
+      "min_edge": 0.05,
+      "bets": 16,
+      "games": 8,
+      "staked": 10.05,
+      "pnl": -6.05,
+      "roi": -0.6019,
+      "win_rate": 0.25,
+      "avg_price": 0.6169,
+      "roi_ci95": [
+        -1.0,
+        -0.1489
+      ],
+      "avg_clv": -0.0066,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + news_availability",
+      "family": "all",
+      "min_edge": 0.05,
+      "bets": 518,
+      "games": 190,
+      "staked": 202.78,
+      "pnl": 9.22,
+      "roi": 0.0455,
+      "win_rate": 0.4093,
+      "avg_price": 0.3762,
+      "roi_ci95": [
+        -0.0607,
+        0.1515
+      ],
+      "avg_clv": -0.0196,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + news_availability",
+      "family": "rec_yds",
+      "min_edge": 0.03,
+      "bets": 1344,
+      "games": 338,
+      "staked": 539.88,
+      "pnl": -20.88,
+      "roi": -0.0387,
+      "win_rate": 0.3862,
+      "avg_price": 0.3887,
+      "roi_ci95": [
+        -0.0897,
+        0.0152
+      ],
+      "avg_clv": -0.0166,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + news_availability",
+      "family": "rush_yds",
+      "min_edge": 0.03,
+      "bets": 707,
+      "games": 305,
+      "staked": 252.89,
+      "pnl": 10.11,
+      "roi": 0.04,
+      "win_rate": 0.372,
+      "avg_price": 0.3432,
+      "roi_ci95": [
+        -0.0547,
+        0.1365
+      ],
+      "avg_clv": -0.0159,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + news_availability",
+      "family": "game_winner",
+      "min_edge": 0.03,
+      "bets": 139,
+      "games": 78,
+      "staked": 70.21,
+      "pnl": -12.21,
+      "roi": -0.1739,
+      "win_rate": 0.4173,
+      "avg_price": 0.4907,
+      "roi_ci95": [
+        -0.3817,
+        0.0372
+      ],
+      "avg_clv": -0.0053,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + news_availability",
+      "family": "all",
+      "min_edge": 0.03,
+      "bets": 2190,
+      "games": 381,
+      "staked": 862.98,
+      "pnl": -22.98,
+      "roi": -0.0266,
+      "win_rate": 0.3836,
+      "avg_price": 0.3805,
+      "roi_ci95": [
+        -0.07,
+        0.0192
+      ],
+      "avg_clv": -0.0156,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + news_availability",
+      "family": "rec_yds",
+      "min_edge": 0.05,
+      "bets": 615,
+      "games": 224,
+      "staked": 271.08,
+      "pnl": -1.08,
+      "roi": -0.004,
+      "win_rate": 0.439,
+      "avg_price": 0.4269,
+      "roi_ci95": [
+        -0.0805,
+        0.0754
+      ],
+      "avg_clv": -0.0208,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + news_availability",
+      "family": "rush_yds",
+      "min_edge": 0.05,
+      "bets": 337,
+      "games": 191,
+      "staked": 116.56,
+      "pnl": 3.44,
+      "roi": 0.0295,
+      "win_rate": 0.3561,
+      "avg_price": 0.3315,
+      "roi_ci95": [
+        -0.1034,
+        0.1659
+      ],
+      "avg_clv": -0.0187,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + news_availability",
+      "family": "game_winner",
+      "min_edge": 0.05,
+      "bets": 30,
+      "games": 17,
+      "staked": 18.63,
+      "pnl": -7.63,
+      "roi": -0.4097,
+      "win_rate": 0.3667,
+      "avg_price": 0.608,
+      "roi_ci95": [
+        -0.7612,
+        -0.0396
+      ],
+      "avg_clv": -0.0058,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + news_availability",
+      "family": "all",
+      "min_edge": 0.05,
+      "bets": 982,
+      "games": 267,
+      "staked": 406.27,
+      "pnl": -5.27,
+      "roi": -0.013,
+      "win_rate": 0.4084,
+      "avg_price": 0.3997,
+      "roi_ci95": [
+        -0.0786,
+        0.0567
+      ],
+      "avg_clv": -0.0196,
+      "beat_close_rate": 0.0
+    },
+    {
       "variant": "price + order_flow",
       "family": "rec_yds",
       "min_edge": 0.03,
@@ -1640,6 +2484,294 @@
       ],
       "avg_clv": -0.0221,
       "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + team_news",
+      "family": "rec_yds",
+      "min_edge": 0.03,
+      "bets": 89,
+      "games": 33,
+      "staked": 31.11,
+      "pnl": -8.11,
+      "roi": -0.2607,
+      "win_rate": 0.2584,
+      "avg_price": 0.3358,
+      "roi_ci95": [
+        -0.4969,
+        -0.0642
+      ],
+      "avg_clv": -0.0207,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + team_news",
+      "family": "rush_yds",
+      "min_edge": 0.03,
+      "bets": 95,
+      "games": 44,
+      "staked": 32.74,
+      "pnl": -2.74,
+      "roi": -0.0837,
+      "win_rate": 0.3158,
+      "avg_price": 0.3301,
+      "roi_ci95": [
+        -0.3933,
+        0.2454
+      ],
+      "avg_clv": -0.0232,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + team_news",
+      "family": "game_winner",
+      "min_edge": 0.03,
+      "bets": 278,
+      "games": 144,
+      "staked": 120.87,
+      "pnl": -25.87,
+      "roi": -0.214,
+      "win_rate": 0.3417,
+      "avg_price": 0.42,
+      "roi_ci95": [
+        -0.383,
+        -0.044
+      ],
+      "avg_clv": -0.0052,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + team_news",
+      "family": "all",
+      "min_edge": 0.03,
+      "bets": 462,
+      "games": 175,
+      "staked": 184.72,
+      "pnl": -36.72,
+      "roi": -0.1988,
+      "win_rate": 0.3203,
+      "avg_price": 0.3853,
+      "roi_ci95": [
+        -0.3251,
+        -0.0706
+      ],
+      "avg_clv": -0.0119,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + team_news",
+      "family": "rec_yds",
+      "min_edge": 0.05,
+      "bets": 46,
+      "games": 15,
+      "staked": 20.75,
+      "pnl": -2.75,
+      "roi": -0.1324,
+      "win_rate": 0.3913,
+      "avg_price": 0.4354,
+      "roi_ci95": [
+        -0.3824,
+        0.0726
+      ],
+      "avg_clv": -0.0253,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + team_news",
+      "family": "rush_yds",
+      "min_edge": 0.05,
+      "bets": 36,
+      "games": 21,
+      "staked": 14.66,
+      "pnl": -3.66,
+      "roi": -0.2495,
+      "win_rate": 0.3056,
+      "avg_price": 0.3911,
+      "roi_ci95": [
+        -0.7106,
+        0.2088
+      ],
+      "avg_clv": -0.0218,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + team_news",
+      "family": "game_winner",
+      "min_edge": 0.05,
+      "bets": 179,
+      "games": 91,
+      "staked": 78.5,
+      "pnl": -16.5,
+      "roi": -0.2101,
+      "win_rate": 0.3464,
+      "avg_price": 0.4235,
+      "roi_ci95": [
+        -0.434,
+        0.0123
+      ],
+      "avg_clv": -0.0052,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + team_news",
+      "family": "all",
+      "min_edge": 0.05,
+      "bets": 261,
+      "games": 112,
+      "staked": 113.9,
+      "pnl": -22.9,
+      "roi": -0.201,
+      "win_rate": 0.3487,
+      "avg_price": 0.4211,
+      "roi_ci95": [
+        -0.3707,
+        -0.0379
+      ],
+      "avg_clv": -0.0111,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + team_news",
+      "family": "rec_yds",
+      "min_edge": 0.03,
+      "bets": 574,
+      "games": 190,
+      "staked": 277.23,
+      "pnl": -21.23,
+      "roi": -0.0766,
+      "win_rate": 0.446,
+      "avg_price": 0.4711,
+      "roi_ci95": [
+        -0.1428,
+        -0.0094
+      ],
+      "avg_clv": -0.0194,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + team_news",
+      "family": "rush_yds",
+      "min_edge": 0.03,
+      "bets": 397,
+      "games": 204,
+      "staked": 119.73,
+      "pnl": -22.73,
+      "roi": -0.1898,
+      "win_rate": 0.2443,
+      "avg_price": 0.2885,
+      "roi_ci95": [
+        -0.3325,
+        -0.0397
+      ],
+      "avg_clv": -0.0167,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + team_news",
+      "family": "game_winner",
+      "min_edge": 0.03,
+      "bets": 292,
+      "games": 154,
+      "staked": 143.6,
+      "pnl": -23.6,
+      "roi": -0.1644,
+      "win_rate": 0.411,
+      "avg_price": 0.4768,
+      "roi_ci95": [
+        -0.3168,
+        -0.0031
+      ],
+      "avg_clv": -0.0052,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + team_news",
+      "family": "all",
+      "min_edge": 0.03,
+      "bets": 1263,
+      "games": 339,
+      "staked": 540.56,
+      "pnl": -67.56,
+      "roi": -0.125,
+      "win_rate": 0.3745,
+      "avg_price": 0.4151,
+      "roi_ci95": [
+        -0.1849,
+        -0.0626
+      ],
+      "avg_clv": -0.0153,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + team_news",
+      "family": "rec_yds",
+      "min_edge": 0.05,
+      "bets": 323,
+      "games": 120,
+      "staked": 165.08,
+      "pnl": -8.08,
+      "roi": -0.0489,
+      "win_rate": 0.4861,
+      "avg_price": 0.4976,
+      "roi_ci95": [
+        -0.136,
+        0.0392
+      ],
+      "avg_clv": -0.0226,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + team_news",
+      "family": "rush_yds",
+      "min_edge": 0.05,
+      "bets": 164,
+      "games": 89,
+      "staked": 49.7,
+      "pnl": -7.7,
+      "roi": -0.1549,
+      "win_rate": 0.2561,
+      "avg_price": 0.2896,
+      "roi_ci95": [
+        -0.3806,
+        0.0877
+      ],
+      "avg_clv": -0.0245,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + team_news",
+      "family": "game_winner",
+      "min_edge": 0.05,
+      "bets": 177,
+      "games": 94,
+      "staked": 87.65,
+      "pnl": -25.65,
+      "roi": -0.2926,
+      "win_rate": 0.3503,
+      "avg_price": 0.4801,
+      "roi_ci95": [
+        -0.4876,
+        -0.1032
+      ],
+      "avg_clv": -0.0052,
+      "beat_close_rate": 0.0
+    },
+    {
+      "variant": "price + bands + model + team_news",
+      "family": "all",
+      "min_edge": 0.05,
+      "bets": 664,
+      "games": 217,
+      "staked": 302.42,
+      "pnl": -41.42,
+      "roi": -0.137,
+      "win_rate": 0.3931,
+      "avg_price": 0.4416,
+      "roi_ci95": [
+        -0.2191,
+        -0.0589
+      ],
+      "avg_clv": -0.0184,
+      "beat_close_rate": 0.0
     }
   ],
   "findings": {
@@ -1647,7 +2779,11 @@
     "price + bands": "price + bands: Brier 0.1743 against Kalshi's 0.1738, worse than the price +0.0005 (+0.0002 to +0.0008); adding bands to price hurts +0.0003 (+0.0002 to +0.0005); it beats the price in no single family; at a 0.05 edge its 504 bets returned -7.5% after fees (-16.7% to +2.1%, which includes zero).",
     "price + model": "price + model: Brier 0.1742 against Kalshi's 0.1738, worse than the price +0.0004 (+0.0001 to +0.0007); adding model to price hurts +0.0002 (+0.0000 to +0.0004); it beats the price in no single family; at a 0.05 edge its 180 bets returned -21.2% after fees (-40.3% to -1.0%).",
     "price + bands + model": "price + bands + model: Brier 0.1746 against Kalshi's 0.1738, worse than the price +0.0008 (+0.0004 to +0.0011); adding model to price + bands hurts +0.0002 (+0.0001 to +0.0004); it beats the price in no single family; at a 0.05 edge its 508 bets returned -10.7% after fees (-19.8% to -1.9%).",
+    "price + news_availability": "price + news_availability: Brier 0.1749 against Kalshi's 0.1738, worse than the price +0.0011 (+0.0004 to +0.0019); adding news_availability to price hurts +0.0009 (+0.0003 to +0.0016); it beats the price in no single family; at a 0.05 edge its 518 bets returned +4.5% after fees (-6.1% to +15.2%, which includes zero).",
+    "price + bands + model + news_availability": "price + bands + model + news_availability: Brier 0.1754 against Kalshi's 0.1738, worse than the price +0.0015 (+0.0008 to +0.0024); adding news_availability to price + bands + model hurts +0.0008 (+0.0001 to +0.0015); it beats the price in no single family; at a 0.05 edge its 982 bets returned -1.3% after fees (-7.9% to +5.7%, which includes zero).",
     "price + order_flow": "price + order_flow: Brier 0.1744 against Kalshi's 0.1738, worse than the price +0.0006 (+0.0001 to +0.0011); adding order_flow to price makes no clear difference +0.0004 (-0.0000 to +0.0008); it beats the price in no single family; at a 0.05 edge its 965 bets returned -4.6% after fees (-11.8% to +2.9%, which includes zero).",
-    "price + bands + model + order_flow": "price + bands + model + order_flow: Brier 0.1750 against Kalshi's 0.1738, worse than the price +0.0012 (+0.0006 to +0.0019); adding order_flow to price + bands + model makes no clear difference +0.0005 (+0.0000 to +0.0009); it beats the price in no single family; at a 0.05 edge its 1,295 bets returned -4.9% after fees (-11.5% to +1.7%, which includes zero)."
+    "price + bands + model + order_flow": "price + bands + model + order_flow: Brier 0.1750 against Kalshi's 0.1738, worse than the price +0.0012 (+0.0006 to +0.0019); adding order_flow to price + bands + model makes no clear difference +0.0005 (+0.0000 to +0.0009); it beats the price in no single family; at a 0.05 edge its 1,295 bets returned -4.9% after fees (-11.5% to +1.7%, which includes zero).",
+    "price + team_news": "price + team_news: Brier 0.1741 against Kalshi's 0.1738, worse than the price +0.0003 (+0.0001 to +0.0006); adding team_news to price makes no clear difference +0.0001 (+0.0000 to +0.0002); it beats the price in no single family; at a 0.05 edge its 261 bets returned -20.1% after fees (-37.1% to -3.8%).",
+    "price + bands + model + team_news": "price + bands + model + team_news: Brier 0.1747 against Kalshi's 0.1738, worse than the price +0.0009 (+0.0005 to +0.0012); adding team_news to price + bands + model makes no clear difference +0.0001 (+0.0000 to +0.0002); it beats the price in no single family; at a 0.05 edge its 664 bets returned -13.7% after fees (-21.9% to -5.9%)."
   }
 }

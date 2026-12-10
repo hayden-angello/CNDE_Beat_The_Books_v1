@@ -1,0 +1,167 @@
+# Signal tests: what we tried on top of Kalshi's price
+
+*Last updated Dec 10, 2026 (UTC). Every number here comes from `reports/combiner.md`, `reports/order_flow.md`,
+`reports/team_news.md` or `reports/news_availability.md`, except where a line says it is a one-off look.*
+
+Kalshi's last price before kickoff predicts outcomes better than our football model (see the README). So the
+next question is narrower: **does any dataset we collect add anything to that price?** Each dataset gets one
+named test below. So far every test says no: none passes the rule for keeping an input.
+
+## Results at a glance
+
+A positive Brier change means worse. The Brier score is the mean squared error of a probability, so lower is
+better.
+
+| Test | Data behind it | Scored on | Brier change vs. the price | 95% interval | Kept |
+|---|---|---|---|---|---|
+| **Price bands** | Kalshi prices | 41,350 markets | +0.0003 | +0.0002 to +0.0005 | no |
+| **Model add-on** | our football model | 41,350 markets | +0.0002 | +0.0000 to +0.0004 | no |
+| **Order flow** | 49.3 million Kalshi trades | 41,350 markets | +0.0004 | -0.0000 to +0.0008 | no |
+| **Team news tone** | GDELT NFL news | 814 game-winner markets | +0.0046 | -0.0003 to +0.0095 | no |
+| **Player availability news** | GDELT NFL news | 41,350 markets | +0.0009 | +0.0003 to +0.0016 | no |
+
+The report holds 80 simulated-bet results (each version, market family and edge). One has a 95% interval
+above zero and 33 have one wholly below. The one is player availability news on rushing yards at a 5-point
+edge; section 5 says why it is not treated as a finding.
+
+## The method: the price-plus test
+
+All of the tests share one method, so their results can be compared.
+
+- **Code:** `evaluation/combiner.py`, report `reports/combiner.md`. Run `python -m evaluation.combiner`.
+- **What it does.** It starts from a logistic regression on Kalshi's price alone. It then adds one group of
+  inputs at a time and asks whether the predictions get better.
+- **Walk-forward.** Each week is predicted by a model fitted only on earlier weeks. The first 4 weeks only train.
+- **Markets.** 41,350 liquid markets from 414 games, 2025 week 5 to 2026 week 13: 27,099 receiving yards,
+  13,437 rushing yards and 814 game winner.
+- **Rule for keeping an input.** The Brier score must fall, and the 95% interval of the change must stay below
+  zero. The interval comes from resampling whole games, because markets in one game move together.
+- **Second check.** Simulated bets where the prediction and the price differ by 3 or 5 points, charged Kalshi's
+  taker fee at the real price.
+- **How a signal plugs in.** A signal is a file `data/signals/<name>.parquet` with a `ticker` column and numeric
+  columns. The combiner reads every such file and tests it twice: added to the price alone, and added to the
+  price with the bands and the model.
+- **Leak rule.** A signal may use only data stamped before the price's own time (`snapshot_utc`). Each signal
+  has a test that plants a record at or after that time and checks that no feature changes.
+- **Decisions.** Regularisation is scikit-learn's default and nothing is tuned on the scored weeks. A market
+  with no value for a signal takes the training weeks' average, plus a flag saying the value was missing.
+
+## 1. Price bands
+
+- **Question.** Kalshi's prices are biased in places: rushing overs priced at 50 to 80 cents win less often
+  than the price says. Can a correction per price band fix that on weeks it has not seen?
+- **Inputs.** One indicator for each ten-cent price band in each market family (30 indicators).
+- **Result.** Worse: +0.0003 (+0.0002 to +0.0005). Bets at a 5-point edge: 504 bets, -7.5% (-16.7% to +2.1%).
+- **Why it fails.** From a one-off look that is not in the repo: the rushing over bias is still there in 2026,
+  but long shots that were underpriced in 2025 are not. A correction learned on 2025 costs more than it gains.
+- **Decision.** The bands are ten cents wide and equal, so their edges are not fitted to the bias we had
+  already measured.
+
+## 2. Model add-on
+
+- **Question.** Does our football model's probability add anything once the price is known?
+- **Input.** The model's probability for the market.
+- **Result.** Worse: +0.0002 (+0.0000 to +0.0004). On game winners alone the change is -0.0002 (-0.0009 to
+  +0.0005), which is no measurable help.
+
+## 3. Order flow
+
+- **Question.** Does who traded, and how, before kickoff say more than the price itself?
+- **Code:** `sql/analysis/kalshi_flow_before_kickoff.sql` and `evaluation/order_flow.py`, report
+  `reports/order_flow.md`. Run `python -m evaluation.order_flow --target snowflake`.
+- **Data.** The 49.3 million trades in Kalshi's trade history, using only trades before each market's price.
+  38,584 of 44,769 settled markets have one: every game winner, and 78% to 91% of yardage markets.
+- **Inputs.** Seven numbers per market:
+  - `flow_trades` and `flow_log_contracts`: how many trades and contracts.
+  - `flow_net_taker`: net buying by takers, the side that pays the spread to trade at once (yes minus no, over
+    all contracts).
+  - `flow_net_taker_late`: the same in the last 3 hours before the price.
+  - `flow_net_large`: the same for orders of 500 contracts or more.
+  - `flow_late_drift`: where the last trade sat against earlier trades.
+  - `flow_last_vs_mid`: where the last trade sat against the quoted mid price.
+- **Result.** No help: +0.0004 (-0.0000 to +0.0008). By family: receiving +0.0007 (+0.0001 to +0.0013), which
+  is worse; rushing -0.0001 (-0.0009 to +0.0007); game winner +0.0001 (-0.0020 to +0.0021). Bets at a 5-point
+  edge: 965 bets, -4.6% (-11.8% to +2.9%).
+- **Finding worth keeping.** Takers mostly buy yes. Net buying has a median of 1.00 in receiving markets, 0.97
+  in rushing and 0.84 in game winners. So only the differences between markets could carry a signal.
+- **Decisions.** Late means 3 hours, because inactive players are announced about 90 minutes before kickoff.
+  A large order is 500 contracts, about the 95th percentile, fixed in the SQL so that no later trade can move it.
+
+## 4. Team news tone
+
+- **Question.** Does the tone or amount of news about a team before a game say more than the game-winner price?
+- **Code:** `sql/signals/news_team_tone.sql` and `evaluation/team_news.py`, report `reports/team_news.md`. Run
+  `python -m evaluation.team_news --target snowflake`.
+- **Data.** English rows of GDELT's NFL news (`RAW.STREAM_GDELT_NFL`) published before each market's price. All
+  940 game-winner markets have news, with a median of 460 to 488 articles per team in the last 72 hours.
+- **Inputs.** Six numbers per market. Recent means the 72 hours before the price; usual means the 28 days
+  before that. Tone is VADER's score, a word-list measure of sentiment from -1 to +1.
+  - `teamnews_tone_vs_opponent`: the team's recent tone minus its opponent's.
+  - `teamnews_tone_vs_usual` and `teamnews_opponent_tone_vs_usual`: each side's recent tone minus its usual tone.
+  - `teamnews_volume_vs_opponent`: the team's recent article count against its opponent's, in logs.
+  - `teamnews_volume_vs_usual` and `teamnews_opponent_volume_vs_usual`: each side's recent article count
+    against its usual count for 72 hours.
+- **Result.** No help, leaning worse: +0.0046 (-0.0003 to +0.0095) on the 814 scored game-winner markets. Bets
+  at a 5-point edge: 179 bets, -21.0% (-43.4% to +1.2%).
+- **Decisions.**
+  - Volume counts articles, not rows, because one mention of a team appears in up to 15 rows.
+  - A passage naming two teams counts toward both teams' volume and toward neither's tone, because VADER gives
+    one score for the passage.
+  - English only, because VADER works only on English.
+  - Usual is 28 days so that every weekday counts equally.
+- **Not checked.** No tagged articles were read by hand. Recent volume runs below usual (median -0.33); the
+  likely cause is that 72 hours before a Sunday game misses the Monday recaps, but that was not confirmed.
+
+## 5. Player availability news
+
+- **Question.** When news about a player in the 72 hours before a game talks about injuries or limited
+  practice, do the yardage prices already reflect it?
+- **Code:** `sql/signals/news_player_availability.sql` and `evaluation/news_availability.py`, report
+  `reports/news_availability.md`. Run `python -m evaluation.news_availability --target snowflake` (about 13
+  minutes; it reads every English NFL news row since August 2025).
+- **Data.** English rows of GDELT's NFL news published before the earliest price among a player's markets in
+  the game. In 96% to 98% of the 43,829 yardage markets the player is named in the last 72 hours.
+- **Inputs.** Six numbers per player and game. Recent means the 72 hours before the price; usual means the 28
+  days before that.
+  - `news_log_mentions_72h` and `news_log_articles_72h`: how often the player is named, and in how many articles.
+  - `news_articles_vs_usual`: his recent article count against his own usual count for 72 hours.
+  - `news_doubt_share_72h`: the share of recent mentions with a doubt word nearby ("questionable", "limited",
+    "hamstring", "sat out").
+  - `news_return_share_72h`: the same for return words ("activated", "cleared", "full participant").
+  - `news_doubt_share_vs_usual`: the recent doubt share minus the usual one, so a long-running injury story
+    does not read as new.
+- **Name matching.** A mention is the player's full name, with punctuation, initials and suffixes such as Jr.
+  made uniform. Five players share a name with another player rostered since 2024 (DeVonta Smith, Justin
+  Jefferson, Lamar Jackson, Devin Neal, Michael Carter). Their 547 markets get no values rather than a guess.
+- **Hand check** (`reports/news_availability_handcheck.csv`). Of 40 random matched passages, 40 refer to the
+  player. Of 40 random passages with a doubt word, 31 (78%) are about his availability.
+- **Result.** Worse: +0.0009 (+0.0003 to +0.0016). Receiving +0.0013 (+0.0005 to +0.0022); rushing +0.0002
+  (-0.0010 to +0.0013).
+- **The one positive bet result.** On rushing yards at a 5-point edge, 154 bets returned +24.1% (+3.0% to
+  +45.7%). It is not treated as a finding, for three reasons:
+  - It is 1 of 80 bet results, and at a 95% interval about 2 would clear zero by chance.
+  - The Brier score on rushing did not improve.
+  - A one-off split that is not in the repo: 142 of the 154 bets are in 2025 and returned +27%; the 12 in 2026
+    returned -14%. At a 3-point edge 2026 has 87 bets, at -2%.
+- **Decisions.**
+  - The word lists were fixed before any result. Bare "out" and bare "returns" were dropped after reading
+    sample passages, because about half the hits were phrases like "stood out" or kick returns.
+  - Each occurrence of a name counts once. GDELT stores one row per word, so a looser rule would count it
+    about 8 times.
+  - A player's markets in one game share one cutoff, the earliest of their price times, so no market sees news
+    from after its own price.
+- **Not checked.** Old articles that GDELT re-read get a new publication time and count as recent (2 of the 80
+  sampled passages). Daily completeness of the news stream was not checked, and a gap would read as "not in
+  the news".
+
+## Not built
+
+- **News text model:** a model trained on the news text itself. Next, if time allows.
+- **Sharp-book gap:** Kalshi's price against sharp sportsbooks. Left to Hayden; 342 rows so far.
+- **Polymarket gap:** Kalshi's price against Polymarket's. Dropped, because that data starts on Dec 8.
+
+## What these results do and do not show
+
+- They show that these features, added to the price in a linear model, do not beat the price on this sample.
+- They do not show that the data is useless. Game winners have only 814 scored markets, so that interval is
+  wide, and one coefficient per input is shared by all three market families.
