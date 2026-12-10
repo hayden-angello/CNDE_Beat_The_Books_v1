@@ -1,0 +1,789 @@
+{
+  "settings": [
+    {
+      "setting": "Target",
+      "value": "his yards minus his mean over his previous 4 games with a stat line (games that kicked off earlier); empty until he has that many",
+      "why_and_when": "set by the project owner"
+    },
+    {
+      "setting": "Role to train",
+      "value": "mean targets at least 3 (receiving) or mean carries at least 5 (rushing) over those same 4 games",
+      "why_and_when": "fixed in the code before any real data was read; about a quarter of a starter's usual load, so a backup or a quarterback's scrambles do not train the model"
+    },
+    {
+      "setting": "Terms",
+      "value": "words and two-word phrases of each passage; a phrase never spans two passages",
+      "why_and_when": "fixed before any data was read"
+    },
+    {
+      "setting": "Vocabulary",
+      "value": "terms in the training documents of at least 100 different players",
+      "why_and_when": "fixed before any data was read, so a team-mate's, coach's or quarterback's name (in the documents of a few dozen players over four seasons) cannot identify a player"
+    },
+    {
+      "setting": "Weights",
+      "value": "TF-IDF with log-scaled counts (1 + ln count), smoothed IDF, each document scaled to length one",
+      "why_and_when": "fixed before any data was read; log counts so a star's hundreds of passages do not swamp the rest"
+    },
+    {
+      "setting": "Learner",
+      "value": "ridge regression, one per family; strength chosen from [1.0, 3.0, 10.0, 30.0, 100.0, 300.0, 1000.0, 3000.0]",
+      "why_and_when": "chosen per family by the lowest squared error on 2024's training rows after fitting on earlier seasons, then frozen"
+    },
+    {
+      "setting": "Walk-forward",
+      "value": "every game from 2025 on is predicted by a model fitted on training rows of strictly earlier weeks; the vocabulary is fixed once from training rows before 2025, the TF-IDF weights and ridge are refitted each week",
+      "why_and_when": "set by the project owner"
+    }
+  ],
+  "strength_choice": {
+    "rec_yds": {
+      "alpha": 100.0,
+      "fit_rows": 4750,
+      "validation_rows": 2373,
+      "terms": 892,
+      "validation_mse_of_zero": 1065.1361936367468,
+      "tried": [
+        {
+          "alpha": 1.0,
+          "validation_mse": 1177.3072932491416
+        },
+        {
+          "alpha": 3.0,
+          "validation_mse": 1110.8956274984132
+        },
+        {
+          "alpha": 10.0,
+          "validation_mse": 1070.0933696103693
+        },
+        {
+          "alpha": 30.0,
+          "validation_mse": 1060.408892902761
+        },
+        {
+          "alpha": 100.0,
+          "validation_mse": 1060.0479873667941
+        },
+        {
+          "alpha": 300.0,
+          "validation_mse": 1060.8830732871527
+        },
+        {
+          "alpha": 1000.0,
+          "validation_mse": 1061.398357189963
+        },
+        {
+          "alpha": 3000.0,
+          "validation_mse": 1061.5782224571394
+        }
+      ]
+    },
+    "rush_yds": {
+      "alpha": 30.0,
+      "fit_rows": 1994,
+      "validation_rows": 1031,
+      "terms": 142,
+      "validation_mse_of_zero": 1092.8176527643066,
+      "tried": [
+        {
+          "alpha": 1.0,
+          "validation_mse": 1131.931972286475
+        },
+        {
+          "alpha": 3.0,
+          "validation_mse": 1106.887847496847
+        },
+        {
+          "alpha": 10.0,
+          "validation_mse": 1085.6096075829034
+        },
+        {
+          "alpha": 30.0,
+          "validation_mse": 1080.768705294831
+        },
+        {
+          "alpha": 100.0,
+          "validation_mse": 1082.7141576642
+        },
+        {
+          "alpha": 300.0,
+          "validation_mse": 1084.4994149657077
+        },
+        {
+          "alpha": 1000.0,
+          "validation_mse": 1085.3770894403895
+        },
+        {
+          "alpha": 3000.0,
+          "validation_mse": 1085.6598376391312
+        }
+      ]
+    }
+  },
+  "coverage_player_games": [
+    {
+      "season": 2021,
+      "rows": 5573,
+      "document": 0,
+      "ambiguous name": 135,
+      "no passages": 5438,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.0
+    },
+    {
+      "season": 2022,
+      "rows": 5530,
+      "document": 4999,
+      "ambiguous name": 142,
+      "no passages": 389,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9039783001808318
+    },
+    {
+      "season": 2023,
+      "rows": 5547,
+      "document": 4995,
+      "ambiguous name": 111,
+      "no passages": 441,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9004867495943754
+    },
+    {
+      "season": 2024,
+      "rows": 5485,
+      "document": 4908,
+      "ambiguous name": 105,
+      "no passages": 472,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.8948040109389244
+    },
+    {
+      "season": 2025,
+      "rows": 5621,
+      "document": 5119,
+      "ambiguous name": 103,
+      "no passages": 399,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9106920476783491
+    },
+    {
+      "season": 2026,
+      "rows": 3900,
+      "document": 3531,
+      "ambiguous name": 68,
+      "no passages": 301,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9053846153846153
+    }
+  ],
+  "coverage_markets": [
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "rows": 8871,
+      "document": 8561,
+      "ambiguous name": 155,
+      "no passages": 155,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9650546725284636
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "rows": 20638,
+      "document": 19673,
+      "ambiguous name": 374,
+      "no passages": 591,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9532415931776335
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "rows": 4373,
+      "document": 4195,
+      "ambiguous name": 168,
+      "no passages": 10,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9592956780242397
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "rows": 9947,
+      "document": 9639,
+      "ambiguous name": 187,
+      "no passages": 121,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9690358902181563
+    }
+  ],
+  "signal_rows": 42068,
+  "training_rows": [
+    {
+      "season": 2022,
+      "rec_yds": 2320,
+      "rush_yds": 974
+    },
+    {
+      "season": 2023,
+      "rec_yds": 2430,
+      "rush_yds": 1020
+    },
+    {
+      "season": 2024,
+      "rec_yds": 2373,
+      "rush_yds": 1031
+    },
+    {
+      "season": 2025,
+      "rec_yds": 2314,
+      "rush_yds": 1023
+    },
+    {
+      "season": 2026,
+      "rec_yds": 1592,
+      "rush_yds": 686
+    }
+  ],
+  "skill": [
+    {
+      "family": "rec_yds",
+      "scope": "all eligible player-games",
+      "rows": 3906,
+      "games": 478,
+      "correlation": {
+        "value": 0.049,
+        "ci95": [
+          0.0187,
+          0.0783
+        ]
+      },
+      "correlation_within_week": {
+        "value": 0.0526,
+        "ci95": [
+          0.0222,
+          0.0817
+        ]
+      },
+      "mean_predicted": -2.36,
+      "mean_actual": -2.89,
+      "mse": 1044.7,
+      "mse_of_zero": 1055.0,
+      "mse_minus_zero": {
+        "change": -10.26,
+        "ci95": [
+          -15.56,
+          -5.06
+        ]
+      }
+    },
+    {
+      "family": "rec_yds",
+      "scope": "with a market in this family",
+      "rows": 2913,
+      "games": 397,
+      "correlation": {
+        "value": 0.0475,
+        "ci95": [
+          0.0135,
+          0.0826
+        ]
+      },
+      "correlation_within_week": {
+        "value": 0.05,
+        "ci95": [
+          0.0161,
+          0.0843
+        ]
+      },
+      "mean_predicted": -2.35,
+      "mean_actual": -1.96,
+      "mse": 1099.8,
+      "mse_of_zero": 1105.7,
+      "mse_minus_zero": {
+        "change": -5.88,
+        "ci95": [
+          -11.68,
+          0.13
+        ]
+      }
+    },
+    {
+      "family": "rush_yds",
+      "scope": "all eligible player-games",
+      "rows": 1709,
+      "games": 478,
+      "correlation": {
+        "value": 0.0948,
+        "ci95": [
+          0.051,
+          0.1409
+        ]
+      },
+      "correlation_within_week": {
+        "value": 0.1049,
+        "ci95": [
+          0.0609,
+          0.1505
+        ]
+      },
+      "mean_predicted": -2.88,
+      "mean_actual": -2.7,
+      "mse": 1151.4,
+      "mse_of_zero": 1168.4,
+      "mse_minus_zero": {
+        "change": -17.07,
+        "ci95": [
+          -27.91,
+          -5.44
+        ]
+      }
+    },
+    {
+      "family": "rush_yds",
+      "scope": "with a market in this family",
+      "rows": 1256,
+      "games": 392,
+      "correlation": {
+        "value": 0.0859,
+        "ci95": [
+          0.0289,
+          0.1412
+        ]
+      },
+      "correlation_within_week": {
+        "value": 0.0938,
+        "ci95": [
+          0.0369,
+          0.149
+        ]
+      },
+      "mean_predicted": -2.78,
+      "mean_actual": -1.33,
+      "mse": 1214.8,
+      "mse_of_zero": 1223.2,
+      "mse_minus_zero": {
+        "change": -8.38,
+        "ci95": [
+          -21.99,
+          4.54
+        ]
+      }
+    }
+  ],
+  "top_terms": {
+    "rec_yds": {
+      "positive": [
+        {
+          "term": "hasnt",
+          "weight": 3.534
+        },
+        {
+          "term": "to get",
+          "weight": 3.435
+        },
+        {
+          "term": "get",
+          "weight": 3.067
+        },
+        {
+          "term": "lions",
+          "weight": 2.448
+        },
+        {
+          "term": "on the",
+          "weight": 2.364
+        },
+        {
+          "term": "step",
+          "weight": 2.299
+        },
+        {
+          "term": "share",
+          "weight": 2.282
+        },
+        {
+          "term": "over",
+          "weight": 2.239
+        },
+        {
+          "term": "detroit",
+          "weight": 2.185
+        },
+        {
+          "term": "the",
+          "weight": 2.179
+        },
+        {
+          "term": "then",
+          "weight": 2.112
+        },
+        {
+          "term": "jalen",
+          "weight": 2.097
+        },
+        {
+          "term": "under",
+          "weight": 2.038
+        },
+        {
+          "term": "it",
+          "weight": 2.026
+        },
+        {
+          "term": "touchdown",
+          "weight": 2.025
+        },
+        {
+          "term": "ravens",
+          "weight": 2.022
+        },
+        {
+          "term": "plenty of",
+          "weight": 1.944
+        },
+        {
+          "term": "more",
+          "weight": 1.929
+        },
+        {
+          "term": "when",
+          "weight": 1.896
+        },
+        {
+          "term": "step up",
+          "weight": 1.895
+        },
+        {
+          "term": "on",
+          "weight": 1.835
+        },
+        {
+          "term": "are",
+          "weight": 1.777
+        },
+        {
+          "term": "shoulder",
+          "weight": 1.776
+        },
+        {
+          "term": "to step",
+          "weight": 1.774
+        },
+        {
+          "term": "called",
+          "weight": 1.751
+        }
+      ],
+      "negative": [
+        {
+          "term": "both",
+          "weight": -3.027
+        },
+        {
+          "term": "illness",
+          "weight": -2.47
+        },
+        {
+          "term": "cb",
+          "weight": -2.435
+        },
+        {
+          "term": "practice",
+          "weight": -2.164
+        },
+        {
+          "term": "defensive",
+          "weight": -2.13
+        },
+        {
+          "term": "concussion",
+          "weight": -2.106
+        },
+        {
+          "term": "injury report",
+          "weight": -2.086
+        },
+        {
+          "term": "questionable",
+          "weight": -2.083
+        },
+        {
+          "term": "four",
+          "weight": -2.048
+        },
+        {
+          "term": "the last",
+          "weight": -1.949
+        },
+        {
+          "term": "new",
+          "weight": -1.915
+        },
+        {
+          "term": "listed",
+          "weight": -1.911
+        },
+        {
+          "term": "patriots",
+          "weight": -1.874
+        },
+        {
+          "term": "wrs",
+          "weight": -1.845
+        },
+        {
+          "term": "knee",
+          "weight": -1.785
+        },
+        {
+          "term": "report",
+          "weight": -1.778
+        },
+        {
+          "term": "of this",
+          "weight": -1.76
+        },
+        {
+          "term": "threat",
+          "weight": -1.759
+        },
+        {
+          "term": "by",
+          "weight": -1.741
+        },
+        {
+          "term": "from the",
+          "weight": -1.74
+        },
+        {
+          "term": "running",
+          "weight": -1.717
+        },
+        {
+          "term": "brown and",
+          "weight": -1.692
+        },
+        {
+          "term": "last",
+          "weight": -1.678
+        },
+        {
+          "term": "emerged",
+          "weight": -1.654
+        },
+        {
+          "term": "bills",
+          "weight": -1.609
+        }
+      ]
+    },
+    "rush_yds": {
+      "positive": [
+        {
+          "term": "there",
+          "weight": 7.84
+        },
+        {
+          "term": "role",
+          "weight": 7.013
+        },
+        {
+          "term": "lead",
+          "weight": 6.897
+        },
+        {
+          "term": "out",
+          "weight": 6.663
+        },
+        {
+          "term": "as the",
+          "weight": 6.486
+        },
+        {
+          "term": "take",
+          "weight": 6.469
+        },
+        {
+          "term": "20",
+          "weight": 6.375
+        },
+        {
+          "term": "to a",
+          "weight": 6.138
+        },
+        {
+          "term": "expected to",
+          "weight": 5.997
+        },
+        {
+          "term": "the",
+          "weight": 5.974
+        },
+        {
+          "term": "to",
+          "weight": 5.928
+        },
+        {
+          "term": "vs",
+          "weight": 5.219
+        },
+        {
+          "term": "get",
+          "weight": 5.171
+        },
+        {
+          "term": "a big",
+          "weight": 4.923
+        },
+        {
+          "term": "you",
+          "weight": 4.884
+        },
+        {
+          "term": "running back",
+          "weight": 4.878
+        },
+        {
+          "term": "fantasy",
+          "weight": 4.573
+        },
+        {
+          "term": "weeks",
+          "weight": 4.521
+        },
+        {
+          "term": "can",
+          "weight": 4.518
+        },
+        {
+          "term": "looks",
+          "weight": 4.45
+        },
+        {
+          "term": "yards",
+          "weight": 4.361
+        },
+        {
+          "term": "veteran",
+          "weight": 4.193
+        },
+        {
+          "term": "will",
+          "weight": 3.988
+        },
+        {
+          "term": "week",
+          "weight": 3.909
+        },
+        {
+          "term": "expected",
+          "weight": 3.905
+        }
+      ],
+      "negative": [
+        {
+          "term": "between",
+          "weight": -7.643
+        },
+        {
+          "term": "attack",
+          "weight": -7.34
+        },
+        {
+          "term": "or",
+          "weight": -7.091
+        },
+        {
+          "term": "also",
+          "weight": -6.92
+        },
+        {
+          "term": "how",
+          "weight": -6.62
+        },
+        {
+          "term": "prop",
+          "weight": -6.222
+        },
+        {
+          "term": "in the",
+          "weight": -5.552
+        },
+        {
+          "term": "all",
+          "weight": -5.452
+        },
+        {
+          "term": "through",
+          "weight": -5.375
+        },
+        {
+          "term": "end",
+          "weight": -5.268
+        },
+        {
+          "term": "practice",
+          "weight": -5.265
+        },
+        {
+          "term": "behind",
+          "weight": -5.263
+        },
+        {
+          "term": "no",
+          "weight": -5.258
+        },
+        {
+          "term": "down",
+          "weight": -5.054
+        },
+        {
+          "term": "when",
+          "weight": -5.01
+        },
+        {
+          "term": "key",
+          "weight": -4.993
+        },
+        {
+          "term": "bet",
+          "weight": -4.831
+        },
+        {
+          "term": "quarterback",
+          "weight": -4.597
+        },
+        {
+          "term": "offense",
+          "weight": -4.513
+        },
+        {
+          "term": "since",
+          "weight": -4.502
+        },
+        {
+          "term": "plays",
+          "weight": -4.467
+        },
+        {
+          "term": "have a",
+          "weight": -4.334
+        },
+        {
+          "term": "will be",
+          "weight": -4.285
+        },
+        {
+          "term": "defense",
+          "weight": -4.222
+        },
+        {
+          "term": "of and",
+          "weight": -4.194
+        }
+      ]
+    }
+  }
+}

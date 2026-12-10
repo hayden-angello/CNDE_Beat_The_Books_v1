@@ -25,7 +25,7 @@ Who has this problem and what a good answer changes:
 |---|---|---|
 | Does the model price Kalshi's markets better than Kalshi? | No. Kalshi's Brier score is lower on receiving yards (0.1735 vs. 0.1805), rushing yards (0.1719 vs. 0.1852) and game winners (0.2121 vs. 0.2191), on 41,476 liquid markets. | `reports/market_eval.md` |
 | Would betting the disagreements pay? | No. Simulated yardage bets lose 1% to 6% after fees at every edge threshold. Rushing overs lose 12% to 16%; receiving overs and all unders land between -2% and +4%, within noise. | `reports/market_eval.md` |
-| Does anything else we collected add to Kalshi's price? | Not so far. A correction on top of the price, refit every week on earlier weeks, was scored on 41,350 markets. Price bands, the model's probability, Kalshi's order flow before kickoff, team news tone and news about each player each leave the Brier score the same or worse (order flow added to the price: +0.0004, interval -0.0000 to +0.0008; player news: +0.0009, +0.0003 to +0.0016). | [`docs/signal_tests.md`](docs/signal_tests.md), `reports/combiner.md` |
+| Does anything else we collected add to Kalshi's price? | Not so far. A correction on top of the price, refit every week on earlier weeks, was scored on 41,350 markets. Price bands, the model's probability, Kalshi's order flow before kickoff, team news tone and news about each player each leave the Brier score the same or worse (order flow added to the price: +0.0004, interval -0.0000 to +0.0008; player news: +0.0009, +0.0003 to +0.0016). A model that reads the news text does predict a player's yards a little on games it has not seen (correlation 0.049 for receiving, 0.095 for rushing), but it adds nothing to the price either (+0.0007, +0.0002 to +0.0011). | [`docs/signal_tests.md`](docs/signal_tests.md), `reports/combiner.md` |
 | Does the game model beat the sportsbooks' closing lines? | No, in every season from 2018. | `reports/games_eval.md` |
 | Which model inputs help on seasons the model has not seen? | Usage, availability, team context and current role. Closing lines and expected yards (ffopportunity) add almost nothing and are left out. | `reports/yards_eval.md` |
 | How early is the market sharp? | Its accuracy barely changes over the last three days, but the cost of trading a player market falls sixfold in the week before kickoff. | `sql/analysis/price_path.sql`, `reports/eda.md` |
@@ -167,6 +167,8 @@ python -m evaluation.market_eval   # simulated bets after fees, and where the mo
 python -m evaluation.order_flow --target snowflake   # order flow before each market's price -> data/signals/
 python -m evaluation.team_news --target snowflake   # team news tone before each game-winner price -> data/signals/
 python -m evaluation.news_availability --target snowflake   # news about each player before his prices (13 minutes)
+python -m evaluation.news_text_extract --target snowflake   # news text per player and game since 2022 (22 minutes)
+python -m evaluation.news_text     # the news text model -> data/signals/ and reports/news_text.md
 python -m evaluation.combiner      # does anything add to Kalshi's price? bands, the model, each signal file
 
 # 3. Model evaluation on outcomes only (needs just ingest.nflverse)

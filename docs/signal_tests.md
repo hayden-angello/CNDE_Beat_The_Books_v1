@@ -1,7 +1,7 @@
 # Signal tests: what we tried on top of Kalshi's price
 
 *Last updated Dec 10, 2026 (UTC). Every number here comes from `reports/combiner.md`, `reports/order_flow.md`,
-`reports/team_news.md` or `reports/news_availability.md`, except where a line says it is a one-off look.*
+`reports/team_news.md`, `reports/news_availability.md` or `reports/news_text.md`, except where a line says it is a one-off look.*
 
 Kalshi's last price before kickoff predicts outcomes better than our football model (see the README). So the
 next question is narrower: **does any dataset we collect add anything to that price?** Each dataset gets one
@@ -19,9 +19,10 @@ better.
 | **Order flow** | 49.3 million Kalshi trades | 41,350 markets | +0.0004 | -0.0000 to +0.0008 | no |
 | **Team news tone** | GDELT NFL news | 814 game-winner markets | +0.0046 | -0.0003 to +0.0095 | no |
 | **Player availability news** | GDELT NFL news | 41,350 markets | +0.0009 | +0.0003 to +0.0016 | no |
+| **News text model** | GDELT NFL news, games since 2022 | 41,350 markets | +0.0007 | +0.0002 to +0.0011 | no |
 
-The report holds 80 simulated-bet results (each version, market family and edge). One has a 95% interval
-above zero and 33 have one wholly below. The one is player availability news on rushing yards at a 5-point
+The report holds 96 simulated-bet results (each version, market family and edge). One has a 95% interval
+above zero and 42 have one wholly below. The one is player availability news on rushing yards at a 5-point
 edge; section 5 says why it is not treated as a finding.
 
 ## The method: the price-plus test
@@ -139,7 +140,7 @@ All of the tests share one method, so their results can be compared.
   (-0.0010 to +0.0013).
 - **The one positive bet result.** On rushing yards at a 5-point edge, 154 bets returned +24.1% (+3.0% to
   +45.7%). It is not treated as a finding, for three reasons:
-  - It is 1 of 80 bet results, and at a 95% interval about 2 would clear zero by chance.
+  - It is 1 of 96 bet results, and at a 95% interval about 2 would clear zero by chance.
   - The Brier score on rushing did not improve.
   - A one-off split that is not in the repo: 142 of the 154 bets are in 2025 and returned +27%; the 12 in 2026
     returned -14%. At a 3-point edge 2026 has 87 bets, at -2%.
@@ -154,9 +155,50 @@ All of the tests share one method, so their results can be compared.
   sampled passages). Daily completeness of the news stream was not checked, and a gap would read as "not in
   the news".
 
+## 6. News text model
+
+- **Question.** Can a model that reads the news text itself, trained on games since 2022, predict a player's
+  yards beyond his own recent average? And if it can, does the price already know?
+- **Code:** `sql/signals/news_player_text.sql` and `evaluation/news_text_extract.py` pull the text;
+  `evaluation/news_text.py` fits the model, report `reports/news_text.md`. Run
+  `python -m evaluation.news_text_extract --target snowflake` (about 22 minutes, one query per season), then
+  `python -m evaluation.news_text` (under a minute).
+- **Data.** Every passage naming a player in the 72 hours before his game, from the 2022 season on: about
+  650,000 distinct passages (the extraction's log) for 23,552 player-games. A passage repeated by other outlets
+  counts once. About 90% of player-games and 95% to 97% of yardage markets have text.
+- **Cutoff.** Text stops 60 minutes before kickoff, or at the player's earliest Kalshi price time if that is
+  earlier, so no market sees news from after its own price.
+- **Model.** One document per player and game, with his own name removed so the model cannot learn who he is.
+  Words and two-word phrases are weighted by TF-IDF (a standard weighting that plays down words found in most
+  documents) and fed to a ridge regression (a linear model that shrinks its weights toward zero). There is one
+  model for receiving and one for rushing.
+- **Target.** His yards in the game minus his average over his previous four games.
+- **Who trains it.** Player-games where he had a real role in those four games: an average of at least 3
+  targets for receiving or 5 carries for rushing.
+- **No peeking.** The ridge strength was chosen on the 2024 season only. Each 2025 or 2026 game is predicted by
+  a model fitted on earlier weeks. The module never reads a price or a market outcome.
+- **What the model can do on its own.** On 2025 and 2026 games it had not seen, its predictions correlate with
+  what happened at 0.049 for receiving (0.019 to 0.078) and 0.095 for rushing (0.051 to 0.141). That is small,
+  but both intervals exclude zero: the news text does say something about a player's coming game.
+- **Result against the price.** Worse: +0.0007 (+0.0002 to +0.0011). Receiving +0.0006 (+0.0002 to +0.0010);
+  rushing +0.0009 (-0.0001 to +0.0020). Bets at a 5-point edge: 237 bets, -19.4% (-35.5% to -3.1%). So what the
+  text knows, the price already holds.
+- **What it learned.** For receiving, the words that predict fewer yards include "illness", "concussion",
+  "questionable" and "injury report". Betting words ("prop", "bet", "over", "under") carry weight too, so part
+  of the text is betting previews: sportsbook opinion arriving through the news.
+- **Decisions.**
+  - A term is kept only if it appears in the documents of at least 100 different players, so the model cannot
+    learn the names of one player's team-mates and coaches. This left rushing with 336 terms. It was set before
+    any data was read and was not loosened after the results.
+  - Names shared by two players rostered since 2021 are left out, which costs 884 markets, including those of
+    Josh Allen, Lamar Jackson and Justin Jefferson.
+  - The score includes the model's weekly baseline, so all players' scores shift together a little from week
+    to week.
+- **Not checked.** No passages were read by hand for this pull; the matching rule is the one checked in test 5.
+  Old articles that GDELT re-read count as recent, as in test 5.
+
 ## Not built
 
-- **News text model:** a model trained on the news text itself. Next, if time allows.
 - **Sharp-book gap:** Kalshi's price against sharp sportsbooks. Left to Hayden; 342 rows so far.
 - **Polymarket gap:** Kalshi's price against Polymarket's. Dropped, because that data starts on Dec 8.
 
