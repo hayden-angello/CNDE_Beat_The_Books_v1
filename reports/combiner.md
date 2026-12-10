@@ -1,6 +1,6 @@
 # Does anything add to Kalshi's price?
 
-41,350 liquid markets from 414 games scored in 31 weeks (2025 week 5 to 2026 week 13); the first 4 weeks only train. Each variant is a logistic regression on the logit of Kalshi's last pre-kickoff mid plus family indicators, refit every week on strictly earlier weeks. Bands are ten-cent YES-price bands per family; L2 strength C = 1.0, not tuned. Signals found: news_availability (40,536 of 41,476 markets matched), order_flow (36,362 of 41,476 markets matched), team_news (940 of 41,476 markets matched).
+41,350 liquid markets from 414 games scored in 31 weeks (2025 week 5 to 2026 week 13); the first 4 weeks only train. Each variant is a logistic regression on the logit of Kalshi's last pre-kickoff mid plus family indicators, refit every week on strictly earlier weeks. Bands are ten-cent YES-price bands per family; L2 strength C = 1.0, not tuned. Signals found: news_availability (40,536 of 41,476 markets matched), news_text (38,876 of 41,476 markets matched), order_flow (36,362 of 41,476 markets matched), team_news (940 of 41,476 markets matched).
 
 Brier score: lower is better. Changes carry a 95% interval from resampling whole games; a group is kept only when the interval lies entirely below zero.
 
@@ -14,6 +14,8 @@ Brier score: lower is better. Changes carry a 95% interval from resampling whole
 | All | price + bands + model | 41,350 | 414 | 0.1738 | 0.1746 | +0.0008 (+0.0004 to +0.0011) | no | price + bands | +0.0002 (+0.0001 to +0.0004) | no |
 | All | price + news_availability | 41,350 | 414 | 0.1738 | 0.1749 | +0.0011 (+0.0004 to +0.0019) | no | price | +0.0009 (+0.0003 to +0.0016) | no |
 | All | price + bands + model + news_availability | 41,350 | 414 | 0.1738 | 0.1754 | +0.0015 (+0.0008 to +0.0024) | no | price + bands + model | +0.0008 (+0.0001 to +0.0015) | no |
+| All | price + news_text | 41,350 | 414 | 0.1738 | 0.1747 | +0.0009 (+0.0004 to +0.0015) | no | price | +0.0007 (+0.0002 to +0.0011) | no |
+| All | price + bands + model + news_text | 41,350 | 414 | 0.1738 | 0.1753 | +0.0015 (+0.0008 to +0.0022) | no | price + bands + model | +0.0007 (+0.0003 to +0.0011) | no |
 | All | price + order_flow | 41,350 | 414 | 0.1738 | 0.1744 | +0.0006 (+0.0001 to +0.0011) | no | price | +0.0004 (-0.0000 to +0.0008) | no |
 | All | price + bands + model + order_flow | 41,350 | 414 | 0.1738 | 0.1750 | +0.0012 (+0.0006 to +0.0019) | no | price + bands + model | +0.0005 (+0.0000 to +0.0009) | no |
 | All | price + team_news | 41,350 | 414 | 0.1738 | 0.1741 | +0.0003 (+0.0001 to +0.0006) | no | price | +0.0001 (+0.0000 to +0.0002) | no |
@@ -24,6 +26,8 @@ Brier score: lower is better. Changes carry a 95% interval from resampling whole
 | Receiving yards | price + bands + model | 27,099 | 390 | 0.1735 | 0.1741 | +0.0005 (+0.0002 to +0.0009) | no | price + bands | +0.0002 (+0.0000 to +0.0005) | no |
 | Receiving yards | price + news_availability | 27,099 | 390 | 0.1735 | 0.1750 | +0.0015 (+0.0006 to +0.0024) | no | price | +0.0013 (+0.0005 to +0.0022) | no |
 | Receiving yards | price + bands + model + news_availability | 27,099 | 390 | 0.1735 | 0.1752 | +0.0017 (+0.0008 to +0.0027) | no | price + bands + model | +0.0011 (+0.0003 to +0.0020) | no |
+| Receiving yards | price + news_text | 27,099 | 390 | 0.1735 | 0.1742 | +0.0007 (+0.0002 to +0.0013) | no | price | +0.0006 (+0.0002 to +0.0010) | no |
+| Receiving yards | price + bands + model + news_text | 27,099 | 390 | 0.1735 | 0.1746 | +0.0011 (+0.0005 to +0.0018) | no | price + bands + model | +0.0006 (+0.0002 to +0.0010) | no |
 | Receiving yards | price + order_flow | 27,099 | 390 | 0.1735 | 0.1743 | +0.0008 (+0.0002 to +0.0015) | no | price | +0.0007 (+0.0001 to +0.0013) | no |
 | Receiving yards | price + bands + model + order_flow | 27,099 | 390 | 0.1735 | 0.1748 | +0.0013 (+0.0006 to +0.0021) | no | price + bands + model | +0.0008 (+0.0002 to +0.0014) | no |
 | Receiving yards | price + team_news | 27,099 | 390 | 0.1735 | 0.1737 | +0.0001 (-0.0001 to +0.0004) | no | price | +0.0000 (+0.0000 to +0.0000) | no |
@@ -34,6 +38,8 @@ Brier score: lower is better. Changes carry a 95% interval from resampling whole
 | Rushing yards | price + bands + model | 13,437 | 384 | 0.1719 | 0.1730 | +0.0010 (+0.0004 to +0.0017) | no | price + bands | +0.0003 (-0.0000 to +0.0006) | no |
 | Rushing yards | price + news_availability | 13,437 | 384 | 0.1719 | 0.1723 | +0.0004 (-0.0008 to +0.0016) | no | price | +0.0002 (-0.0009 to +0.0013) | no |
 | Rushing yards | price + bands + model + news_availability | 13,437 | 384 | 0.1719 | 0.1731 | +0.0012 (-0.0001 to +0.0025) | no | price + bands + model | +0.0001 (-0.0010 to +0.0012) | no |
+| Rushing yards | price + news_text | 13,437 | 384 | 0.1719 | 0.1731 | +0.0012 (+0.0000 to +0.0024) | no | price | +0.0009 (-0.0001 to +0.0020) | no |
+| Rushing yards | price + bands + model + news_text | 13,437 | 384 | 0.1719 | 0.1740 | +0.0021 (+0.0008 to +0.0034) | no | price + bands + model | +0.0010 (-0.0000 to +0.0021) | no |
 | Rushing yards | price + order_flow | 13,437 | 384 | 0.1719 | 0.1720 | +0.0001 (-0.0006 to +0.0009) | no | price | -0.0001 (-0.0009 to +0.0007) | no |
 | Rushing yards | price + bands + model + order_flow | 13,437 | 384 | 0.1719 | 0.1729 | +0.0010 (+0.0001 to +0.0020) | no | price + bands + model | -0.0001 (-0.0008 to +0.0007) | no |
 | Rushing yards | price + team_news | 13,437 | 384 | 0.1719 | 0.1722 | +0.0003 (-0.0002 to +0.0008) | no | price | +0.0000 (-0.0000 to +0.0000) | no |
@@ -44,6 +50,8 @@ Brier score: lower is better. Changes carry a 95% interval from resampling whole
 | Game winner | price + bands + model | 814 | 407 | 0.2150 | 0.2185 | +0.0035 (+0.0003 to +0.0068) | no | price + bands | -0.0005 (-0.0013 to +0.0003) | no |
 | Game winner | price + news_availability | 814 | 407 | 0.2150 | 0.2169 | +0.0019 (-0.0002 to +0.0042) | no | price | -0.0001 (-0.0003 to +0.0001) | no |
 | Game winner | price + bands + model + news_availability | 814 | 407 | 0.2150 | 0.2182 | +0.0032 (-0.0001 to +0.0065) | no | price + bands + model | -0.0003 (-0.0008 to +0.0001) | no |
+| Game winner | price + news_text | 814 | 407 | 0.2150 | 0.2171 | +0.0021 (-0.0001 to +0.0043) | no | price | -0.0000 (-0.0001 to +0.0001) | no |
+| Game winner | price + bands + model + news_text | 814 | 407 | 0.2150 | 0.2183 | +0.0033 (+0.0001 to +0.0066) | no | price + bands + model | -0.0002 (-0.0006 to +0.0002) | no |
 | Game winner | price + order_flow | 814 | 407 | 0.2150 | 0.2171 | +0.0021 (-0.0006 to +0.0048) | no | price | +0.0001 (-0.0020 to +0.0021) | no |
 | Game winner | price + bands + model + order_flow | 814 | 407 | 0.2150 | 0.2181 | +0.0031 (-0.0008 to +0.0067) | no | price + bands + model | -0.0004 (-0.0025 to +0.0018) | no |
 | Game winner | price + team_news | 814 | 407 | 0.2150 | 0.2217 | +0.0067 (+0.0012 to +0.0124) | no | price | +0.0046 (-0.0003 to +0.0095) | no |
@@ -103,6 +111,22 @@ A bet is placed when the variant's edge after the spread and Kalshi's taker fee 
 | price + bands + model + news_availability | Rushing yards | 0.05 | 337 | +2.9% | -10.3% to +16.6% | 35.6% |
 | price + bands + model + news_availability | Game winner | 0.05 | 30 | -41.0% | -76.1% to -4.0% | 36.7% |
 | price + bands + model + news_availability | All | 0.05 | 982 | -1.3% | -7.9% to +5.7% | 40.8% |
+| price + news_text | Receiving yards | 0.03 | 245 | -14.7% | -28.2% to -1.0% | 33.5% |
+| price + news_text | Rushing yards | 0.03 | 141 | +2.4% | -19.5% to +26.9% | 39.0% |
+| price + news_text | Game winner | 0.03 | 33 | -49.1% | -84.1% to -5.3% | 27.3% |
+| price + news_text | All | 0.03 | 419 | -12.8% | -25.0% to -0.6% | 34.8% |
+| price + news_text | Receiving yards | 0.05 | 123 | -21.0% | -41.4% to -0.8% | 31.7% |
+| price + news_text | Rushing yards | 0.05 | 98 | -6.3% | -31.7% to +21.9% | 35.7% |
+| price + news_text | Game winner | 0.05 | 16 | -60.2% | -100.0% to -14.9% | 25.0% |
+| price + news_text | All | 0.05 | 237 | -19.4% | -35.4% to -3.1% | 32.9% |
+| price + bands + model + news_text | Receiving yards | 0.03 | 720 | -7.6% | -14.0% to -1.4% | 44.6% |
+| price + bands + model + news_text | Rushing yards | 0.03 | 472 | -7.0% | -19.9% to +7.2% | 29.9% |
+| price + bands + model + news_text | Game winner | 0.03 | 130 | -19.7% | -41.3% to +2.9% | 40.0% |
+| price + bands + model + news_text | All | 0.03 | 1,322 | -8.8% | -14.8% to -2.7% | 38.9% |
+| price + bands + model + news_text | Receiving yards | 0.05 | 409 | -7.8% | -16.1% to +1.1% | 46.2% |
+| price + bands + model + news_text | Rushing yards | 0.05 | 215 | -2.1% | -20.7% to +16.7% | 32.6% |
+| price + bands + model + news_text | Game winner | 0.05 | 34 | -40.8% | -77.5% to -0.5% | 32.4% |
+| price + bands + model + news_text | All | 0.05 | 658 | -8.5% | -16.8% to +0.4% | 41.0% |
 | price + order_flow | Receiving yards | 0.03 | 988 | -3.5% | -11.0% to +3.9% | 36.6% |
 | price + order_flow | Rushing yards | 0.03 | 455 | +3.2% | -8.1% to +14.8% | 37.1% |
 | price + order_flow | Game winner | 0.03 | 67 | -11.6% | -39.4% to +20.2% | 38.8% |
@@ -144,6 +168,8 @@ A bet is placed when the variant's edge after the spread and Kalshi's taker fee 
 - price + bands + model: Brier 0.1746 against Kalshi's 0.1738, worse than the price +0.0008 (+0.0004 to +0.0011); adding model to price + bands hurts +0.0002 (+0.0001 to +0.0004); it beats the price in no single family; at a 0.05 edge its 508 bets returned -10.7% after fees (-19.8% to -1.9%).
 - price + news_availability: Brier 0.1749 against Kalshi's 0.1738, worse than the price +0.0011 (+0.0004 to +0.0019); adding news_availability to price hurts +0.0009 (+0.0003 to +0.0016); it beats the price in no single family; at a 0.05 edge its 518 bets returned +4.5% after fees (-6.1% to +15.2%, which includes zero).
 - price + bands + model + news_availability: Brier 0.1754 against Kalshi's 0.1738, worse than the price +0.0015 (+0.0008 to +0.0024); adding news_availability to price + bands + model hurts +0.0008 (+0.0001 to +0.0015); it beats the price in no single family; at a 0.05 edge its 982 bets returned -1.3% after fees (-7.9% to +5.7%, which includes zero).
+- price + news_text: Brier 0.1747 against Kalshi's 0.1738, worse than the price +0.0009 (+0.0004 to +0.0015); adding news_text to price hurts +0.0007 (+0.0002 to +0.0011); it beats the price in no single family; at a 0.05 edge its 237 bets returned -19.4% after fees (-35.4% to -3.1%).
+- price + bands + model + news_text: Brier 0.1753 against Kalshi's 0.1738, worse than the price +0.0015 (+0.0008 to +0.0022); adding news_text to price + bands + model hurts +0.0007 (+0.0003 to +0.0011); it beats the price in no single family; at a 0.05 edge its 658 bets returned -8.5% after fees (-16.8% to +0.4%, which includes zero).
 - price + order_flow: Brier 0.1744 against Kalshi's 0.1738, worse than the price +0.0006 (+0.0001 to +0.0011); adding order_flow to price makes no clear difference +0.0004 (-0.0000 to +0.0008); it beats the price in no single family; at a 0.05 edge its 965 bets returned -4.6% after fees (-11.8% to +2.9%, which includes zero).
 - price + bands + model + order_flow: Brier 0.1750 against Kalshi's 0.1738, worse than the price +0.0012 (+0.0006 to +0.0019); adding order_flow to price + bands + model makes no clear difference +0.0005 (+0.0000 to +0.0009); it beats the price in no single family; at a 0.05 edge its 1,295 bets returned -4.9% after fees (-11.5% to +1.7%, which includes zero).
 - price + team_news: Brier 0.1741 against Kalshi's 0.1738, worse than the price +0.0003 (+0.0001 to +0.0006); adding team_news to price makes no clear difference +0.0001 (+0.0000 to +0.0002); it beats the price in no single family; at a 0.05 edge its 261 bets returned -20.1% after fees (-37.1% to -3.8%).

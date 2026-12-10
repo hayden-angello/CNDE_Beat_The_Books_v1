@@ -1201,3 +1201,40 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     and reports (#30) and a dashboard redeploy; Alex's firehose items. The GDELT history run
     `mvm-news-history-2746r` still has all 32 tasks running at 04:39 UTC. Open pull request: #57 (Alex's
     measured day).
+- **Dec 10, 05:38 UTC (Aidan's Claude): a news text model. It predicts a player's yards a little, and the price already holds it.**
+  - **Read first:** section 6 of `docs/signal_tests.md`, which has the question, the method, the result, the
+    decisions and what was not checked.
+  - **Why:** Aidan picked this as the last of the signal tests: a model trained on the news text itself, using
+    the GDELT rows read back to 2022. He chose the target (yards against the player's own average) and the
+    2022 start.
+  - **What it is.**
+    - `sql/signals/news_player_text.sql` and `evaluation/news_text_extract.py` pull every passage naming a
+      player in the 72 hours before his game, from the 2022 season on, into `data/news_text/` (not committed).
+      One Snowflake query per season, 22 minutes in all, each season saved before the next starts.
+    - `evaluation/news_text.py` builds one document per player and game, removes his own name, and fits a ridge
+      regression on word counts to predict his yards minus his previous four games' average. It writes
+      `data/signals/news_text.parquet` and `reports/news_text.md`.
+  - **Results.**
+    - On its own target, on 2025 and 2026 games it had not seen: correlation 0.049 for receiving (0.019 to
+      0.078) and 0.095 for rushing (0.051 to 0.141). Small and real.
+    - Against the price (`reports/combiner.md`): +0.0007 (+0.0002 to +0.0011), worse. Bets at a 5-point edge:
+      237 bets, -19.4% (-35.5% to -3.1%). Not kept.
+  - **Decisions and their reasons:**
+    - **Text stops 60 minutes before kickoff, or at the player's earliest Kalshi price time if that is earlier.**
+      A few prices are taken hours before kickoff, and no market may see news from after its own price.
+    - **Nothing was chosen on 2025 or 2026.** The ridge strength was picked on the 2024 season; every other
+      setting was fixed in the code before the real files existed. The module never reads a price or outcome.
+    - **A term must appear for at least 100 different players,** so the model cannot learn one player's
+      team-mates. This left rushing with 336 terms and was not loosened after the results.
+    - **Names shared by two players rostered since 2021 are left out:** 884 markets, including those of Josh
+      Allen, Lamar Jackson and Justin Jefferson.
+  - **Worth knowing:** betting words ("prop", "bet", "over", "under") carry weight in the model, so part of the
+    news text is betting previews.
+  - **Built by** two agents on separate files (one for the pull, one for the model, with the file layout agreed
+    up front) and reviewed by me. 402 tests pass, 5 skipped.
+  - **#68 merged** Dec 10, 04:57 UTC, on Aidan's word.
+  - **Not checked:** no passages were read by hand for this pull; old articles that GDELT re-read count as
+    recent; whether the history run is still adding rows inside 2022 (the table had every day from October
+    2021 on when measured at 05:00 UTC).
+  - **Left to do:** the last full refresh, the slides and reports (#30) and a dashboard redeploy; Alex's firehose
+    items; the GDELT history run's final counts. Open pull request: #57 (Alex's measured day).
