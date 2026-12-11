@@ -1,7 +1,8 @@
 # Signal tests: what we tried on top of Kalshi's price
 
 *Last updated Dec 10, 2026 (UTC). Every number here comes from `reports/combiner.md`, `reports/order_flow.md`,
-`reports/team_news.md`, `reports/news_availability.md` or `reports/news_text.md`, except where a line says it is a one-off look.*
+`reports/team_news.md`, `reports/news_availability.md`, `reports/news_text.md`, `reports/word_vectors.md` or
+`reports/news_vectors.md`, except where a line says it is a one-off look.*
 
 Kalshi's last price before kickoff predicts outcomes better than our football model (see the README). So the
 next question is narrower: **does any dataset we collect add anything to that price?** Each dataset gets one
@@ -20,9 +21,10 @@ better.
 | **Team news tone** | GDELT NFL news | 814 game-winner markets | +0.0046 | -0.0003 to +0.0095 | no |
 | **Player availability news** | GDELT NFL news | 41,350 markets | +0.0009 | +0.0003 to +0.0016 | no |
 | **News text model** | GDELT NFL news, games since 2022 | 41,350 markets | +0.0007 | +0.0002 to +0.0011 | no |
+| **Word-vector text model** | word vectors trained on our NFL news | 41,350 markets | +0.0005 | +0.0001 to +0.0010 | no |
 
-The report holds 96 simulated-bet results (each version, market family and edge). One has a 95% interval
-above zero and 42 have one wholly below. The one is player availability news on rushing yards at a 5-point
+The report holds 112 simulated-bet results (each version, market family and edge). One has a 95% interval
+above zero and 51 have one wholly below. The one is player availability news on rushing yards at a 5-point
 edge; section 5 says why it is not treated as a finding.
 
 ## The method: the price-plus test
@@ -140,7 +142,7 @@ All of the tests share one method, so their results can be compared.
   (-0.0010 to +0.0013).
 - **The one positive bet result.** On rushing yards at a 5-point edge, 154 bets returned +24.1% (+3.0% to
   +45.7%). It is not treated as a finding, for three reasons:
-  - It is 1 of 96 bet results, and at a 95% interval about 2 would clear zero by chance.
+  - It is 1 of 112 bet results, and at a 95% interval about 3 would clear zero by chance.
   - The Brier score on rushing did not improve.
   - A one-off split that is not in the repo: 142 of the 154 bets are in 2025 and returned +27%; the 12 in 2026
     returned -14%. At a 3-point edge 2026 has 87 bets, at -2%.
@@ -196,6 +198,45 @@ All of the tests share one method, so their results can be compared.
     to week.
 - **Not checked.** No passages were read by hand for this pull; the matching rule is the one checked in test 5.
   Old articles that GDELT re-read count as recent, as in test 5.
+
+## 7. Word-vector text model
+
+- **Question.** Do word vectors trained on our own NFL news give the text model more than word counts did?
+- **Code:** `sql/signals/news_word_pairs.sql` and `evaluation/word_vectors.py` train the vectors, report
+  `reports/word_vectors.md`. `evaluation/news_vectors.py` reruns the text model on them, report
+  `reports/news_vectors.md`. Run `python -m evaluation.word_vectors --target snowflake`, then
+  `python -m evaluation.news_vectors`.
+- **What a word vector is.** A short list of numbers per word, placed so that words used in similar contexts
+  sit close together.
+- **The corpus.** English NFL news from October 2021 up to September 1, 2025, one day in six: 236 days,
+  328.9 million word rows and 2.29 billion word pairs (each word with the 7 words after it). The vocabulary is
+  the 28,363 words seen at least 300 times.
+- **Why it stops at September 2025.** The text model predicts 2025 and 2026 games, so the vectors are trained
+  only on news from before the first predicted game.
+- **How counts become vectors.** Each pair of words is scored by how much more often it occurs than chance
+  (positive pointwise mutual information), and that table is compressed to 100 numbers per word (a truncated
+  SVD). Both steps run on a laptop with scipy.
+- **Do the vectors make sense?** Yes. The nearest words to "questionable" are "doubtful", "hamstring" and
+  "groin"; to "touchdown", "td" and "reception"; to "contract", "extension", "deal" and "guaranteed". The
+  probe words were fixed before any vector was built.
+- **The model.** Test 6 with one change: a player-game document becomes the weighted average of its words'
+  vectors, with rarer words counting more. Target, training rule, walk-forward and the way the ridge strength
+  is chosen are the same, so the two results compare directly.
+- **What the model can do on its own.** Less than word counts. On 2025 and 2026 games it had not seen, the
+  correlation is 0.033 for receiving (0.002 to 0.062) and 0.053 for rushing (0.014 to 0.098), against 0.049
+  and 0.095 for word counts.
+- **Result against the price.** Worse: +0.0005 (+0.0001 to +0.0010). Receiving +0.0008 (+0.0003 to +0.0013);
+  rushing 0.0000 (-0.0007 to +0.0007). Bets at a 5-point edge: 279 bets, -16.5% (-30.1% to -3.1%).
+- **Why it is weaker, as far as we can tell.** The count model's signal sat in a few specific words, such as
+  injury terms. Averaging every word of a document into 100 numbers blurs them. The ridge strength chosen on
+  2024 was the strongest in the list for both families, which means the model did best when it leaned on the
+  vectors least.
+- **Decisions.**
+  - A sample of one day in six, approved first to keep the compute small.
+  - A pair is kept only if seen at least 3 times in its year, which keeps the download small.
+  - The list of ridge strengths was left as it was, although validation error was still falling at its end.
+- **Not checked.** The full corpus in place of the sample. A longer list of ridge strengths. Vectors for
+  two-word phrases, which the count model used and this one cannot.
 
 ## Not built
 

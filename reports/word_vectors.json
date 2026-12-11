@@ -1,0 +1,747 @@
+{
+  "settings": [
+    {
+      "setting": "Corpus",
+      "value": "English rows of raw.stream_gdelt_nfl published from 2021-10-01 up to but not including 2025-09-01",
+      "why": "the text model predicts games from the 2025 season on, so the vectors see only news from before its first predicted game; every scan in the SQL holds both bounds"
+    },
+    {
+      "setting": "Sample",
+      "value": "one UTC day in six, counted from 2021-10-01",
+      "why": "a sample was approved first to keep the compute small; a step of six rotates through the weekdays"
+    },
+    {
+      "setting": "Word normalising",
+      "value": "the window_text rule of sql/signals/news_player_text.sql, copied",
+      "why": "the text model looks words up by those tokens"
+    },
+    {
+      "setting": "Pairs",
+      "value": "a row's word with each of the up to 7 words of its POST, unweighted by distance, then made symmetric",
+      "why": "(a, b) read after a is (b, a) read before b, so reading PRE as well would only double every count"
+    },
+    {
+      "setting": "Vocabulary",
+      "value": "words with at least 300 occurrences in the sample that hold a letter",
+      "why": "chosen from the measured month (16,592 raw words at 100 or more in 39.0 million rows) and one day's ratio of normalised to raw words, to land between 20,000 and 40,000 words; '' and pure numbers or scores (2024, 24-17) carry no meaning a vector can hold"
+    },
+    {
+      "setting": "Pair minimum",
+      "value": "a pair is downloaded from a piece only if seen at least 3 times in that piece",
+      "why": "keeps the download small; a pair seen once or twice in a year says little, and PMI overrates rare pairs"
+    },
+    {
+      "setting": "Pieces",
+      "value": "four, of twelve months from each October 1 (the last one eleven months)",
+      "why": "a failure costs one piece; each query has literal published_utc bounds"
+    },
+    {
+      "setting": "Scoring",
+      "value": "positive pointwise mutual information: max(0, log(p(word, context) / (p(word) p(context))))",
+      "why": "how much more often two words appear together than chance, floored at zero as asked"
+    },
+    {
+      "setting": "Context smoothing",
+      "value": "context probabilities from counts raised to 0.75",
+      "why": "the usual setting (Levy, Goldberg and Dagan 2015); it stops rare contexts from getting huge PMI scores"
+    },
+    {
+      "setting": "Dimensions",
+      "value": "100, by truncated SVD (scipy svds, ARPACK, seed 0)",
+      "why": "fixed by the task"
+    },
+    {
+      "setting": "Vector weighting",
+      "value": "the left singular vectors times the square root of the singular values",
+      "why": "the usual setting (Levy, Goldberg and Dagan 2015); it does better on similarity than the full singular values"
+    },
+    {
+      "setting": "Vector length",
+      "value": "not normalised",
+      "why": "a user can normalise; cosine similarity is unaffected"
+    }
+  ],
+  "corpus": {
+    "sample_days": 236,
+    "rows": 328931511,
+    "distinct_words": 1173304,
+    "vocabulary_words": 28363,
+    "vocabulary_rows": 310688268,
+    "words_without_a_kept_pair": 0,
+    "matrix_shape": [
+      28363,
+      28363
+    ],
+    "matrix_nonzero": 31784024,
+    "ppmi_positive": 15821100,
+    "symmetric_pair_count": 3897737634.0
+  },
+  "left_out_of_vocabulary": [
+    {
+      "reason": "empty after normalising",
+      "words": 1,
+      "rows": 205759
+    },
+    {
+      "reason": "holds a letter, fewer than 300 occurrences",
+      "words": 1060216,
+      "rows": 8855225
+    },
+    {
+      "reason": "no letter (numbers, scores)",
+      "words": 84724,
+      "rows": 9182259
+    }
+  ],
+  "pieces": [
+    {
+      "piece": "2021-10-01 to 2022-10-01",
+      "pairs": 498474882,
+      "vocabulary_pairs": 441412166,
+      "vocabulary_distinct_pairs": 25895286,
+      "kept_pairs": 421247112,
+      "kept_distinct_pairs": 9915308
+    },
+    {
+      "piece": "2022-10-01 to 2023-10-01",
+      "pairs": 595671588,
+      "vocabulary_pairs": 530768204,
+      "vocabulary_distinct_pairs": 29167138,
+      "kept_pairs": 507927454,
+      "kept_distinct_pairs": 10919964
+    },
+    {
+      "piece": "2023-10-01 to 2024-10-01",
+      "pairs": 674040545,
+      "vocabulary_pairs": 600669603,
+      "vocabulary_distinct_pairs": 31345248,
+      "kept_pairs": 576204002,
+      "kept_distinct_pairs": 11770337
+    },
+    {
+      "piece": "2024-10-01 to 2025-09-01",
+      "pairs": 519031931,
+      "vocabulary_pairs": 464816960,
+      "vocabulary_distinct_pairs": 26983123,
+      "kept_pairs": 443490249,
+      "kept_distinct_pairs": 9817501
+    },
+    {
+      "piece": "all",
+      "pairs": 2287218946,
+      "vocabulary_pairs": 2037666933,
+      "vocabulary_distinct_pairs": 113390795,
+      "kept_pairs": 1948868817,
+      "kept_distinct_pairs": 42423110
+    }
+  ],
+  "squared_norm_kept": 0.12513756048766786,
+  "singular_values": [
+    1528.4906,
+    682.0506,
+    542.789,
+    510.8083,
+    476.4332,
+    421.1223,
+    399.5011,
+    370.1483,
+    356.0553,
+    352.2294,
+    337.7971,
+    324.2627,
+    318.7788,
+    312.8584,
+    306.4738,
+    299.6919,
+    293.9974,
+    287.6192,
+    283.9072,
+    283.3007,
+    276.9932,
+    266.1178,
+    264.5417,
+    263.1338,
+    256.477,
+    255.1329,
+    252.2952,
+    246.0325,
+    244.0692,
+    237.9621,
+    235.7993,
+    231.8965,
+    227.2111,
+    223.8598,
+    223.4535,
+    222.3172,
+    218.0788,
+    214.1741,
+    212.1904,
+    210.1169,
+    207.5023,
+    205.6231,
+    204.8993,
+    202.6722,
+    201.9067,
+    200.3814,
+    199.0107,
+    196.2618,
+    195.4294,
+    194.1651,
+    192.7496,
+    191.8142,
+    191.1665,
+    189.5703,
+    188.1099,
+    186.9992,
+    185.8241,
+    184.4785,
+    184.1953,
+    183.1947,
+    181.8414,
+    181.5547,
+    180.8842,
+    179.864,
+    179.7389,
+    178.0278,
+    177.4522,
+    176.7562,
+    175.9031,
+    175.4835,
+    174.8156,
+    173.5267,
+    173.2559,
+    172.3491,
+    171.7847,
+    170.194,
+    169.8116,
+    169.0727,
+    168.4216,
+    167.4325,
+    167.0812,
+    166.5409,
+    166.0292,
+    165.7686,
+    165.4899,
+    164.8276,
+    163.986,
+    163.6402,
+    162.7132,
+    162.5163,
+    161.8709,
+    161.4378,
+    161.0516,
+    160.5867,
+    160.1607,
+    159.9052,
+    158.935,
+    158.3404,
+    158.0993,
+    157.7578
+  ],
+  "nearest_words": {
+    "questionable": [
+      {
+        "word": "doubtful",
+        "cosine": 0.932
+      },
+      {
+        "word": "hamstring",
+        "cosine": 0.93
+      },
+      {
+        "word": "groin",
+        "cosine": 0.928
+      },
+      {
+        "word": "ankle",
+        "cosine": 0.902
+      },
+      {
+        "word": "calf",
+        "cosine": 0.897
+      },
+      {
+        "word": "concussion",
+        "cosine": 0.877
+      },
+      {
+        "word": "toe",
+        "cosine": 0.866
+      },
+      {
+        "word": "knee",
+        "cosine": 0.853
+      },
+      {
+        "word": "hip",
+        "cosine": 0.849
+      },
+      {
+        "word": "inactive",
+        "cosine": 0.849
+      }
+    ],
+    "doubtful": [
+      {
+        "word": "questionable",
+        "cosine": 0.932
+      },
+      {
+        "word": "calf",
+        "cosine": 0.923
+      },
+      {
+        "word": "groin",
+        "cosine": 0.916
+      },
+      {
+        "word": "hamstring",
+        "cosine": 0.899
+      },
+      {
+        "word": "toe",
+        "cosine": 0.899
+      },
+      {
+        "word": "ankle",
+        "cosine": 0.873
+      },
+      {
+        "word": "abdomen",
+        "cosine": 0.869
+      },
+      {
+        "word": "participant",
+        "cosine": 0.867
+      },
+      {
+        "word": "quad",
+        "cosine": 0.866
+      },
+      {
+        "word": "inactive",
+        "cosine": 0.86
+      }
+    ],
+    "hamstring": [
+      {
+        "word": "groin",
+        "cosine": 0.978
+      },
+      {
+        "word": "ankle",
+        "cosine": 0.953
+      },
+      {
+        "word": "questionable",
+        "cosine": 0.93
+      },
+      {
+        "word": "knee",
+        "cosine": 0.928
+      },
+      {
+        "word": "calf",
+        "cosine": 0.924
+      },
+      {
+        "word": "toe",
+        "cosine": 0.906
+      },
+      {
+        "word": "doubtful",
+        "cosine": 0.899
+      },
+      {
+        "word": "shoulder",
+        "cosine": 0.897
+      },
+      {
+        "word": "reserve",
+        "cosine": 0.886
+      },
+      {
+        "word": "concussion",
+        "cosine": 0.886
+      }
+    ],
+    "concussion": [
+      {
+        "word": "groin",
+        "cosine": 0.886
+      },
+      {
+        "word": "hamstring",
+        "cosine": 0.886
+      },
+      {
+        "word": "ankle",
+        "cosine": 0.886
+      },
+      {
+        "word": "questionable",
+        "cosine": 0.877
+      },
+      {
+        "word": "shoulder",
+        "cosine": 0.86
+      },
+      {
+        "word": "calf",
+        "cosine": 0.849
+      },
+      {
+        "word": "knee",
+        "cosine": 0.845
+      },
+      {
+        "word": "doubtful",
+        "cosine": 0.835
+      },
+      {
+        "word": "toe",
+        "cosine": 0.834
+      },
+      {
+        "word": "quad",
+        "cosine": 0.827
+      }
+    ],
+    "activated": [
+      {
+        "word": "reservecovid-19",
+        "cosine": 0.875
+      },
+      {
+        "word": "reserve",
+        "cosine": 0.833
+      },
+      {
+        "word": "inactive",
+        "cosine": 0.826
+      },
+      {
+        "word": "ir",
+        "cosine": 0.818
+      },
+      {
+        "word": "practice",
+        "cosine": 0.798
+      },
+      {
+        "word": "nfi",
+        "cosine": 0.765
+      },
+      {
+        "word": "placed",
+        "cosine": 0.759
+      },
+      {
+        "word": "doubtful",
+        "cosine": 0.751
+      },
+      {
+        "word": "squad",
+        "cosine": 0.742
+      },
+      {
+        "word": "questionable",
+        "cosine": 0.738
+      }
+    ],
+    "touchdown": [
+      {
+        "word": "td",
+        "cosine": 0.946
+      },
+      {
+        "word": "reception",
+        "cosine": 0.917
+      },
+      {
+        "word": "5-yard",
+        "cosine": 0.901
+      },
+      {
+        "word": "12-yard",
+        "cosine": 0.896
+      },
+      {
+        "word": "3-yard",
+        "cosine": 0.891
+      },
+      {
+        "word": "7-yard",
+        "cosine": 0.89
+      },
+      {
+        "word": "8-yard",
+        "cosine": 0.879
+      },
+      {
+        "word": "2-point",
+        "cosine": 0.879
+      },
+      {
+        "word": "6-yard",
+        "cosine": 0.876
+      },
+      {
+        "word": "9-yard",
+        "cosine": 0.875
+      }
+    ],
+    "quarterback": [
+      {
+        "word": "signal-caller",
+        "cosine": 0.915
+      },
+      {
+        "word": "benched",
+        "cosine": 0.858
+      },
+      {
+        "word": "brissett",
+        "cosine": 0.853
+      },
+      {
+        "word": "starter",
+        "cosine": 0.853
+      },
+      {
+        "word": "qb",
+        "cosine": 0.851
+      },
+      {
+        "word": "pickett",
+        "cosine": 0.85
+      },
+      {
+        "word": "benching",
+        "cosine": 0.844
+      },
+      {
+        "word": "qb1",
+        "cosine": 0.842
+      },
+      {
+        "word": "jameis",
+        "cosine": 0.838
+      },
+      {
+        "word": "bridgewater",
+        "cosine": 0.836
+      }
+    ],
+    "rushing": [
+      {
+        "word": "yards",
+        "cosine": 0.899
+      },
+      {
+        "word": "ypc",
+        "cosine": 0.883
+      },
+      {
+        "word": "averaging",
+        "cosine": 0.88
+      },
+      {
+        "word": "carries",
+        "cosine": 0.878
+      },
+      {
+        "word": "rushes",
+        "cosine": 0.861
+      },
+      {
+        "word": "all-purpose",
+        "cosine": 0.843
+      },
+      {
+        "word": "tds",
+        "cosine": 0.841
+      },
+      {
+        "word": "averaged",
+        "cosine": 0.839
+      },
+      {
+        "word": "100-yard",
+        "cosine": 0.832
+      },
+      {
+        "word": "touches",
+        "cosine": 0.828
+      }
+    ],
+    "receiver": [
+      {
+        "word": "wide",
+        "cosine": 0.991
+      },
+      {
+        "word": "wideout",
+        "cosine": 0.964
+      },
+      {
+        "word": "receivers",
+        "cosine": 0.905
+      },
+      {
+        "word": "wideouts",
+        "cosine": 0.885
+      },
+      {
+        "word": "claypool",
+        "cosine": 0.859
+      },
+      {
+        "word": "jeudy",
+        "cosine": 0.822
+      },
+      {
+        "word": "davante",
+        "cosine": 0.818
+      },
+      {
+        "word": "zay",
+        "cosine": 0.817
+      },
+      {
+        "word": "wrs",
+        "cosine": 0.794
+      },
+      {
+        "word": "agholor",
+        "cosine": 0.794
+      }
+    ],
+    "playoffs": [
+      {
+        "word": "playoff",
+        "cosine": 0.951
+      },
+      {
+        "word": "postseason",
+        "cosine": 0.921
+      },
+      {
+        "word": "berth",
+        "cosine": 0.907
+      },
+      {
+        "word": "eliminated",
+        "cosine": 0.906
+      },
+      {
+        "word": "losing",
+        "cosine": 0.906
+      },
+      {
+        "word": "win",
+        "cosine": 0.9
+      },
+      {
+        "word": "clinching",
+        "cosine": 0.9
+      },
+      {
+        "word": "wild-card",
+        "cosine": 0.897
+      },
+      {
+        "word": "clinch",
+        "cosine": 0.895
+      },
+      {
+        "word": "nfcs",
+        "cosine": 0.893
+      }
+    ],
+    "trade": [
+      {
+        "word": "acquire",
+        "cosine": 0.918
+      },
+      {
+        "word": "traded",
+        "cosine": 0.863
+      },
+      {
+        "word": "acquiring",
+        "cosine": 0.84
+      },
+      {
+        "word": "trading",
+        "cosine": 0.828
+      },
+      {
+        "word": "acquired",
+        "cosine": 0.819
+      },
+      {
+        "word": "disgruntled",
+        "cosine": 0.804
+      },
+      {
+        "word": "offseason",
+        "cosine": 0.759
+      },
+      {
+        "word": "second-rounder",
+        "cosine": 0.744
+      },
+      {
+        "word": "conditional",
+        "cosine": 0.74
+      },
+      {
+        "word": "trades",
+        "cosine": 0.734
+      }
+    ],
+    "contract": [
+      {
+        "word": "extension",
+        "cosine": 0.957
+      },
+      {
+        "word": "deal",
+        "cosine": 0.951
+      },
+      {
+        "word": "guaranteed",
+        "cosine": 0.932
+      },
+      {
+        "word": "restructured",
+        "cosine": 0.931
+      },
+      {
+        "word": "five-year",
+        "cosine": 0.928
+      },
+      {
+        "word": "four-year",
+        "cosine": 0.926
+      },
+      {
+        "word": "signing",
+        "cosine": 0.913
+      },
+      {
+        "word": "restructure",
+        "cosine": 0.906
+      },
+      {
+        "word": "agreeing",
+        "cosine": 0.899
+      },
+      {
+        "word": "three-year",
+        "cosine": 0.883
+      }
+    ]
+  }
+}

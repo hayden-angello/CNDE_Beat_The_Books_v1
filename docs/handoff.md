@@ -1238,3 +1238,38 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     2021 on when measured at 05:00 UTC).
   - **Left to do:** the last full refresh, the slides and reports (#30) and a dashboard redeploy; Alex's firehose
     items; the GDELT history run's final counts. Open pull request: #57 (Alex's measured day).
+- **Dec 10, 20:40 UTC (Aidan's Claude): word vectors trained on our NFL news. They learn football meaning; a text model built on them is weaker than word counts and adds nothing to the price.**
+  - **Read first:** section 7 of `docs/signal_tests.md`, then `reports/word_vectors.md` for the vectors and
+    `reports/news_vectors.md` for the model.
+  - **Why:** Aidan asked for word vectorization of the GDELT news, on NFL news only, feeding the text model.
+  - **The vectors** (`sql/signals/news_word_pairs.sql`, `evaluation/word_vectors.py`).
+    - Corpus: English NFL news from October 2021 up to September 1, 2025, one day in six: 236 days, 328.9
+      million word rows, 2.29 billion word pairs. Vocabulary: 28,363 words seen at least 300 times.
+    - Pair counts are made in Snowflake (four queries, one per year, 6 minutes in all), then scored and
+      compressed to 100 numbers per word on the laptop in about 20 seconds.
+    - Nearest words to "questionable": "doubtful", "hamstring", "groin". To "contract": "extension", "deal",
+      "guaranteed". The probe words were fixed before any vector was built.
+  - **The model** (`evaluation/news_vectors.py`): the news text model with one change, a document becomes the
+    weighted average of its words' vectors.
+    - On its own target, 2025 and 2026: correlation 0.033 for receiving (0.002 to 0.062) and 0.053 for rushing
+      (0.014 to 0.098). Word counts gave 0.049 and 0.095.
+    - Against the price (`reports/combiner.md`): +0.0005 (+0.0001 to +0.0010). Not kept.
+  - **Decisions and their reasons:**
+    - **The vectors stop at September 1, 2025.** The model predicts 2025 and 2026 games, so the vectors see
+      only news from before the first predicted game.
+    - **A sample of one day in six,** approved by Aidan as the first step, to keep the compute small.
+    - **Words are normalised by the rule the text model's passages use** (copied from
+      `sql/signals/news_player_text.sql`, with a test that the two agree), so every token can be looked up.
+    - **Each word is paired with the 7 words after it only.** The words before it would repeat the same pairs.
+    - **The list of ridge strengths was left as it was,** although the strongest one was chosen for both
+      families and validation error was still falling there. Nothing was changed after the results.
+  - **A workaround to know about:** the SQL splits the 7 following words with `SPLIT_PART` and a 7-row list of
+    positions. The engine's translation to DuckDB cannot handle Snowflake's `SPLIT_TO_TABLE`, so the tests could
+    not have run it.
+  - **Built by** two agents on separate files, with the vectors file's layout agreed up front, and reviewed by
+    me. 413 tests pass, 5 skipped.
+  - **#69 merged** Dec 10, 05:52 UTC, on Aidan's word.
+  - **Not checked:** the full corpus in place of the sample; a longer list of ridge strengths; whether the
+    history run is still adding rows inside the corpus dates (three sampled days in June 2025 have no rows).
+  - **Left to do:** the last full refresh, the slides and reports (#30) and a dashboard redeploy; Alex's firehose
+    items; the GDELT history run's final counts. Open pull request: #57 (Alex's measured day).
