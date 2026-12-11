@@ -210,6 +210,7 @@ def game_browser(contracts: pd.DataFrame, games: list[str], chosen: str) -> None
                      "flags": st.column_config.TextColumn("Caution", width="medium")})
 
 
+@st.fragment(run_every=300)  # redraws itself as often as the queries' cache expires, so a new board shows up unasked
 def edge_ticker() -> None:
     """Under the title: the latest board's largest edges scrolling past, the rows the edge board opens on
     (unders on established, healthy players)."""
@@ -224,7 +225,8 @@ def edge_ticker() -> None:
         f'<span class="tick"><b class="{r.side}">● {html.escape(str(r.market))}</b>{html.escape(str(r.player))} '
         f'{html.escape(r.bet)} <span class="meta">· {html.escape(str(r.book))} {r.price:+.0f} ·</span> '
         f'<em>{r.edge:+.1%}</em></span>' for r in with_bet(top).itertuples())
-    st.html(f'<div class="ticker"><div class="track">{ticks}{ticks}</div></div>')  # twice, so the loop is seamless
+    st.html(f'<div class="ticker"><span class="live"><span class="dot"></span>Live</span>'
+            f'<div class="track">{ticks}{ticks}</div></div>')  # twice, so the loop is seamless
 
 
 def board_tab() -> None:
@@ -886,7 +888,7 @@ def ask_tab() -> None:
         name = st.selectbox("A question the warehouse already knows how to answer", queries.names(),
                             format_func=lambda n: n.replace("_", " ").capitalize())
         st.write(queries.question(name))
-        # a question runs only when asked for: some read gigabytes across clouds, and a tab renders on every page load
+        # a question runs only when asked for: some read gigabytes across clouds, and the page reruns on every click
         if st.button("Run this question", key="ask_run"):
             st.session_state["asked_question"] = name
         if st.session_state.get("asked_question") != name:
@@ -902,6 +904,20 @@ def ask_tab() -> None:
     st.caption("Claude can ask these and write its own SQL through the MCP server: `python -m mcp_server.server`.")
 
 
+# One page per view, listed down the sidebar; each has its own address (/edge-board, /whale-watcher, ...).
+page = st.navigation({
+    "Picks": [st.Page(board_tab, title="Edge board", icon=":material/leaderboard:", url_path="edge-board",
+                      default=True),
+              st.Page(ev_tab, title="+EV", icon=":material/trending_up:", url_path="ev"),
+              st.Page(scorecard_tab, title="Scorecard", icon=":material/fact_check:", url_path="scorecard")],
+    "Markets": [st.Page(model_tab, title="Model vs. market", icon=":material/compare_arrows:",
+                        url_path="model-vs-market"),
+                st.Page(whale_tab, title="Whale watcher", icon=":material/waves:", url_path="whale-watcher")],
+    "Under the hood": [st.Page(pipeline_tab, title="Data and pipeline", icon=":material/account_tree:",
+                               url_path="data-and-pipeline"),
+                       st.Page(ask_tab, title="Ask the warehouse", icon=":material/database:",
+                               url_path="ask-the-warehouse")],
+}, position="sidebar")
 # the colours and fonts are in .streamlit/config.toml; the rest of the look is in app/style.css
 st.html(f"<style>{(ROOT / 'app' / 'style.css').read_text(encoding='utf-8')}</style>")
 on_snowflake = setting("WAREHOUSE_TARGET", "duckdb") == "snowflake"
@@ -911,8 +927,5 @@ st.title("Market vs. Model")
 st.caption("Does a model built from public NFL stats price player and game outcomes as well as the market does, "
            "and where do the two disagree?")
 edge_ticker()
-tabs = st.tabs(["Edge board", "+EV", "Scorecard", "Model vs. market", "Whale watcher", "Data and pipeline",
-                "Ask the warehouse"])
-for tab, render in zip(tabs, (board_tab, ev_tab, scorecard_tab, model_tab, whale_tab, pipeline_tab, ask_tab)):
-    with tab:
-        render()
+st.header(page.title, anchor=False)
+page.run()

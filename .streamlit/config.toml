@@ -1,5 +1,5 @@
 # The dashboard's look. Read by `streamlit run` from the repo root, locally and in the Cloud Run image.
-# What a theme cannot set (the wide uppercase headings, cards, pill tabs, the ticker) is in app/style.css.
+# What a theme cannot set (the wide uppercase headings, cards, the sidebar, the ticker) is in app/style.css.
 [theme]
 base = "dark"
 primaryColor = "#6b9cff"

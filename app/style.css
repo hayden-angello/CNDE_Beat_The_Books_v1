@@ -1,6 +1,6 @@
 /* The dashboard's look beyond what .streamlit/config.toml sets: near-black with soft glows, wide uppercase
-   Archivo headings, cards with a coloured top edge, pill tabs and buttons, and the edge ticker. Layout only:
-   nothing here hides an element. */
+   Archivo headings, cards with a coloured top edge, the sidebar of pages, pill buttons and the edge ticker.
+   Layout only: nothing here hides an element. */
 :root {
   --ink: #edeff4;
   --muted: #a3aab8;
@@ -61,8 +61,17 @@ h4 code { text-transform: none; font-size: 0.8em; }
 .ticker {
   overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.015); padding: 0.65rem 0; margin: 0.4rem 0 0.6rem;
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, #000 94%, transparent);
 }
+.ticker { display: flex; align-items: center; }
+.ticker .live {
+  display: inline-flex; align-items: center; gap: 0.4rem; flex: none; position: relative; z-index: 1;
+  margin: 0 1.2rem 0 0; padding: 0.25rem 0.7rem; border-radius: 999px; background: #07080b;
+  border: 1px solid var(--line); color: var(--ink); font: 700 0.68rem/1 Inter, sans-serif;
+  letter-spacing: 0.16em; text-transform: uppercase;
+}
+.ticker .live .dot { width: 7px; height: 7px; border-radius: 50%; background: #f43f5e; animation: pulse 1.6s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.6); } 100% { box-shadow: 0 0 0 8px transparent; } }
 .ticker .track { display: inline-flex; gap: 2.2rem; white-space: nowrap; animation: ticker 70s linear infinite; }
 .ticker:hover .track { animation-play-state: paused; }
 .ticker .tick { font: 500 0.85rem Inter, sans-serif; color: #d7dce5; }
@@ -73,19 +82,23 @@ h4 code { text-transform: none; font-size: 0.8em; }
 .ticker .tick .meta { color: var(--muted); }
 @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
-/* tabs as a row of pills; the open one is filled */
-[data-testid="stTabs"] [role="tablist"] {
-  gap: 0.3rem; padding: 0.3rem; border: 1px solid var(--line); border-radius: 999px;
-  background: rgba(255, 255, 255, 0.02); width: fit-content; max-width: 100%; overflow-x: auto;
+/* the sidebar: the list of pages, grouped, the open one filled */
+[data-testid="stSidebar"] {
+  background: linear-gradient(180deg, #0c0e13, #08090c); border-right: 1px solid var(--line);
 }
-[data-testid="stTab"] { padding: 0.5rem 1.05rem; border-radius: 999px; transition: background 0.15s; }
-[data-testid="stTab"]:hover { background: rgba(255, 255, 255, 0.06); }
-[data-testid="stTab"] p { font-size: 0.92rem; font-weight: 600; color: var(--muted); }
-[data-testid="stTab"][aria-selected="true"] { background: var(--ink); }
-[data-testid="stTab"][aria-selected="true"] p { color: #07080b; }
-[data-testid="stTabs"] [role="tablist"]::after,
-[data-testid="stTabs"] .react-aria-SelectionIndicator { display: none; }  /* the underline under the open tab */
-[data-testid="stTabPanel"] { padding-top: 1.2rem; }
+[data-testid="stSidebarNav"] { padding-top: 0.4rem; }
+[data-testid="stNavSectionHeader"] {
+  color: var(--muted); font: 600 0.68rem/1 Inter, sans-serif; letter-spacing: 0.16em; text-transform: uppercase;
+  padding: 1.1rem 0 0.45rem 0.75rem;
+}
+[data-testid="stSidebarNavLink"] {
+  border-radius: 999px; padding: 0.45rem 0.9rem; margin: 0.12rem 0; transition: background 0.15s;
+}
+[data-testid="stSidebarNavLink"]:hover { background: rgba(255, 255, 255, 0.06); }
+[data-testid="stSidebarNavLink"] span { color: var(--muted); font-weight: 600; font-size: 0.92rem; }
+[data-testid="stSidebarNavLink"][aria-current="page"] { background: var(--ink); }
+[data-testid="stSidebarNavLink"][aria-current="page"] span { color: #07080b; }
+h2 { font-weight: 900 !important; letter-spacing: 0.01em; margin-top: 0.6rem; }
 
 /* metric tiles: a card with a coloured top edge, the colour taken from its place in the row */
 [data-testid="stMetric"] {
@@ -111,8 +124,8 @@ h4 code { text-transform: none; font-size: 0.8em; }
   white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.1;
 }
 
-/* bordered containers (st.container(border=True)) as cards */
-[data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"] {
+/* bordered containers (st.container(border=True)) as cards; the ticker's self-refreshing wrapper is not one */
+[data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"]:not(:has(.ticker)) {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01));
   border-color: var(--line) !important; border-radius: 18px; padding: 1.2rem 1.3rem;
 }

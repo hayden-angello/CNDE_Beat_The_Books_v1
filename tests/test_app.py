@@ -10,23 +10,54 @@ from warehouse import DUCKDB_PATH  # noqa: E402
 pytestmark = pytest.mark.skipif(not DUCKDB_PATH.exists(), reason="local warehouse not built")
 
 
-def test_every_tab_renders_and_the_board_filters(monkeypatch):
-    monkeypatch.delenv("OLTP_URL", raising=False)
+PAGES = ["Edge board", "+EV", "Scorecard", "Model vs. market", "Whale watcher", "Data and pipeline",
+         "Ask the warehouse"]
+
+
+def _open(monkeypatch, title: str) -> AppTest:
+    """The app run headless on one page of its sidebar: that page made the default, as if its link were clicked."""
+    import streamlit as st
+    navigation = st.navigation
+
+    def opening(pages, **kwargs):
+        assert [p.title for group in pages.values() for p in group] == PAGES
+        for page in (p for group in pages.values() for p in group):
+            page._default = page.title == title
+        return navigation(pages, **kwargs)
+    monkeypatch.setattr(st, "navigation", opening)
     app = AppTest.from_file(str(REPO_ROOT / "app" / "streamlit_app.py"), default_timeout=120).run()
     assert not app.exception, [e.value for e in app.exception]
-    assert [t.label for t in app.tabs] == ["Edge board", "+EV", "Scorecard", "Model vs. market", "Whale watcher",
-                                           "Data and pipeline", "Ask the warehouse"]
+    assert [h.value for h in app.header] == [title]
+    return app
+
+
+@pytest.mark.parametrize("title", PAGES)
+def test_every_page_renders(monkeypatch, title):
+    monkeypatch.delenv("OLTP_URL", raising=False)
+    _open(monkeypatch, title)
+
+
+def test_the_board_filters(monkeypatch):
+    monkeypatch.delenv("OLTP_URL", raising=False)
+    app = _open(monkeypatch, "Edge board")
     labels = [m.label for m in app.metric]
-    assert "Disagreements shown" in labels and "Reconciliation checks passed" in labels
-    # the +EV tab shows its tiles once a +EV board is loaded, and says how to make one before that
-    assert "+EV sides" in labels or any("No +EV board" in i.value for i in app.info)
+    assert "Disagreements shown" in labels
     unflagged = int(next(m.value for m in app.metric if m.label == "Disagreements shown"))
     app.toggle[0].set_value(False).run()                                 # show the flagged rows too
     assert not app.exception
     everything = int(next(m.value for m in app.metric if m.label == "Disagreements shown"))
     assert everything > unflagged > 0
-    failed = next(m.value for m in app.metric if m.label == "Failed")
-    assert str(failed) == "0"
+
+
+def test_the_ev_page_shows_tiles_or_says_how_to_make_a_board(monkeypatch):
+    app = _open(monkeypatch, "+EV")
+    assert "+EV sides" in [m.label for m in app.metric] or any("No +EV board" in i.value for i in app.info)
+
+
+def test_the_pipeline_page_reports_no_failed_checks(monkeypatch):
+    app = _open(monkeypatch, "Data and pipeline")
+    assert "Reconciliation checks passed" in [m.label for m in app.metric]
+    assert str(next(m.value for m in app.metric if m.label == "Failed")) == "0"
 
 
 def _with_bet():
