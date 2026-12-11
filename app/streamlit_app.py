@@ -29,6 +29,12 @@ SIDES = ("over", "under")
 ALL_GAMES = "All games"
 TOP_PER_SIDE = 5  # how many of a market's overs, and of its unders, the edge board lists under the main table
 PICK_VIEWS = ("Most recent", "Biggest hits", "Biggest misses")
+EV_METHODS = {"sharp": "Pinnacle/Circa, same line", "sharp_shift": "Pinnacle/Circa, moved to this line",
+              "consensus": "Our other books", "sharp_shift+consensus": "Moved sharp line and our books (stricter)",
+              "none": "No fair price"}
+EV_KEY = ["board_id", "book", "gsis_id", "family", "line", "side"]  # one side of one contract on one board
+EV_HELP = ("Fair probability times the decimal price, minus 1: what one unit returns on average if the fair price is "
+           "right. +5% means 5 cents a dollar.")
 SAMPLE_PICKS = 10  # graded picks listed under the scorecard
 UNITS_HELP = ("A unit is one stake of the same size on every pick. A pick that loses costs 1 unit. A pick that wins "
               "pays what its price pays on 1 unit: 0.91 at -110, 1.20 at +120. So -2.00 means that one unit on every "
@@ -152,10 +158,11 @@ def top_sides(board: pd.DataFrame, disagreements: pd.DataFrame) -> None:
 
 def with_bet(contracts: pd.DataFrame) -> pd.DataFrame:
     """The board's rows with the two columns the tables print: the market's name and the bet as text."""
-    return contracts.assign(
-        market=contracts["family"].map(FAMILY),
-        bet=contracts["side"] + " " + contracts["line"].map("{:g}".format) + contracts["is_alt"].map(
-            {True: " (alt)", False: ""}))
+    # built row by row: on an empty frame, string + float Series arithmetic fails on Arrow-backed strings
+    bet = [f"{side} {line:g}{' (alt)' if pd.notna(alt) and bool(alt) else ''}"
+           for side, line, alt in zip(contracts["side"], contracts["line"], contracts["is_alt"])]
+    return contracts.assign(market=contracts["family"].map(FAMILY),
+                            bet=pd.Series(bet, index=contracts.index, dtype=object))
 
 
 def game_browser(contracts: pd.DataFrame, games: list[str], chosen: str) -> None:
@@ -228,17 +235,28 @@ def board_tab() -> None:
     if name.strip():
         disagreements = disagreements[disagreements["player"].str.contains(name.strip(), case=False, regex=False)]
     disagreements = with_bet(disagreements)
+    ev = ev_board()
+    if ev is not None:  # each contract's EV against the sharp books, for the side the model picked
+        disagreements = disagreements.merge(ev[[*EV_KEY, "ev_pct", "fair_price", "is_high_priority"]], on=EV_KEY,
+                                            how="left")
+    else:
+        disagreements = disagreements.assign(ev_pct=None, fair_price=None, is_high_priority=False)
+    high_priority(ev, board["board_id"].iloc[0])
     shown = disagreements[disagreements["is_unflagged"] | (not only_clean)]
     tiles = st.columns(4)
     tiles[0].metric("Disagreements shown", f"{len(shown):,}")
     tiles[1].metric("Largest edge", f"{shown['edge'].max():+.1%}" if len(shown) else "none")
     tiles[2].metric("Graded so far", f"{int(shown['result'].isin(['won', 'lost']).sum()):,}")
     tiles[3].metric("Tracked", f"{int(shown['is_tracked'].sum()):,}")
+    st.markdown("**Every disagreement**")
     columns = ["player", "position", "game", "wind_mph", "gust_mph", "precip_mm", "market", "bet", "price", "book",
-               "breakeven", "model_p_side", "edge", "model_yards", "flags", "result", "actual_yards", "clv",
-               "line_move_toward_pick"]
+               "breakeven", "model_p_side", "edge", "ev_pct", "fair_price", "is_high_priority", "model_yards", "flags",
+               "result", "actual_yards", "clv", "line_move_toward_pick"]
     st.dataframe(shown[columns], hide_index=True, use_container_width=True, column_config={
         **percent(["breakeven", "model_p_side", "edge", "clv"]),
+        "ev_pct": st.column_config.NumberColumn("EV vs sharp", format="%+.1f%%", help=EV_HELP),
+        "fair_price": st.column_config.NumberColumn("Fair price", format="%+d"),
+        "is_high_priority": st.column_config.CheckboxColumn("High priority"),
         "wind_mph": st.column_config.NumberColumn("Wind (mph)", format="%.1f",
                                                   help="Max sustained wind over the kickoff hour and the next two."),
         "gust_mph": st.column_config.NumberColumn("Gust (mph)", format="%.1f"),
@@ -270,6 +288,114 @@ def board_tab() -> None:
                            "warehouse build.")
     else:
         st.caption("Set OLTP_URL to track picks in the paper ledger from this page.")
+
+
+def ev_board() -> pd.DataFrame | None:
+    """The newest +EV board, or None before pipeline.ev has run (no OddsPapi key needed: our books' consensus)."""
+    frame = run_named("ev_board")
+    return None if frame is None or frame.empty else frame.assign(method_label=frame["method"].map(EV_METHODS))
+
+
+def ev_columns(extra: list[str] | None = None) -> dict:
+    return {**percent(["breakeven", "fair_p", "model_p_side"]),
+            "price": st.column_config.NumberColumn("Price", format="%+d"),
+            "fair_price": st.column_config.NumberColumn("Fair price", format="%+d",
+                                                        help="The fair probability as American odds."),
+            "breakeven": st.column_config.NumberColumn("Break-even", format="percent"),
+            "fair_p": st.column_config.NumberColumn("Fair", format="percent"),
+            "ev_pct": st.column_config.NumberColumn("EV", format="%+.1f%%", help=EV_HELP),
+            "model_p_side": st.column_config.NumberColumn("Model", format="percent",
+                                                          help="Our yards model's probability of this side."),
+            "method_label": st.column_config.TextColumn("Fair price from", width="medium"),
+            "fair_books": st.column_config.TextColumn("Books used"),
+            "is_high_priority": st.column_config.CheckboxColumn("High priority"),
+            "flags": st.column_config.TextColumn("Caution", width="medium"),
+            **(extra or {})}
+
+
+def high_priority(ev: pd.DataFrame | None, board_id: str) -> None:
+    """On the edge board: the sides that are +EV against the sharp books and that the model also favours."""
+    st.markdown("**High priority plays: +EV and the model agrees**")
+    if ev is None:
+        st.caption("No +EV board yet: `python -m pipeline.ev` prices each new edge board.")
+        return
+    if ev["board_id"].iloc[0] != board_id:
+        st.caption(f"The newest +EV board ({ev['board_id'].iloc[0]}) is not this edge board's, so it is not shown "
+                   "here: see the +EV tab.")
+        return
+    plays = with_bet(ev[ev["is_high_priority"]])
+    st.caption("A book's price beats the fair price from the sharp books by at least 3% (5% when moved from another "
+               "line or taken from our other books), and our yards model, on its own, also puts that side above its "
+               "break-even. Two independent reasons, so these come first. Still paper tracking: the model's overs "
+               "lost in the backtest, so an over here keeps its caution.")
+    if plays.empty:
+        st.caption("None on this board.")
+        return
+    columns = ["player", "game", "market", "bet", "book", "price", "fair_price", "ev_pct", "model_p_side",
+               "method_label", "flags", "result"]
+    st.dataframe(plays[columns], hide_index=True, use_container_width=True, column_config=ev_columns())
+
+
+def ev_tab() -> None:
+    ev = ev_board()
+    if ev is None:
+        st.info("No +EV board has been loaded yet. Each refresh run builds one right after the edge board "
+                "(`python -m ingest.oddspapi` then `python -m pipeline.ev`), and the next warehouse build loads it.")
+        return
+    priced = ev[ev["method"] != "none"]
+    sharp = ev["method"].str.startswith("sharp")
+    st.caption(f"+EV board {ev['board_id'].iloc[0]} · prices as of {ev['priced_utc'].max():%b %d, %H:%M} UTC. "
+               "Each side of each contract is priced against a fair probability: Pinnacle and Circa's price with "
+               "the vig removed (the strictest of four ways), moved to the book's line when theirs differs, or "
+               "else the median of our other books. A side is +EV when the price beats it by 3% (5% when moved "
+               "or from our books). Fair prices come from OddsPapi's free plan.")
+    tiles = st.columns(4)
+    tiles[0].metric("Sides with a fair price", f"{len(priced):,} of {len(ev):,}")
+    tiles[1].metric("Priced off the sharp books", f"{int(sharp.sum()):,}")
+    tiles[2].metric("+EV sides", f"{int(ev['is_plus_ev'].sum()):,}")
+    tiles[3].metric("High priority", f"{int(ev['is_high_priority'].sum()):,}",
+                    help="+EV, and our yards model also puts the side above its break-even.")
+    left, mid, right = st.columns([2, 2, 2])
+    only_plus = left.toggle("Only +EV sides", value=True)
+    min_ev = mid.slider("Minimum EV (%)", -10.0, 20.0, 0.0, 0.5,
+                        help="Applies to every side shown, +EV or not.")
+    methods = right.multiselect("Fair price from", [EV_METHODS[m] for m in EV_METHODS if m in set(ev["method"])],
+                                placeholder="Any source")
+    game_left, game_right, book_place = st.columns([2, 2, 2])
+    games = ev.sort_values("kickoff_utc")["game"].drop_duplicates().tolist()
+    game = game_left.selectbox("Game", [ALL_GAMES, *games], key="ev_game")
+    name = game_right.text_input("Player", placeholder="Any player: type part of a name", key="ev_player")
+    books = book_place.multiselect("Books", sorted(ev["book"].unique()), placeholder="All books", key="ev_books")
+    shown = ev[ev["is_plus_ev"] | (not only_plus)]
+    shown = shown[shown["ev_pct"].fillna(-1e9) >= min_ev] if min_ev > -10 else shown
+    if methods:
+        shown = shown[shown["method_label"].isin(methods)]
+    if game != ALL_GAMES:
+        shown = shown[shown["game"] == game]
+    if books:
+        shown = shown[shown["book"].isin(books)]
+    if name.strip():
+        shown = shown[shown["player"].str.contains(name.strip(), case=False, regex=False)]
+    shown = with_bet(shown)
+    columns = ["is_high_priority", "player", "position", "game", "market", "bet", "book", "price", "breakeven",
+               "fair_p", "fair_price", "ev_pct", "method_label", "fair_books", "model_p_side", "flags", "result",
+               "actual_yards"]
+    st.dataframe(shown[columns], hide_index=True, use_container_width=True, height=480, column_config=ev_columns(
+        {"actual_yards": st.column_config.NumberColumn("Yards", format="%.0f")}))
+    if ev["is_suspicious"].any():
+        st.caption(f"{int(ev['is_suspicious'].sum())} side(s) beat the fair price by more than 20%. That is almost "
+                   "always a stale or mismatched price, so they are left out of +EV.")
+    st.markdown("**How the +EV sides have done**")
+    st.caption("Each +EV side once, from the last board before its kickoff. Hit rate against the average break-even "
+               "of the prices: a side wins money over time only if it beats that. " + UNITS_HELP)
+    record = run_named("ev_record")
+    if record is None or record.empty:
+        st.caption("Nothing graded yet.")
+    else:
+        st.dataframe(record, hide_index=True, use_container_width=True, column_config={
+            **percent(["hit_rate", "avg_breakeven"]),
+            "avg_ev_pct": st.column_config.NumberColumn("Average EV", format="%+.1f%%"),
+            "units": st.column_config.NumberColumn("Units", format="%+.2f")})
 
 
 def pick_samples() -> None:
@@ -730,11 +856,17 @@ def ask_tab() -> None:
     name = st.selectbox("A question the warehouse already knows how to answer", queries.names(),
                         format_func=lambda n: n.replace("_", " ").capitalize())
     st.write(queries.question(name))
-    result = run_named(name)
-    if result is None:
-        st.info("This question needs a source that has not been collected yet.")
+    # a question runs only when asked for: some read gigabytes across clouds, and a tab renders on every page load
+    if st.button("Run this question", key="ask_run"):
+        st.session_state["asked_question"] = name
+    if st.session_state.get("asked_question") != name:
+        st.caption("Press the button to run it against the warehouse.")
     else:
-        st.dataframe(result, hide_index=True, use_container_width=True)
+        result = run_named(name)
+        if result is None:
+            st.info("This question needs a source that has not been collected yet.")
+        else:
+            st.dataframe(result, hide_index=True, use_container_width=True)
     with st.expander("The SQL"):
         st.code(queries.sql(name), language="sql")
     st.caption("Claude can ask these and write its own SQL through the MCP server: `python -m mcp_server.server`.")
@@ -743,8 +875,8 @@ def ask_tab() -> None:
 st.title("Market vs. Model")
 st.caption("Does a model built from public NFL stats price player and game outcomes as well as the market does, "
            "and where do the two disagree?")
-tabs = st.tabs(["Edge board", "Scorecard", "Model vs. market", "Whale watcher", "Data and pipeline",
+tabs = st.tabs(["Edge board", "+EV", "Scorecard", "Model vs. market", "Whale watcher", "Data and pipeline",
                 "Ask the warehouse"])
-for tab, render in zip(tabs, (board_tab, scorecard_tab, model_tab, whale_tab, pipeline_tab, ask_tab)):
+for tab, render in zip(tabs, (board_tab, ev_tab, scorecard_tab, model_tab, whale_tab, pipeline_tab, ask_tab)):
     with tab:
         render()

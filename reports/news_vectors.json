@@ -1,0 +1,501 @@
+{
+  "settings": [
+    {
+      "setting": "Target",
+      "value": "his yards minus his mean over his previous 4 games with a stat line (games that kicked off earlier); empty until he has that many",
+      "why_and_when": "set by the project owner"
+    },
+    {
+      "setting": "Role to train",
+      "value": "mean targets at least 3 (receiving) or mean carries at least 5 (rushing) over those same 4 games",
+      "why_and_when": "fixed in the code before any real data was read; about a quarter of a starter's usual load, so a backup or a quarterback's scrambles do not train the model"
+    },
+    {
+      "setting": "Words",
+      "value": "the space-separated words of each document, with the player's own name removed as in news_text, that are in the vocabulary of data/word_vectors/vectors.parquet; no two-word phrases and no 100-player cut",
+      "why_and_when": "fixed before any real data was read: a vector exists per word only, and the project owner defined the vocabulary as the vectors file"
+    },
+    {
+      "setting": "Word vectors",
+      "value": "100 numbers per word, trained by evaluation/word_vectors.py on NFL news published before 2025-09-01",
+      "why_and_when": "set by the project owner"
+    },
+    {
+      "setting": "Document vector",
+      "value": "the average of its words' vectors, each weighted by (1 + ln count in the document) times ln((1 + n) / (1 + df)) + 1, where df is the number of a family's training documents holding the word and n their number; a document with no vocabulary word has no vector and no prediction",
+      "why_and_when": "fixed before any real data was read; the same TF-IDF weight the word-count model uses, so a common word such as 'the' does not swamp the average and only the features differ between the two models. Document frequencies come from the training documents before 2025 (before 2024 for the strength choice), the rows the word-count model takes its vocabulary from"
+    },
+    {
+      "setting": "Learner",
+      "value": "ridge regression on the 100 numbers, each standardised on the training rows of every fit, one per family; strength chosen from [1.0, 3.0, 10.0, 30.0, 100.0, 300.0, 1000.0, 3000.0]",
+      "why_and_when": "the list is news_text's; chosen per family by the lowest squared error on 2024's training rows after fitting on earlier seasons, then frozen"
+    },
+    {
+      "setting": "Walk-forward",
+      "value": "every game from 2025 on is predicted by a model fitted on training rows of strictly earlier weeks; the document frequencies are fixed once from training rows before 2025, the standardisation and ridge are refitted each week",
+      "why_and_when": "set by the project owner"
+    }
+  ],
+  "strength_choice": {
+    "rec_yds": {
+      "alpha": 3000.0,
+      "fit_rows": 4750,
+      "validation_rows": 2373,
+      "validation_mse_of_zero": 1065.1361936367468,
+      "tried": [
+        {
+          "alpha": 1.0,
+          "validation_mse": 1074.044116952862
+        },
+        {
+          "alpha": 3.0,
+          "validation_mse": 1073.975479507656
+        },
+        {
+          "alpha": 10.0,
+          "validation_mse": 1073.7409965547083
+        },
+        {
+          "alpha": 30.0,
+          "validation_mse": 1073.1164563435625
+        },
+        {
+          "alpha": 100.0,
+          "validation_mse": 1071.3451007135072
+        },
+        {
+          "alpha": 300.0,
+          "validation_mse": 1068.274257998658
+        },
+        {
+          "alpha": 1000.0,
+          "validation_mse": 1064.4709931645573
+        },
+        {
+          "alpha": 3000.0,
+          "validation_mse": 1062.4103767061392
+        }
+      ]
+    },
+    "rush_yds": {
+      "alpha": 3000.0,
+      "fit_rows": 1994,
+      "validation_rows": 1031,
+      "validation_mse_of_zero": 1092.8176527643066,
+      "tried": [
+        {
+          "alpha": 1.0,
+          "validation_mse": 1136.9132268566366
+        },
+        {
+          "alpha": 3.0,
+          "validation_mse": 1136.3509812733582
+        },
+        {
+          "alpha": 10.0,
+          "validation_mse": 1134.500562606939
+        },
+        {
+          "alpha": 30.0,
+          "validation_mse": 1130.0165751126774
+        },
+        {
+          "alpha": 100.0,
+          "validation_mse": 1119.6993749881235
+        },
+        {
+          "alpha": 300.0,
+          "validation_mse": 1106.4797740018216
+        },
+        {
+          "alpha": 1000.0,
+          "validation_mse": 1094.245891615656
+        },
+        {
+          "alpha": 3000.0,
+          "validation_mse": 1088.7023328525645
+        }
+      ]
+    }
+  },
+  "coverage_player_games": [
+    {
+      "season": 2021,
+      "rows": 5573,
+      "document": 0,
+      "ambiguous name": 135,
+      "no passages": 5438,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.0
+    },
+    {
+      "season": 2022,
+      "rows": 5530,
+      "document": 4999,
+      "ambiguous name": 142,
+      "no passages": 389,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9039783001808318
+    },
+    {
+      "season": 2023,
+      "rows": 5547,
+      "document": 4995,
+      "ambiguous name": 111,
+      "no passages": 441,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9004867495943754
+    },
+    {
+      "season": 2024,
+      "rows": 5485,
+      "document": 4908,
+      "ambiguous name": 105,
+      "no passages": 472,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.8948040109389244
+    },
+    {
+      "season": 2025,
+      "rows": 5621,
+      "document": 5119,
+      "ambiguous name": 103,
+      "no passages": 399,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9106920476783491
+    },
+    {
+      "season": 2026,
+      "rows": 3900,
+      "document": 3531,
+      "ambiguous name": 68,
+      "no passages": 301,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9053846153846153
+    }
+  ],
+  "coverage_markets": [
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "rows": 8871,
+      "document": 8561,
+      "ambiguous name": 155,
+      "no passages": 155,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9650546725284636
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "rows": 20638,
+      "document": 19673,
+      "ambiguous name": 374,
+      "no passages": 591,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9532415931776335
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "rows": 4373,
+      "document": 4195,
+      "ambiguous name": 168,
+      "no passages": 10,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9592956780242397
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "rows": 9947,
+      "document": 9639,
+      "ambiguous name": 187,
+      "no passages": 121,
+      "player-game not in player_games": 0,
+      "share_with_document": 0.9690358902181563
+    }
+  ],
+  "player_games_without_vector": 0,
+  "markets_without_vector": 0,
+  "signal_rows": 42068,
+  "training_rows": [
+    {
+      "season": 2022,
+      "rec_yds": 2320,
+      "rush_yds": 974
+    },
+    {
+      "season": 2023,
+      "rec_yds": 2430,
+      "rush_yds": 1020
+    },
+    {
+      "season": 2024,
+      "rec_yds": 2373,
+      "rush_yds": 1031
+    },
+    {
+      "season": 2025,
+      "rec_yds": 2314,
+      "rush_yds": 1023
+    },
+    {
+      "season": 2026,
+      "rec_yds": 1592,
+      "rush_yds": 686
+    }
+  ],
+  "skill": [
+    {
+      "family": "rec_yds",
+      "scope": "all eligible player-games",
+      "rows": 3906,
+      "games": 478,
+      "correlation": {
+        "value": 0.0329,
+        "ci95": [
+          0.0016,
+          0.062
+        ]
+      },
+      "correlation_within_week": {
+        "value": 0.0332,
+        "ci95": [
+          0.0026,
+          0.0625
+        ]
+      },
+      "mean_predicted": -2.31,
+      "mean_actual": -2.89,
+      "mse": 1046.8,
+      "mse_of_zero": 1055.0,
+      "mse_minus_zero": {
+        "change": -8.23,
+        "ci95": [
+          -13.78,
+          -2.41
+        ]
+      }
+    },
+    {
+      "family": "rec_yds",
+      "scope": "with a market in this family",
+      "rows": 2913,
+      "games": 397,
+      "correlation": {
+        "value": 0.0333,
+        "ci95": [
+          0.0006,
+          0.0658
+        ]
+      },
+      "correlation_within_week": {
+        "value": 0.0324,
+        "ci95": [
+          -0.0007,
+          0.0649
+        ]
+      },
+      "mean_predicted": -2.24,
+      "mean_actual": -1.96,
+      "mse": 1101.4,
+      "mse_of_zero": 1105.7,
+      "mse_minus_zero": {
+        "change": -4.27,
+        "ci95": [
+          -10.71,
+          2.21
+        ]
+      }
+    },
+    {
+      "family": "rush_yds",
+      "scope": "all eligible player-games",
+      "rows": 1709,
+      "games": 478,
+      "correlation": {
+        "value": 0.0526,
+        "ci95": [
+          0.0142,
+          0.0982
+        ]
+      },
+      "correlation_within_week": {
+        "value": 0.0543,
+        "ci95": [
+          0.016,
+          0.0958
+        ]
+      },
+      "mean_predicted": -3.34,
+      "mean_actual": -2.7,
+      "mse": 1158.7,
+      "mse_of_zero": 1168.4,
+      "mse_minus_zero": {
+        "change": -9.76,
+        "ci95": [
+          -21.54,
+          2.12
+        ]
+      }
+    },
+    {
+      "family": "rush_yds",
+      "scope": "with a market in this family",
+      "rows": 1256,
+      "games": 392,
+      "correlation": {
+        "value": 0.0478,
+        "ci95": [
+          0.0001,
+          0.1018
+        ]
+      },
+      "correlation_within_week": {
+        "value": 0.0499,
+        "ci95": [
+          0.0038,
+          0.0999
+        ]
+      },
+      "mean_predicted": -3.2,
+      "mean_actual": -1.33,
+      "mse": 1222.5,
+      "mse_of_zero": 1223.2,
+      "mse_minus_zero": {
+        "change": -0.63,
+        "ci95": [
+          -14.89,
+          13.83
+        ]
+      }
+    }
+  ],
+  "word_count_model_skill": [
+    {
+      "family": "rec_yds",
+      "scope": "all eligible player-games",
+      "rows": 3906,
+      "games": 478,
+      "correlation": {
+        "value": 0.049,
+        "ci95": [
+          0.0187,
+          0.0783
+        ]
+      },
+      "correlation_within_week": {
+        "value": 0.0526,
+        "ci95": [
+          0.0222,
+          0.0817
+        ]
+      },
+      "mean_predicted": -2.36,
+      "mean_actual": -2.89,
+      "mse": 1044.7,
+      "mse_of_zero": 1055.0,
+      "mse_minus_zero": {
+        "change": -10.26,
+        "ci95": [
+          -15.56,
+          -5.06
+        ]
+      }
+    },
+    {
+      "family": "rec_yds",
+      "scope": "with a market in this family",
+      "rows": 2913,
+      "games": 397,
+      "correlation": {
+        "value": 0.0475,
+        "ci95": [
+          0.0135,
+          0.0826
+        ]
+      },
+      "correlation_within_week": {
+        "value": 0.05,
+        "ci95": [
+          0.0161,
+          0.0843
+        ]
+      },
+      "mean_predicted": -2.35,
+      "mean_actual": -1.96,
+      "mse": 1099.8,
+      "mse_of_zero": 1105.7,
+      "mse_minus_zero": {
+        "change": -5.88,
+        "ci95": [
+          -11.68,
+          0.13
+        ]
+      }
+    },
+    {
+      "family": "rush_yds",
+      "scope": "all eligible player-games",
+      "rows": 1709,
+      "games": 478,
+      "correlation": {
+        "value": 0.0948,
+        "ci95": [
+          0.051,
+          0.1409
+        ]
+      },
+      "correlation_within_week": {
+        "value": 0.1049,
+        "ci95": [
+          0.0609,
+          0.1505
+        ]
+      },
+      "mean_predicted": -2.88,
+      "mean_actual": -2.7,
+      "mse": 1151.4,
+      "mse_of_zero": 1168.4,
+      "mse_minus_zero": {
+        "change": -17.07,
+        "ci95": [
+          -27.91,
+          -5.44
+        ]
+      }
+    },
+    {
+      "family": "rush_yds",
+      "scope": "with a market in this family",
+      "rows": 1256,
+      "games": 392,
+      "correlation": {
+        "value": 0.0859,
+        "ci95": [
+          0.0289,
+          0.1412
+        ]
+      },
+      "correlation_within_week": {
+        "value": 0.0938,
+        "ci95": [
+          0.0369,
+          0.149
+        ]
+      },
+      "mean_predicted": -2.78,
+      "mean_actual": -1.33,
+      "mse": 1214.8,
+      "mse_of_zero": 1223.2,
+      "mse_minus_zero": {
+        "change": -8.38,
+        "ci95": [
+          -21.99,
+          4.54
+        ]
+      }
+    }
+  ]
+}

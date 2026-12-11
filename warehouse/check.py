@@ -8,7 +8,7 @@ Seven kinds of check, in the order the data moves:
   oltp     the operational store against RAW (every quote and pick made it across)
   load     stage files against RAW (what is staged is what the warehouse holds)
   stream   the live streams' parts against RAW (Snowflake's load skipped no row)
-  feeds    the full firehose against Jetstream, hour by hour (two feeds of one network agree)
+  feeds    the full firehose against Jetstream, hour by hour, latest decode only (two feeds of one network agree)
   model    RAW against the star schema (no row lost or doubled by a join, keys are keys)
   python   the SQL build against the pandas pipeline (two implementations, one answer)
 
@@ -35,23 +35,30 @@ GOLD = REPO_ROOT / "data" / "gold"
 TOLERANCE = 1e-9
 # raw table -> a column whose total must survive the load
 TOTALS = {"kalshi_candles": "volume", "nfl_player_stats": "receiving_yards", "kalshi_markets": "threshold",
-          "nfl_games": "total", "odds_quotes": "line", "board_picks": "edge", "kickoff_weather": "precip_mm"}
+          "nfl_games": "total", "odds_quotes": "line", "board_picks": "edge", "kickoff_weather": "precip_mm",
+          "ev_quotes": "price"}
 # mart table -> the columns that identify one row (its grain)
 GRAINS = {"mart.dim_team": ["team_key"], "mart.dim_date": ["date_key"], "mart.dim_game": ["game_key"],
           "mart.dim_player": ["player_key"], "mart.dim_market": ["market_key"],
           "mart.fact_player_game": ["gsis_id", "game_id"], "mart.fact_market_price": ["market_key", "period_end_utc"],
-          "mart.fact_market_snapshot": ["market_key"]}
+          "mart.fact_market_snapshot": ["market_key"],
+          "mart.fact_ev_quote": ["board_id", "book", "gsis_id", "family", "line", "side"]}
 # (fact, its total, raw table, the same total there): joins must neither drop nor double rows
 CONSERVED = [("mart.fact_market_price", "volume", "raw.kalshi_candles", "volume"),
              ("mart.fact_player_game", "receiving_yards", "raw.nfl_player_stats", "receiving_yards"),
              ("mart.fact_player_game", "rushing_yards", "raw.nfl_player_stats", "rushing_yards"),
              ("mart.dim_market", "threshold", "raw.kalshi_markets", "threshold"),
-             ("mart.dim_game", "total_points", "raw.nfl_games", "total")]
+             ("mart.dim_game", "total_points", "raw.nfl_games", "total"),
+             ("mart.fact_ev_quote", "price", "raw.ev_quotes", "price")]
 # a fact that also holds rows from another source: compare only the rows that came from the raw table
 FROM_RAW_ONLY = {"mart.dim_market": "source = 'backfill'"}  # the rest are markets only the live capture saw
 MAX_UNKNOWN_PLAYER_SHARE = 0.005  # stat lines whose player never appears on a weekly roster
-# the raw tables Snowflake's 30-minute task copies from the bucket (sql/snowflake/stream_ingest.sql)
-STREAM_TABLES = ("stream_bluesky_nfl", "stream_kalshi_quotes", "stream_kalshi_trades", "stream_bluesky_feed_hourly")
+# the raw tables Snowflake's 30-minute tasks copy from the bucket (sql/snowflake/stream_ingest.sql and
+# collector_ingest.sql). Every one is loaded with ON_ERROR = CONTINUE, so every one is checked for skipped rows.
+STREAM_TABLES = ("stream_bluesky_nfl", "stream_kalshi_quotes", "stream_kalshi_market_details",
+                 "stream_kalshi_trades", "stream_bluesky_feed_hourly", "stream_kalshi_trades_history",
+                 "stream_polymarket_trades", "stream_polymarket_fills", "stream_polymarket_events",
+                 "stream_polymarket_markets", "stream_polymarket_books", "stream_gdelt_nfl")
 LOAD_HISTORY_DAYS = 13  # Snowflake keeps 14 days of load history and rejects a start older than that
 # The NFL-post load skipped rows until it was repaired at this time (issue #27). Those rows were restored, so
 # the history before it is not counted again.
@@ -148,9 +155,26 @@ def stream_checks(wh: Warehouse, checks: Checks) -> None:
                    0, int(history["skipped"]))
 
 
+def latest_decodes(records: list[dict]) -> tuple[list[dict], int]:
+    """The rows of the latest decode of each feed and hour, and how many rows carry no decode time.
+
+    Redecoding an hour rewrites its file with new contents, so Snowflake's COPY loads it again and the table
+    holds the hour once per decode. A decode is told by its decoded_at (every row of one decode shares it; the
+    run id alone is not enough, since a retried Cloud Run task keeps its execution's id). Rows loaded before
+    rows carried a decode time cannot be placed in a decode, so they are left out and counted."""
+    dated = [r for r in records if not pd.isna(r.get("decoded_at"))]
+    latest = {}
+    for r in dated:
+        key = (r["feed"], r["hour_utc"])
+        latest[key] = max(latest.get(key, r["decoded_at"]), r["decoded_at"])
+    kept = [r for r in dated if r["decoded_at"] == latest[(r["feed"], r["hour_utc"])]]
+    return kept, len(records) - len(dated)
+
+
 def feed_checks(wh: Warehouse, checks: Checks) -> None:
     """The full firehose against Jetstream: the same posts, likes and reposts in every hour both feeds
-    received whole. stream/firehose_decode.py counts both feeds; this reads its hourly table."""
+    received whole. stream/firehose_decode.py counts both feeds; this reads its hourly table, latest decode
+    of each feed and hour only."""
     from stream.firehose_decode import FEED_COLLECTIONS, compare_feeds  # stdlib only, no cloud client
     name = "Bluesky posts, likes and reposts: full firehose = Jetstream, hour by hour"
     if wh.target != "snowflake":
@@ -159,22 +183,39 @@ def feed_checks(wh: Warehouse, checks: Checks) -> None:
     if "stream_bluesky_feed_hourly" not in tables(wh, "raw"):
         checks.skip("feeds", name, "raw.stream_bluesky_feed_hourly is not in this warehouse")
         return
+    found = wh.query("SELECT column_name FROM information_schema.columns WHERE LOWER(table_schema) = 'raw' "
+                     "AND LOWER(table_name) = 'stream_bluesky_feed_hourly'")
+    if "decoded_at" not in set(found["column_name"].str.lower()):
+        checks.skip("feeds", name, "raw.stream_bluesky_feed_hourly has no decoded_at column yet: run its "
+                    "ALTER TABLEs in sql/snowflake/stream_ingest.sql")
+        return
     listed = ", ".join(f"'{c}'" for c in FEED_COLLECTIONS)
-    rows = wh.query("SELECT DISTINCT feed, hour_utc, event_type, collection, action, events, complete "
-                    "FROM raw.stream_bluesky_feed_hourly "
+    # DISTINCT drops only a file loaded twice with the same contents; latest_decodes drops earlier decodes
+    rows = wh.query("SELECT DISTINCT feed, hour_utc, event_type, collection, action, events, complete, run_id, "
+                    "decoded_at FROM raw.stream_bluesky_feed_hourly "
                     f"WHERE event_type = 'commit' AND collection IN ({listed})")
     records = [dict(r, hour_utc=pd.Timestamp(r["hour_utc"]).strftime("%Y-%m-%dT%H")) for r in rows.to_dict("records")]
-    result = compare_feeds(records)
+    kept, undated = latest_decodes(records)
+    superseded = len(records) - len(kept) - undated
+    log.info("feeds: %d rows read, %d of earlier decodes and %d with no decode time left out, %d compared",
+             len(records), superseded, undated, len(kept))
+    undated_note = (f"{undated:,} rows with no decode time (loaded before rows carried one) were left out: "
+                    "decode those hours again with --force") if undated else ""
+    result = compare_feeds(kept)
     if not result["hours"]:
-        checks.skip("feeds", name, "no hour was received whole by both feeds yet")
+        checks.skip("feeds", name, "no hour was received whole by both feeds yet"
+                    + (f"; {undated_note}" if undated_note else ""))
         return
     worst = result["worst"]
     note = (f"{len(result['hours'])} hours from {result['hours'][0]} to {result['hours'][-1]} UTC, "
-            f"{len(result['cells'])} hour, collection and action cells; each may differ by "
-            f"{result['tolerance']:.0%} or {result['min_abs']} events, whichever is more")
+            f"{len(result['cells'])} hour, collection and action cells, latest decode of each hour only "
+            f"({superseded:,} rows of earlier decodes left out); each may differ by "
+            f"{result['tolerance']:.0%} or {result['min_abs']} events, whichever is more (an unmeasured guess)")
     if worst and worst["share"] is not None:
         note += (f"; the largest gap was {worst['diff']:+,} {worst['collection'].rsplit('.', 1)[-1]} "
                  f"{worst['action']}s in {worst['hour_utc']} ({worst['share']:+.2%})")
+    if undated_note:
+        note += f"; {undated_note}"
     checks.add("feeds", name, result["jetstream"], result["firehose"], result["passed"], note)
 
 
@@ -187,6 +228,9 @@ def model_checks(wh: Warehouse, checks: Checks) -> None:
                               f"GROUP BY {', '.join(grain)} HAVING COUNT(*) > 1) d")
             checks.add("model", f"{table}: one row per {' x '.join(grain)}", 0, int(extra))
     for fact, column, raw, raw_column in CONSERVED:
+        if fact not in marts:  # an optional source not collected yet (its SQL file skipped itself)
+            checks.skip("model", f"{fact} keeps every row of {raw}", f"{raw} has not been loaded yet")
+            continue
         where = f" WHERE {FROM_RAW_ONLY[fact]}" if fact in FROM_RAW_ONLY else ""
         for label, expr, raw_expr in (("rows", "COUNT(*)", "COUNT(*)"),
                                       (f"total {column}", f"SUM({column})", f"SUM({raw_column})")):

@@ -37,6 +37,8 @@ except ImportError:  # mcp 1.x, where the same class was called FastMCP
 
 MAX_ROWS = 500
 SCHEMAS = ("mart", "stg", "raw")
+# external tables over the bucket: Snowflake reads their files across clouds, about $0.12 a GB
+EXTERNAL_TABLES = ("bluesky_firehose", "gdelt_news")
 INSTRUCTIONS = """This server answers questions about an NFL project that compares a public-stats model with
 prediction-market and sportsbook prices. Start with list_tables to see the star schema and what one row of each
 table means, and list_questions for analyses that are already written and checked. Use run_sql for anything else.
@@ -81,7 +83,19 @@ def read_only_select(sql: str) -> str:
         if table.db.lower() not in SCHEMAS and table.db.lower() != "information_schema":
             raise ValueError(f"Table {table.sql()} is outside the warehouse. Use a schema-qualified name in "
                              f"{', '.join(SCHEMAS)}, for example mart.fact_market_snapshot.")
+        if table.name.lower() in EXTERNAL_TABLES and not filters_day_and_hour(tree):
+            raise ValueError(f"{table.sql()} is read in place from cloud storage and every byte read is paid "
+                             "for. Filter it on both dt and hr, for example WHERE dt = '2026-12-08' AND hr = '18'.")
     return sql.strip().rstrip(";")
+
+
+def filters_day_and_hour(tree: exp.Expression) -> bool:
+    """Does the statement compare both dt and hr to something in a WHERE clause? The two partition columns of
+    the external tables: without both, Snowflake reads every file of the stream."""
+    compared = {column.name.lower() for where in tree.find_all(exp.Where)
+                for condition in where.find_all(exp.EQ, exp.In, exp.Between, exp.GTE, exp.LTE, exp.GT, exp.LT)
+                for column in condition.find_all(exp.Column)}
+    return {"dt", "hr"} <= compared
 
 
 def builder_comment(table: str) -> str:

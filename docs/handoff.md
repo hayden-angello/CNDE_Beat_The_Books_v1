@@ -90,12 +90,12 @@ anything longer into a script in the repo, then run that.
 | Piece | What it does | Check it |
 |---|---|---|
 | `mvm-capture` (Cloud Run service, always on) | Full Bluesky stream + Kalshi quotes every 15 s for 32 per-game NFL series (since Dec 7 also each market's result, asked once an hour) + every Kalshi trade on every market (the public trade tape, read every 2 s; since Dec 3) → `gs://cnde-btb-127429465661/landing/`; scores the tone of NFL posts | `bash cloud/deploy.sh capture-status`; `python3 -m stream.profile gs://cnde-btb-127429465661/landing` |
-| `mvm-firehose` (Cloud Run service, always on, since Dec 4) | Bluesky's raw firehose (the relay's CBOR stream, several times Jetstream's bytes), landed untouched for volume → `landing/bluesky_firehose/`. Nothing downstream parses it; `stream.profile` counts it from the manifests. | `bash cloud/deploy.sh status` (files today) |
-| `mvm-news` (Cloud Run service, always on, since Dec 8) | GDELT's Web News NGrams feed as published (one row for every word of every online news article, about 65 GB of raw JSON a day) → `landing/gdelt_news/`, and its rows from NFL articles → `landing/gdelt_nfl/`. Not loaded into Snowflake yet. | `bash cloud/deploy.sh status` (files today); `gcloud run services logs read mvm-news --region us-east1 --limit 5` |
-| `mvm-polymarket` (Cloud Run service, always on, since Dec 8) | Polymarket's NFL events, markets and order books every 5 minutes, and every trade on every Polymarket market as two tapes (one row a trade, one row a wallet in it) → `landing/polymarket_events/`, `polymarket_markets/`, `polymarket_books/`, `polymarket_trades/`, `polymarket_fills/`, about 23 GB of raw JSON a day. Each tape's place is saved in `landing/_state/`, so a restart reads on from it. Not loaded into Snowflake yet. | `bash cloud/deploy.sh status`; `gcloud run services logs read mvm-polymarket --region us-east1 --limit 8` (one rate line a stream a minute) |
-| `mvm-news-history`, `mvm-news-whole` and `mvm-kalshi-history` (Cloud Run jobs, one-time, started Dec 8) | `mvm-news-whole`: GDELT's whole files from 1 September 2026 → `landing/gdelt_news/` (`bash cloud/deploy.sh news-whole`). The NFL rows of GDELT's files back to June 2025 → `landing/gdelt_nfl/`; every past trade of the three Kalshi series the model prices, for markets closed since August 2025 → `landing/kalshi_trades_history/`. A rerun of either goes on from what has landed (`bash cloud/deploy.sh news-history`, `bash cloud/deploy.sh kalshi-history`). | Cloud Run → Jobs → Executions; the Kalshi job logs a summary line per series when it ends |
-| Snowflake tasks | Load the four stream tables (NFL posts, Kalshi quotes, every Kalshi trade, and each quoted market's details since Dec 6) every 30 min; refresh the full-stream external table hourly | Snowsight → `MARKET_VS_MODEL.RAW` → Tasks |
-| `mvm-refresh` (Cloud Run job) + 4 Cloud Scheduler timers | Board Thu/Sun 9:00; closing prices before kickoffs; Kalshi + Silver/Gold + grading Tue/Fri 6:00 (Chicago time). Every mode also pulls the kickoff forecast from Open-Meteo (since Dec 5; a failed pull keeps the previous file). Rebuilds Snowflake and its checks every run. | Cloud Run → Jobs → mvm-refresh → Executions; or `gcloud logging read 'resource.labels.job_name=mvm-refresh' --freshness 2h --limit 20 --format='value(textPayload)'` |
+| `mvm-firehose` (Cloud Run service, always on, since Dec 4) | Bluesky's raw firehose (the relay's CBOR stream, several times Jetstream's bytes), landed untouched for volume → `landing/bluesky_firehose/`. The job `mvm-firehose-decode` (`stream/firehose_decode.py`, run by hand) decodes it and counts it by hour beside Jetstream; nothing else reads it. `stream.profile` counts it from the manifests. | `bash cloud/deploy.sh status` (files today) |
+| `mvm-news` (Cloud Run service, always on, since Dec 8) | GDELT's Web News NGrams feed as published (one row for every word of every online news article, about 65 GB of raw JSON a day) → `landing/gdelt_news/`, and its rows from NFL articles → `landing/gdelt_nfl/`. Loaded into Snowflake `RAW` every 30 minutes (`sql/snowflake/collector_ingest.sql`); nothing in Silver or Gold reads it yet. | `bash cloud/deploy.sh status` (files today); `gcloud run services logs read mvm-news --region us-east1 --limit 5` |
+| `mvm-polymarket` (Cloud Run service, always on, since Dec 8) | Polymarket's NFL events, markets and order books every 5 minutes, and every trade on every Polymarket market as two tapes (one row a trade, one row a wallet in it) → `landing/polymarket_events/`, `polymarket_markets/`, `polymarket_books/`, `polymarket_trades/`, `polymarket_fills/`, about 23 GB of raw JSON a day. Each tape's place is saved in `landing/_state/`, so a restart reads on from it. Loaded into Snowflake `RAW` every 30 minutes (`sql/snowflake/collector_ingest.sql`); nothing in Silver or Gold reads it yet. | `bash cloud/deploy.sh status`; `gcloud run services logs read mvm-polymarket --region us-east1 --limit 8` (one rate line a stream a minute) |
+| `mvm-news-history` (Cloud Run job; first run finished Dec 9; a second run for 2020 to May 2025 started Dec 9, 05:10 UTC, 32 tasks), `mvm-news-whole` (one-time, finished Dec 9, 16 tasks) and `mvm-kalshi-history` (one-time, started Dec 8) | `mvm-news-whole`: GDELT's whole files from 1 September 2026 → `landing/gdelt_news/` (`bash cloud/deploy.sh news-whole`). The NFL rows of GDELT's files back to June 2025, and from Dec 9 back to January 2020 → `landing/gdelt_nfl/`; every past trade of the three Kalshi series the model prices, for markets closed since August 2025 → `landing/kalshi_trades_history/`. A rerun of either goes on from what has landed (`bash cloud/deploy.sh news-history`, `bash cloud/deploy.sh kalshi-history`). | Cloud Run → Jobs → Executions; the Kalshi job logs a summary line per series when it ends |
+| Snowflake tasks (five) | Every 30 min: load the four capture tables (NFL posts, Kalshi quotes, every Kalshi trade, each quoted market's details), the Kalshi trade history and five Polymarket tables, and the GDELT NFL rows. Hourly: refresh the two external tables (the full Bluesky stream, GDELT's whole feed) | Snowsight → `MARKET_VS_MODEL.RAW` → Tasks |
+| `mvm-refresh` (Cloud Run job) + 4 Cloud Scheduler timers | Board Thu/Sun 9:00; closing prices before kickoffs; Kalshi + Silver/Gold + grading Tue/Fri 6:00 (Chicago time). Board and close runs then price the new board against Pinnacle and Circa (OddsPapi's free plan, `oddspapi-key` secret) for the +EV board (`pipeline/ev.py`). Every mode also pulls the kickoff forecast from Open-Meteo (since Dec 5; a failed pull keeps the previous file). Rebuilds Snowflake and its checks every run. | Cloud Run → Jobs → mvm-refresh → Executions; or `gcloud logging read 'resource.labels.job_name=mvm-refresh' --freshness 2h --limit 20 --format='value(textPayload)'` |
 | `mvm-oltp` (Cloud SQL Postgres) | The operational store (boards, quotes, tracked picks) | `bash cloud/cloudsql_up.sh` is safe to rerun |
 | `mvm-app` (Cloud Run, private) | Dashboard on Snowflake | `gcloud run services proxy mvm-app --region us-east1 --port 8080`, then Web Preview → 8080 |
 
@@ -156,10 +156,11 @@ reads and writes it. For local work you can download it with
 - **Full-stream queries in Snowflake cost cloud egress** (~$0.12/GB). Always filter `BLUESKY_FIREHOSE` by
   `DT` and `HR`.
   - The dashboard question "Firehose volume" (`sql/analysis/firehose_volume.sql`) reads one fixed day: about
-    a minute and about $0.70 on every uncached click.
+    a minute and about $0.70 a run. Since Dec 9 the Ask tab runs a question only when its button is pressed.
 - **Two things are called "firehose".** The Snowflake table `RAW.BLUESKY_FIREHOSE` reads the Jetstream stream
   in `landing/bluesky/` (JSON). The raw relay firehose that `mvm-firehose` lands in `landing/bluesky_firehose/`
-  (CBOR) is not in Snowflake and nothing parses it.
+  (CBOR) is not in Snowflake; only the decode job reads it, and its hourly counts go to
+  `RAW.STREAM_BLUESKY_FEED_HOURLY`.
   - The raw firehose re-reads its open part after a dropped connection: 8 times in its first 14.5 hours, so at
     most about 0.6% of its bytes are repeats.
 - **The stream loads skip a row that fails to parse** (`ON_ERROR = CONTINUE`), without a word. Check a stream
@@ -860,7 +861,7 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     303 Kalshi quotes a second with no failure line.
 
 - **Dec 8 (Alex + Alex's Claude): the raw firehose is decoded and counted beside Jetstream (branch
-  `claude/charming-carson-m3lfo0`, PR open, not merged, not deployed).**
+  `claude/charming-carson-m3lfo0`, merged as #56 on Dec 9; the job `mvm-firehose-decode` has run from the branch).**
   - `stream/firehose_decode.py`: decodes each landed `.frames.gz` part (DAG-CBOR messages, the CAR file in each
     `#commit`) and counts, per UTC hour, operations by collection and action plus `#identity`, `#account` and
     `#sync`, each with events, bytes and distinct accounts. Jetstream's parts are counted the same way.
@@ -870,13 +871,15 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - **The unit of work is one feed-hour, not one input part.** That keeps repeats (firehose by `seq`,
     Jetstream by account, rev, collection, rkey and operation) and distinct accounts exact. An hour reads its
     own folder plus the neighbouring parts that reach into it, and keeps events by their own timestamp. Reruns
-    skip any hour whose output manifest exists (`--force` redoes it). Every part read inside its own hour is
+    skip any hour whose output manifest says it is complete and decode an incomplete hour again, since its late
+    parts may have landed since (`--force` redoes complete hours too). Every part read inside its own hour is
     checked against its landing manifest (messages and bytes).
   - **Commits are put in the hour of their revision** (`rev`, a TID stamped by the account's host when the
     commit was made), which both feeds carry, so a commit lands in the same hour in both. Jetstream's
     `time_us` is when Jetstream processed the event: on Dec 5 it stalled 13:24-13:30 and 13:39-13:40, then
-    stamped the backlog with the catch-up minute (129,294 events in 13:30 against ~21,500 a minute), so its
-    own clock cannot be compared minute by minute or even hour by hour. Events with no revision
+    stamped the backlog with the catch-up minute, so its own clock cannot be compared minute by minute or even
+    hour by hour. (No code in the repo reproduces the per-minute figures from that day; the fixture
+    `test_jetstream_stalling_and_catching_up_changes_no_hour` models the stall.) Events with no revision
     (`#identity`, `#account`) go by each feed's time.
   - An hour is `complete` when every one of its minutes holds at least half the hour's median minute, and
     its parts were still receiving 15 minutes past the hour (late arrivals). A minute with nothing received
@@ -885,18 +888,34 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
   - Output goes to `gs://BUCKET/derived/` (not `landing/`, so `stream.profile` counts nothing twice): one
     `.jsonl.gz` and one manifest per feed-hour. Counts only: no account IDs, no text.
   - **Tests use synthetic parts** built in the real wire format with made-up accounts
-    (`tests/test_firehose_decode.py`, 34 tests, stdlib and pytest only). A real part would put Bluesky account
-    IDs in the repo.
+    (`tests/test_firehose_decode.py`, 46 tests, stdlib, pandas and pytest). A real part would put Bluesky
+    account IDs in the repo.
   - `cloud/deploy.sh decode-firehose FIRST [LAST] [HOURS]` deploys and runs `mvm-firehose-decode` as its own
     job (`DECODE_TASKS`, default 8), then summarizes. It does not touch `mvm-capture` or `mvm-firehose`.
     `teardown` deletes it.
   - `sql/snowflake/stream_ingest.sql`: new `DERIVED_STAGE`, `STREAM_BLUESKY_FEED_HOURLY` and a fifth COPY in
-    `LOAD_STREAMS()`. These need running as `MVM_LOADER`: the CREATE STAGE, the CREATE TABLE and the CREATE OR
-    REPLACE PROCEDURE.
+    `LOAD_STREAMS()`. These need running as `MVM_LOADER`: the CREATE STAGE, the CREATE TABLE, the two ALTER
+    TABLEs (`RUN_ID`, `DECODED_AT`) and the CREATE OR REPLACE PROCEDURE.
   - `warehouse/check.py`: a new `feeds` check (firehose = Jetstream posts, likes and reposts in every hour
     compared; each cell may differ by 1% or 10 events) and a load check for the new table. Both are skipped
     until the table exists, so the Snowflake run reads 76 passed, 2 skipped; 78 passed once it is loaded.
-    The 1% is a starting guess: set it from the first measured day before relying on it.
+    The 1% and the 10 events are unmeasured: no decoded day has been looked at yet. Set them from the first
+    measured day before relying on the check.
+  - **Review fixes (branch `fix/firehose-decode-review`).** (1) Decoding an hour again rewrites its file with
+    new contents, and COPY loads a changed file again, so the table can hold an hour twice. Every row now
+    carries `run_id` and `decoded_at`, and the `feeds` check compares only the latest `decoded_at` of each feed
+    and hour (the run id alone is not enough: a retried Cloud Run task keeps its execution's id). Rows with no
+    `decoded_at`, loaded before this fix, are left out and the check's note counts them; decode those hours
+    again with `--force`. The rows file is gzipped with no timestamp. (2) Incomplete hours are decoded again
+    on a rerun (above). (3) An event with fields of the wrong shape (a text CAR, `ops` that is not a list, an
+    account that is not text, a Jetstream `commit` that is not an object) is counted as `undecodable`, with
+    the first five reasons in the manifest's `undecodable_examples`, and the hour goes on. (4) An event in an
+    hour's own parts that belongs to an hour that does not read those parts (a revision clock hours off, or
+    an event of the previous hour in a part opened after :15) is counted as `out_of_window` in the manifest,
+    the run summary, the log and the report; before, it was dropped without a count. (5) The firehose stat
+    `seqs_in_span_not_seen` is not a count of lost messages: commits are kept by revision, not relay order,
+    so the hour's sequence span also covers the neighbouring hours' messages. It is not used for
+    completeness or in the comparison. (6) Local paths are matched with `/` on Windows too.
   - **Staged rollout, numbers shown after each stage:** (1) one downloaded part locally:
     `python -m stream.firehose_decode part <file>.frames.gz`; (2) one hour on one task:
     `DECODE_TASKS=1 bash cloud/deploy.sh decode-firehose 2026-12-05 2026-12-05 13`; (3) one full day on 8-16
@@ -914,3 +933,355 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
       (+0.039%). Jetstream is never the higher one; its biggest shortfall is new posts (0.19%), unexplained.
     - Still to do: merge, run the new SQL in `stream_ingest.sql` as `MVM_LOADER`, then the Snowflake check run
       should read 78 passed. More days can be decoded with the same command (finished hours are skipped).
+- **Dec 9, 01:30 UTC (Aidan's Claude): #54, #55 and #56 merged; the firehose decode fixed after a review.**
+  - Merged in this order at Aidan's word: #54 and #55 (00:35 UTC), then #56 after `main` was merged into Alex's
+    branch and the three conflicts (`README.md`, `cloud/deploy.sh`, `docs/handoff.md`: both sides adding lines in
+    one place) were resolved by keeping both. Alex: pull before working on that branch again.
+  - A blind review of #56 found faults inside the new feed comparison (none in what already ran): a decoded hour
+    done again was counted twice in Snowflake, an hour decoded too early stayed incomplete for good, one
+    malformed event ended a task, some events were dropped with no count, and Windows paths were not matched.
+    All are fixed in this change, each with a test; the entry above says how.
+  - **Not fixed, on purpose:** the comparison's tolerance (1% or 10 events) is still an unmeasured guess, and a
+    lost part of under 1% of an hour would pass it. The firehose's sequence-gap count cannot close that gap as
+    written (commits are kept by revision, not relay order). It needs a measured day to set.
+  - **Snowflake, run for real as `MVM_LOADER`:** `DERIVED_STAGE` and `STREAM_BLUESKY_FEED_HOURLY` now exist (the
+    table is empty). The new COPY was run into a temporary table over the hours already decoded: every file
+    loaded with no error, and a table of the first version's shape took the two `ALTER TABLE`s. Those files were
+    written before rows carried `run_id` and `decoded_at`, so both columns are null for them; a row with a
+    decode time has not been through Snowflake yet.
+  - **Still to do:** replace the live procedure `LOAD_STREAMS` with the file's version (it adds the fifth COPY;
+    not run, since it is the procedure the live loads use), redeploy `mvm-firehose-decode` from `main`, and decode
+    the hours already under `derived/` again with `--force` so their rows carry a decode time.
+  - Measured at 00:44 UTC from all 153,059 part manifests: 7,493 GB raw and 1,118 GB stored in `landing/`
+    (GDELT whole feed 5,796 raw / 452 stored, raw firehose 797 / 509, full Bluesky stream 439 / 122, GDELT NFL
+    rows 295 / 23, Kalshi quotes 117 / 8, Kalshi trades 35 / 4). `gcloud storage du` over the bucket read
+    1,103.8 GB between 00:33 and 00:46 UTC while the GDELT job was still landing files. Snowflake: 1.26 billion
+    rows (28.8 GB) in `RAW`, 324 million (5.8 GB) in `MART`.
+- **Dec 9, 02:30 UTC (Aidan's Claude): a blind review of everything, and the fixes that did not touch teammates' code.**
+  - **The record is `docs/agentcodebase-review.md`:** seven reviews by separate agents (Alex's #56, Nisshanth's
+    yardage branch, the collectors, everything after collection, Google Cloud read-only, Snowflake read-only,
+    and diagrams drawn from the code), every finding with its status, what was found sound, what is loaded but
+    unused, and the list of what is left in order. Read that file before picking up any of it.
+  - **What the audits of the live system found:** all 14 streams have every hour folder for 7 to 9 December and
+    one manifest per part; no warning or error line in 24 hours; nothing public; no failed Snowflake task run
+    in 7 days and no file loaded twice.
+  - **Fixed here:**
+    - `stream/service.py`, `stream/firehose.py`: a failed save of the position no longer ends the service, and a
+      stream's parts upload in order so the position cannot pass a part that has not landed. **The running
+      services still have the old code: `mvm-capture` and `mvm-firehose` are not redeployed yet.**
+    - The Ask tab runs a question only when its button is pressed; `firehose_volume.sql` filters on `dt` and
+      `hr`; the MCP server refuses a query on an external table without both.
+    - `warehouse/check.py` checks all 12 stream tables for rows skipped by their loads (it checked 4).
+    - `stg.kalshi_trades` splits its window by `created_utc` too, so a date filter skips files: 198 of 957
+      partitions for one day on Snowflake, 957 before; no trade_id has two `created_utc` values. In effect from
+      the next refresh build.
+    - `MVM_READER` can read the external table `GDELT_NEWS` (granted on the team account; in
+      `collector_ingest.sql`).
+    - The weather pull and the Kalshi candle batch now log what they drop or find missing.
+    - `docs/cloud.md` and section 3 above say what runs today; `docs/new_collectors.md` has GDELT's exact gap
+      (15 June to 1 July 2025) and how both history jobs ended.
+  - **Checked and left alone:** the bucket name, project ID and Snowflake account in `cloud/deploy.sh` and the
+    docs. Rule 1 is about secrets; the rule about account IDs and bucket names covers slides and the screen.
+    So: do not show the README or these docs on screen in the demo.
+  - **Merged earlier on Dec 9:** #58 (the decode fixes). Both GDELT history jobs ended with 16 of 16 tasks:
+    `mvm-news-whole` at 01:12 UTC (18,535 files, 6,060.8 GB raw, 472.7 GB stored) and `mvm-news-history` at
+    01:21 UTC (100,515 files, 796,653,859 rows, 295.1 GB raw).
+  - **Left to do, in order:** (1) redeploy `mvm-capture` and `mvm-firehose` at a quiet time; (2) replace the
+    live `LOAD_STREAMS`, redeploy `mvm-firehose-decode`, decode the old hours again with `--force` (with Alex);
+    (3) the game totals leak in `pipeline/games.py:201` (teammates); (4) final numbers, #30, after the last full
+    refresh; (5) one refresh shortly before the demo; (6) the smaller items listed in the review file; (7) use
+    the data that is loaded but unused; (8) delete finished jobs, with Hayden's word. Open pull requests: #57
+    (Alex's measured day; conflicts in this file), #59 (diagrams). `mvm-kalshi-history` is still running.
+- **Dec 9, 02:57 UTC (Aidan's Claude): #60 merged, the capture, the firehose and the dashboard redeployed,
+  and the market figures brought up to date.**
+  - **#60 merged** as `768ca21` (the review fixes and `docs/agentcodebase-review.md`).
+  - **Three services redeployed from `768ca21`.** Each one's settings were compared before and after: only the
+    image changed. A redeploy replaces the running program; it does not touch the bucket or start a run over.
+    - `mvm-capture`: revision `mvm-capture-00007-t9p` (was `00006-7zc`), started 02:45:40 UTC. The old revision
+      landed its open parts and logged `stream stopped` at 02:45:45. No gap: the old revision's last quote part
+      ends at 02:45:44 and the new one's first starts at 02:45:40. The new revision resumed the trade tape from
+      02:42:51 and Bluesky from 02:43:22 (the last saved positions), so about three minutes of trades and of
+      Bluesky events landed twice. The staging view keeps one row per `trade_id`. Rates five minutes later:
+      quotes 357, trades 267 to 283, Bluesky 405 to 412 events a second.
+    - `mvm-firehose`: revision `mvm-firehose-00002-blv` (was `00001-c9z`), reading from the saved cursor at
+      02:46:57 UTC. The old revision landed its last part and stopped at 02:47:02, so the frames of its last parts
+      landed twice and none are missing. The new revision lands a part about every 35 seconds and saves its cursor.
+    - `mvm-app`: revision `mvm-app-00011-p7g` (was `00010-wss`). One real session rendered all six tabs with no
+      exception and no warning (12 disagreements shown, 67 contracts priced, 524 whale orders on 22 games,
+      508 settled). The Ask tab now runs a question only when its button is pressed.
+    - `deploy.sh` again printed "Setting IAM policy failed" for each: the Editor role cannot change who may call
+      a service. All three stay private.
+  - **Market figures updated (part of #30).** `reports/market_eval.*` was regenerated from the Gold table the
+    refresh wrote on 8 Dec at 12:06 UTC: 41,476 liquid markets (27,099 receiving, 13,437 rushing, 940 game
+    winner), up from 32,311 on 27 November. A query on `mart.fact_market_snapshot` with `MVM_READER` returns
+    the same counts and Brier scores, and so does `reports/snowflake/reconciliation.md` (76 checks passed,
+    0 failed), copied from the bucket with the build report.
+    - Brier, Kalshi against the model: receiving 0.1735 and 0.1805, rushing 0.1719 and 0.1852, game winner
+      0.2121 and 0.2191. Kalshi is still ahead on all three and each interval still excludes zero.
+    - Simulated yardage bets lose 1% to 6% at every edge threshold (was 1% to 7%).
+    - **One finding changed.** "Overs lose 5% to 21%" is no longer true of receiving yards: receiving overs
+      are at -1.6% and +0.9%, inside their intervals. Rushing overs still lose 12% to 16% and their intervals
+      exclude zero. The README, `docs/build_so_far.md` and the description at the top of `pipeline/board.py`
+      now say so. The board's rule (unders on established players first, a caution on every other row) is not
+      changed; whether receiving overs keep their caution is a decision for the model work.
+    - **Not updated, on purpose:** the slides (`docs/slides_outline.md`, `docs/slides/build_deck.py` and the
+      deck), `reports/eda.md` and the local `reports/reconciliation.md` still carry the 27 November figures.
+      They change once, after the last full refresh. The dashboard's pipeline tab shows the build reports it
+      was deployed with; redeploy it after that refresh.
+  - **Running:** `mvm-kalshi-history` is in its first series, with no failed market. One rate-limit reply at
+    02:55 UTC, retried by the job.
+  - **Left to do, in order:** (1) use the data that is loaded but unused (Kalshi trade history, Polymarket,
+    GDELT's NFL rows) and, with it, the game totals leak in `pipeline/games.py:201`; (2) the last full refresh,
+    then the slides and the remaining reports (#30) and a dashboard redeploy; (3) with Alex, when he is done:
+    replace the live `LOAD_STREAMS`, redeploy `mvm-firehose-decode`, decode the old hours again with `--force`;
+    (4) finished jobs: keep or delete, with Hayden's word; (5) the smaller items in the review file. Open pull
+    requests: #57 (Alex's measured day; conflicts in this file), #59 (diagrams).
+- **Dec 9, 03:50 UTC (Hayden's Claude): the +EV board (#62), from a friend's scanner adapted to this repo.**
+  - **What it adds.** After each `board` and `close` run, `ingest.oddspapi` pulls Pinnacle's and Circa's prices
+    for upcoming NFL games (OddsPapi's free plan, secret `oddspapi-key`) and `pipeline.ev` prices every side on
+    our board against them: de-vigged the worst of four ways, moved to our line along a normal curve when the
+    sharp line differs, and else the median of our other books. A side is **+EV** at 3% (sharp, same line) or 5%
+    (moved line or consensus); above 20% it is marked suspicious instead. **High priority** = +EV and our model
+    also favours that side (model probability above the price's break-even). New table `mart.fact_ev_quote`
+    (graded like `fact_pick`), queries `sql/analysis/ev_board.sql` and `ev_record.sql`, and a `+EV` tab plus a
+    "High priority plays" section on the Edge board. Paper tracking only, like the rest of the board.
+  - **Cost: none.** The free plan allows 250 counted requests a month and blocks the 251st; it never bills. A
+    run spends one counted request per sharp book (two), plus the team list when a new team shows up; the
+    code keeps 40 in reserve and stops spending below that. About 15 a week on the current timers.
+  - **Found on the free plan:** `historical-odds` is free but answers only for finished games (403
+    `RESTRICTED_ACCESS` for an upcoming one), so live prices come from the counted `odds-by-tournaments` call
+    (NFL is tournament 31), which returns every NFL game with its props in one request.
+  - **Two bugs found by the first real run (`mvm-refresh-bxz7r`), both fixed with tests:** Pinnacle writes
+    names last-name-first ("DeVito, Tommy"), so 0 players matched; names now match on their set of words (10 of
+    10 Thursday players matched after the fix: 88 sides priced, 4 +EV). And an under inherited the board row's
+    "model overs lost" caution; that caution now follows the side being priced.
+  - **Verified for real:** run `mvm-refresh-s4knf` (from the merged branch): Pinnacle matched 10 of 10 players,
+    86 sides priced, 3 +EV, 0 high priority; Snowflake reconciliation 90 passed, 0 failed (`fact_ev_quote` keeps
+    every row of `raw.ev_quotes`). On the same line, Pinnacle's fair price puts our books' sides at -3.3% EV on
+    average: about the books' margin, as it should be. #62 merged as `a87bb7c`; `mvm-refresh` runs that code.
+  - **Third bug, found on the deployed dashboard:** with no high-priority play, the Edge board crashed building
+    the bet label (Arrow strings + an empty float column). Fixed in the follow-up with a test, and `mvm-app`
+    redeployed from it.
+  - **Not done:** tracking the +EV record over weeks (issue #61). Sunday's board is the first with props on
+    every game; Pinnacle had props only for the Thursday game on Dec 8.
+- **Dec 9, 04:05 UTC (Aidan's Claude): the game totals leak fixed (review item D2).**
+  - **What it was:** `league_total_trend`, an input of the game total model, averaged the previous 256 totals in
+    kickoff order. Games in one kickoff slot therefore read each other's final scores: 1,302 of the 2,419 games
+    played since 2018 read at least one (1.8 on average, 9 at most).
+  - **The rule now** (`league_total_trend` in `pipeline/games.py`): a game counts only if it kicked off at least
+    4 hours earlier (`FINISHED_AFTER`), so a late game does not read an early game that may still be running.
+    Decision: 4 hours and not "any earlier kickoff", because a 1:00 game is not final at a 4:05 kickoff.
+  - **Measured, same data, with and without the fix** (`python -m evaluation.games_eval`): the total's mean
+    absolute error 10.8095 before, 10.8004 after; its gap to the closing line +0.3822 before, +0.3731 after.
+    Nothing about the margin or the win probability changes, since the input feeds the total only. So the leak
+    broke the rule but did not flatter the model.
+  - **Test:** `test_the_total_trend_reads_only_games_final_by_kickoff` in `tests/test_games.py`.
+  - **Not regenerated:** `reports/games_eval.*`. It changes with the next full refresh, with the other reports
+    (#30).
+  - **Not the cause of anything on `feat/yardage-distribution`:** that branch has its own model code and does not
+    use this input. Its own open item is the closing spread and total from `games.csv` used at a decision time
+    26 hours before kickoff (`yardage/features.py`), which its step 2 report says has no quote clock.
+- **Dec 9, 05:13 UTC (Aidan's Claude): #59 and #64 merged; GDELT's NFL rows are being read back to 2020.**
+  - **Merged, on Aidan's word:** #59 (the diagrams, corrected against `main`, with a PNG of each in
+    `docs/diagrams/img/`) and #64 (the game totals leak, entry above). #64 needed `main` merged in first: this
+    file had a new entry on both sides.
+  - **The backfill.** Aidan asked for GDELT's NFL rows back to 2020 and nothing else from GDELT ("only NFL
+    data"), so that news about a player before a game can be tried as a model input on six seasons and not two.
+    - Execution `mvm-news-history-2746r`, started 05:10 UTC from `1ddcea6`:
+      `NEWS_TASKS=32 bash cloud/deploy.sh news-history 2020-01-01 2025-05-31`. It lands `gdelt_nfl` only.
+    - Checked first: GDELT's archive begins on 1 January 2020 (`docs/new_collectors.md` has the hours asked).
+    - 32 tasks and not 16, to end before the demo. The two history jobs of Dec 8 ran 32 tasks between them
+      with no failed file.
+    - **My estimate to Aidan was wrong.** I said about 13 hours. The first run took 19 hours for 538 days
+      (06:21 UTC Dec 8 to 01:21 UTC Dec 9), not the 3.5 I had in mind. Measured in this run's third minute:
+      284 GB of GDELT's files an hour, so about 43 hours for 1,978 days (about 12 TB of files, from sampled
+      hours), ending near 00:00 UTC on Dec 11.
+    - **Cost, estimated:** 32 tasks for 43 hours is about 1,400 vCPU-hours, near $100 of the trial credit at
+      Cloud Run's list price, against about $21 for the first run. Aidan was told and asked to have the credit
+      balance checked. The job can be stopped at any time and keeps what has landed (newest days first):
+      `gcloud run jobs executions cancel mvm-news-history-2746r --region us-east1`.
+    - **In Snowflake:** `LOAD_GDELT_NFL_EVERY_30_MIN` copies the new parts as they land. The first history
+      (798 million rows) took 15 task runs and 877 seconds of the warehouse in all.
+  - **Also running:** `mvm-kalshi-history` (game winners, 1,000 of 1,146 markets at 03:46 UTC, no failed market).
+    One Kalshi poll in the capture was reset at 05:05 UTC and the next sweep read it; the quote rate did not move.
+  - **Left to do:** the model work on the data that is loaded but unused (options given to Aidan, his choice
+    pending); the last full refresh, then the slides and the remaining reports (#30) and a dashboard redeploy;
+    with Alex: replace the live `LOAD_STREAMS`, redeploy `mvm-firehose-decode`, decode the old hours again;
+    record both history jobs' final counts when they end. Open pull request: #57 (Alex's measured day).
+- **Dec 10, 03:54 UTC (Aidan's Claude): a test of whether anything adds to Kalshi's price; price bands and order flow do not.**
+  - **Why:** Aidan wants every dataset we collect tried as a model input before it is called dashboard content. He
+    chose the order: price bands, Kalshi order flow, then news about players and teams (next). The sharp-book gap is
+    left to Hayden (342 rows so far); the Polymarket gap is dropped (its data starts Dec 8).
+  - **The test (`evaluation/combiner.py`, report `reports/combiner.md`).** A logistic regression on Kalshi's last
+    price before kickoff, refit every week on earlier weeks only, scored on 41,350 liquid markets from 414 games
+    (2025 week 5 to 2026 week 13). A group of inputs is kept only if the Brier score falls and the 95% interval
+    from resampling whole games stays below zero.
+    - Every later signal is a file in `data/signals/` (a `ticker` column and numeric columns). The combiner reads
+      each one and tests it twice: added to the price alone, and added to the bands and the model.
+  - **Results** (Brier change against what each group was added to; lower is better):
+    - Ten-cent price bands per market family: +0.0003 (+0.0002 to +0.0005). Worse.
+    - The model's probability: +0.0002 (+0.0000 to +0.0004). Worse.
+    - Order flow added to the price: +0.0004 (-0.0000 to +0.0008). No help. By family: receiving +0.0007 (worse),
+      rushing -0.0001 (-0.0009 to +0.0007), game winner +0.0001 (-0.0020 to +0.0021).
+    - Bets after fees: no variant has a pooled return above zero. The best is order flow at a 0.05 edge, -4.6%
+      (-11.8% to +2.9%) on 965 bets.
+  - **Order flow (`sql/analysis/kalshi_flow_before_kickoff.sql`, `evaluation/order_flow.py`, report
+    `reports/order_flow.md`).** Seven numbers per market from `RAW.KALSHI_TRADES_HISTORY`, using only trades before
+    the price's own time (`snapshot_utc`): trades, contracts, net buying by takers (all, the last 3 hours, and
+    orders of 500 contracts or more), and where the last trade sat against earlier trades and against the mid.
+    - 38,584 of 44,769 settled markets have a trade before their price (all game winners, 78% to 91% of yardage).
+    - Takers mostly buy yes. Net buying before the price (yes minus no, over all contracts) has a median of
+      1.00 in receiving markets, 0.97 in rushing and 0.84 in game winners. So only the differences between
+      markets can carry a signal.
+  - **Decisions and their reasons:**
+    - **Ten-cent bands of equal width,** so the edges are not fitted to the bias we had measured (rushing overs at
+      50 to 80 cents). Regularisation is scikit-learn's default and nothing is tuned on the scored weeks.
+    - **The first 4 weeks only train.** They hold game winners only, so the first yardage weeks are predicted from
+      little. That is about 2% of the scored markets.
+    - **An empty signal value takes the training weeks' mean.** The first version filled 0, which reads as a real
+      value where the mean is far from 0 (net buying averages about 0.8). Found in review. With the 0 fill, order
+      flow on top of the bands and the model was +0.0008 (+0.0003 to +0.0014); with the mean, +0.0005 (0.0000 to
+      +0.0009).
+    - **Each signal is also tested on the price alone.** Added in review, after the first run, because the bands
+      and the model each add noise and the cleaner question is the signal against the price.
+    - **Late means the 3 hours before the price** (inactives are announced about 90 minutes before kickoff). **A
+      large order is 500 contracts,** about the 95th percentile before kickoff (349 to 468 by family), fixed in the
+      SQL so that no trade after the price can move it.
+    - **The order-flow query is a named query,** so it shows in the dashboard's question list and to the MCP server.
+  - **Why the bands fail,** from a one-off look that is not in the repo: the rushing over bias is still there in
+    2026, but long shots that were underpriced in 2025 are not in 2026, and the correction learned on 2025 costs
+    more there than it gains.
+  - **Built by** two agents on separate files and reviewed by me. 380 tests pass, 5 skipped.
+  - **Not checked:** one coefficient per input is shared by all three market families; the dashboard was not
+    opened with the new query in its list.
+  - **The Kalshi history job ended Dec 9, 15:00 UTC** with every series read: 49,276,356 trades (44,627,708 game
+    winner, 2,251,271 rushing, 2,397,191 receiving), the same count as `RAW.STREAM_KALSHI_TRADES_HISTORY`. Two
+    yardage markets stayed more than 1% under Kalshi's volume after three reads and are left. The job exits with
+    an error when any are left, so Cloud Run lists the run as failed; the data is in.
+  - **Sizes at Dec 9, 23:50 UTC,** from 380,149 part manifests: 8,821 GB raw, 1,317 GB stored, 22.9 billion
+    records. Snowflake: 3.06 billion rows in loaded tables (72 GB).
+  - **Left to do:** news as player availability and team news tone, as two more signal files (next); then the
+    news text model if time allows; the last full refresh, the slides and reports (#30) and a dashboard redeploy;
+    Alex's firehose items. The GDELT history run `mvm-news-history-2746r` is still going (60% at 02:19 UTC, no
+    failed file). Open pull request: #57 (Alex's measured day).
+- **Dec 10, 04:39 UTC (Aidan's Claude): news tested as two more signals, neither kept; the tests named in one doc; #67 merged.**
+  - **Read first:** `docs/signal_tests.md`. Aidan asked that each thing we try gets a name and a write-up. It
+    names the method (the price-plus test, `evaluation/combiner.py`) and the five tests: price bands, model
+    add-on, order flow, team news tone and player availability news. Each has its question, inputs, result,
+    decisions and what was not checked.
+  - **Why:** Aidan's order after price bands and order flow was news about players and teams, so that the GDELT
+    rows we collect are tried as a model input before they are called dashboard content.
+  - **Team news tone** (`sql/signals/news_team_tone.sql`, `evaluation/team_news.py`, `reports/team_news.md`). Six
+    numbers per game-winner market: each side's tone and article count in the 72 hours before the price, against
+    the opponent and against its own previous 28 days. All 940 game-winner markets have news.
+    - Result on the 814 scored game-winner markets: +0.0046 (-0.0003 to +0.0095). Not kept.
+  - **Player availability news** (`sql/signals/news_player_availability.sql`, `evaluation/news_availability.py`,
+    `reports/news_availability.md`). Six numbers per player and game: how often he is named in the 72 hours
+    before the price, against his own usual level, and the share of those mentions near doubt words or return
+    words. The player is named in 96% to 98% of the 43,829 yardage markets.
+    - Result: +0.0009 (+0.0003 to +0.0016), worse. Receiving +0.0013 (+0.0005 to +0.0022); rushing +0.0002
+      (-0.0010 to +0.0013). Not kept.
+    - Hand check (`reports/news_availability_handcheck.csv`): 40 of 40 random matched passages refer to the
+      player; 31 of 40 passages with a doubt word are about his availability.
+  - **One bet result cleared zero, and is not treated as a finding.** Player news on rushing yards at a 5-point
+    edge: 154 bets, +24.1% (+3.0% to +45.7%). It is 1 of the 80 bet results in `reports/combiner.md` (33 are wholly
+    below zero), the rushing Brier score did not improve, and a one-off split that is not in the repo puts 142 of
+    the 154 bets in 2025 (+27%) and 12 in 2026 (-14%).
+  - **Decisions and their reasons** (the full list is in the doc):
+    - **A new folder, `sql/signals/`,** for the two news queries. Every query in `sql/analysis/` appears in the
+      dashboard's question list, and a query that reads all NFL news rows should not be one click away there.
+    - **Features were fixed before any outcome was read.** The agents that built the signal files never ran the
+      combiner; I ran it once per signal in review.
+    - **Names shared by two players are left out, not guessed:** 5 players, 547 markets.
+    - **Bare "out" and bare "returns" are not doubt or return words.** About half their hits in sample passages
+      were phrases like "stood out" or kick returns.
+    - **Tone leaves out passages that name two teams,** because VADER gives one score for the passage.
+  - **Cost.** The player query reads every English NFL news row since August 2025 and takes 13 minutes on the
+    X-Small warehouse. It ran twice (once to draw the hand-check sample). The team query takes 18 seconds.
+  - **Built by** two agents on separate files and reviewed by me. 391 tests pass, 5 skipped.
+  - **#67 merged** Dec 10, 04:27 UTC, on Aidan's word, after 380 tests passed.
+  - **A local dashboard error, in case someone else sees it:** `module 'warehouse.whales' has no attribute
+    'picks_by_game'` on the Whale watcher tab. The cause was a dashboard process on Aidan's laptop started before
+    that function was written. Streamlit re-reads the page script but keeps modules it has imported, so restart
+    a local dashboard after a pull. The deployed dashboard was not affected.
+    - The app test does not reach the whale tab's data: it runs on the local DuckDB warehouse, which has no live
+      trade tables. `tests/test_whales.py` covers the functions.
+  - **Not checked:** old articles that GDELT re-read count as recent (2 of 80 sampled passages); daily
+    completeness of the news stream; why recent news volume runs below the 28-day level for both signals; no
+    team-tagged article was read by hand.
+  - **Left to do:** the news text model (plan to be agreed with Aidan first); the last full refresh, the slides
+    and reports (#30) and a dashboard redeploy; Alex's firehose items. The GDELT history run
+    `mvm-news-history-2746r` still has all 32 tasks running at 04:39 UTC. Open pull request: #57 (Alex's
+    measured day).
+- **Dec 10, 05:38 UTC (Aidan's Claude): a news text model. It predicts a player's yards a little, and the price already holds it.**
+  - **Read first:** section 6 of `docs/signal_tests.md`, which has the question, the method, the result, the
+    decisions and what was not checked.
+  - **Why:** Aidan picked this as the last of the signal tests: a model trained on the news text itself, using
+    the GDELT rows read back to 2022. He chose the target (yards against the player's own average) and the
+    2022 start.
+  - **What it is.**
+    - `sql/signals/news_player_text.sql` and `evaluation/news_text_extract.py` pull every passage naming a
+      player in the 72 hours before his game, from the 2022 season on, into `data/news_text/` (not committed).
+      One Snowflake query per season, 22 minutes in all, each season saved before the next starts.
+    - `evaluation/news_text.py` builds one document per player and game, removes his own name, and fits a ridge
+      regression on word counts to predict his yards minus his previous four games' average. It writes
+      `data/signals/news_text.parquet` and `reports/news_text.md`.
+  - **Results.**
+    - On its own target, on 2025 and 2026 games it had not seen: correlation 0.049 for receiving (0.019 to
+      0.078) and 0.095 for rushing (0.051 to 0.141). Small and real.
+    - Against the price (`reports/combiner.md`): +0.0007 (+0.0002 to +0.0011), worse. Bets at a 5-point edge:
+      237 bets, -19.4% (-35.5% to -3.1%). Not kept.
+  - **Decisions and their reasons:**
+    - **Text stops 60 minutes before kickoff, or at the player's earliest Kalshi price time if that is earlier.**
+      A few prices are taken hours before kickoff, and no market may see news from after its own price.
+    - **Nothing was chosen on 2025 or 2026.** The ridge strength was picked on the 2024 season; every other
+      setting was fixed in the code before the real files existed. The module never reads a price or outcome.
+    - **A term must appear for at least 100 different players,** so the model cannot learn one player's
+      team-mates. This left rushing with 336 terms and was not loosened after the results.
+    - **Names shared by two players rostered since 2021 are left out:** 884 markets, including those of Josh
+      Allen, Lamar Jackson and Justin Jefferson.
+  - **Worth knowing:** betting words ("prop", "bet", "over", "under") carry weight in the model, so part of the
+    news text is betting previews.
+  - **Built by** two agents on separate files (one for the pull, one for the model, with the file layout agreed
+    up front) and reviewed by me. 402 tests pass, 5 skipped.
+  - **#68 merged** Dec 10, 04:57 UTC, on Aidan's word.
+  - **Not checked:** no passages were read by hand for this pull; old articles that GDELT re-read count as
+    recent; whether the history run is still adding rows inside 2022 (the table had every day from October
+    2021 on when measured at 05:00 UTC).
+  - **Left to do:** the last full refresh, the slides and reports (#30) and a dashboard redeploy; Alex's firehose
+    items; the GDELT history run's final counts. Open pull request: #57 (Alex's measured day).
+- **Dec 10, 20:40 UTC (Aidan's Claude): word vectors trained on our NFL news. They learn football meaning; a text model built on them is weaker than word counts and adds nothing to the price.**
+  - **Read first:** section 7 of `docs/signal_tests.md`, then `reports/word_vectors.md` for the vectors and
+    `reports/news_vectors.md` for the model.
+  - **Why:** Aidan asked for word vectorization of the GDELT news, on NFL news only, feeding the text model.
+  - **The vectors** (`sql/signals/news_word_pairs.sql`, `evaluation/word_vectors.py`).
+    - Corpus: English NFL news from October 2021 up to September 1, 2025, one day in six: 236 days, 328.9
+      million word rows, 2.29 billion word pairs. Vocabulary: 28,363 words seen at least 300 times.
+    - Pair counts are made in Snowflake (four queries, one per year, 6 minutes in all), then scored and
+      compressed to 100 numbers per word on the laptop in about 20 seconds.
+    - Nearest words to "questionable": "doubtful", "hamstring", "groin". To "contract": "extension", "deal",
+      "guaranteed". The probe words were fixed before any vector was built.
+  - **The model** (`evaluation/news_vectors.py`): the news text model with one change, a document becomes the
+    weighted average of its words' vectors.
+    - On its own target, 2025 and 2026: correlation 0.033 for receiving (0.002 to 0.062) and 0.053 for rushing
+      (0.014 to 0.098). Word counts gave 0.049 and 0.095.
+    - Against the price (`reports/combiner.md`): +0.0005 (+0.0001 to +0.0010). Not kept.
+  - **Decisions and their reasons:**
+    - **The vectors stop at September 1, 2025.** The model predicts 2025 and 2026 games, so the vectors see
+      only news from before the first predicted game.
+    - **A sample of one day in six,** approved by Aidan as the first step, to keep the compute small.
+    - **Words are normalised by the rule the text model's passages use** (copied from
+      `sql/signals/news_player_text.sql`, with a test that the two agree), so every token can be looked up.
+    - **Each word is paired with the 7 words after it only.** The words before it would repeat the same pairs.
+    - **The list of ridge strengths was left as it was,** although the strongest one was chosen for both
+      families and validation error was still falling there. Nothing was changed after the results.
+  - **A workaround to know about:** the SQL splits the 7 following words with `SPLIT_PART` and a 7-row list of
+    positions. The engine's translation to DuckDB cannot handle Snowflake's `SPLIT_TO_TABLE`, so the tests could
+    not have run it.
+  - **Built by** two agents on separate files, with the vectors file's layout agreed up front, and reviewed by
+    me. 413 tests pass, 5 skipped.
+  - **#69 merged** Dec 10, 05:52 UTC, on Aidan's word.
+  - **Not checked:** the full corpus in place of the sample; a longer list of ridge strengths; whether the
+    history run is still adding rows inside the corpus dates (three sampled days in June 2025 have no rows).
+  - **Left to do:** the last full refresh, the slides and reports (#30) and a dashboard redeploy; Alex's firehose
+    items; the GDELT history run's final counts. Open pull request: #57 (Alex's measured day).

@@ -161,3 +161,22 @@ def test_one_schedule_flag_can_be_scored_without_joining_the_margin_model():
     assert gap(flagged) > 10
     assert abs(gap(base)) < 1
     assert "bye_diff" not in gm.MARGIN_FEATURES
+
+
+def test_the_total_trend_reads_only_games_final_by_kickoff():
+    slot = pd.Timestamp("2026-10-04 17:00", tz="UTC")
+    earlier = [{"game_id": f"early_{n}", "kickoff_utc": slot - pd.Timedelta(days=70 - n), "total": 40.0}
+               for n in range(70)]
+    same_slot = [{"game_id": f"slot_{n}", "kickoff_utc": slot, "total": total}
+                 for n, total in enumerate([10.0, 90.0, 50.0])]
+    later = [{"game_id": "three_hours_on", "kickoff_utc": slot + pd.Timedelta(hours=3), "total": 70.0},
+             {"game_id": "five_hours_on", "kickoff_utc": slot + pd.Timedelta(hours=5), "total": np.nan}]
+    games = pd.DataFrame(earlier + same_slot + later).sample(frac=1, random_state=0).set_index("game_id")
+    trend = gm.league_total_trend(games)
+    assert trend.index.equals(games.index)
+    assert trend[["early_0", "early_63"]].isna().all() and trend["early_64"] == 40.0  # empty below 64 final games
+    assert (trend[["slot_0", "slot_1", "slot_2"]] == 40.0).all()  # games in one slot do not see each other
+    assert trend["three_hours_on"] == 40.0  # the slot's games may still be running
+    assert trend["five_hours_on"] == pytest.approx((70 * 40.0 + 150.0) / 73)  # the slot is final, the 3-hour game is not
+    rescored = games.assign(total=games["total"].where(~games.index.str.startswith("slot"), 0.0))
+    assert gm.league_total_trend(rescored)[["slot_0", "slot_1", "slot_2", "three_hours_on"]].eq(40.0).all()

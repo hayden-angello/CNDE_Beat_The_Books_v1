@@ -1,0 +1,270 @@
+{
+  "features": {
+    "flow_trades": "Trades before the snapshot.",
+    "flow_log_contracts": "ln(1 + contracts traded before the snapshot).",
+    "flow_net_taker": "Contracts takers bought on yes minus on no, over all contracts before the snapshot (-1 to 1).",
+    "flow_net_taker_late": "The same over trades in the 3 hours before the snapshot.",
+    "flow_net_large": "The same over large trades only: 500 contracts or more, about the 95th percentile of pre-snapshot trade size in every family.",
+    "flow_late_drift": "Last traded yes price minus the contract-weighted price of trades more than 3 hours before the snapshot; empty unless there are trades both before and inside those 3 hours.",
+    "flow_last_vs_mid": "Last traded yes price minus the snapshot's mid (market_prob)."
+  },
+  "coverage": [
+    {
+      "family": "game_winner",
+      "season": 2025,
+      "markets": 556,
+      "liquid_markets": 556,
+      "with_trades": 556,
+      "liquid_with_trades": 556,
+      "without_trades": 0,
+      "share_with_trades": 1.0,
+      "liquid_share_with_trades": 1.0
+    },
+    {
+      "family": "game_winner",
+      "season": 2026,
+      "markets": 384,
+      "liquid_markets": 384,
+      "with_trades": 384,
+      "liquid_with_trades": 384,
+      "without_trades": 0,
+      "share_with_trades": 1.0,
+      "liquid_share_with_trades": 1.0
+    },
+    {
+      "family": "rec_yds",
+      "season": 2025,
+      "markets": 8871,
+      "liquid_markets": 6681,
+      "with_trades": 6942,
+      "liquid_with_trades": 5522,
+      "without_trades": 1929,
+      "share_with_trades": 0.7825498816367941,
+      "liquid_share_with_trades": 0.8265229756024547
+    },
+    {
+      "family": "rec_yds",
+      "season": 2026,
+      "markets": 20638,
+      "liquid_markets": 20418,
+      "with_trades": 17972,
+      "liquid_with_trades": 17820,
+      "without_trades": 2666,
+      "share_with_trades": 0.8708208159705397,
+      "liquid_share_with_trades": 0.8727593300029386
+    },
+    {
+      "family": "rush_yds",
+      "season": 2025,
+      "markets": 4373,
+      "liquid_markets": 3583,
+      "with_trades": 3713,
+      "liquid_with_trades": 3138,
+      "without_trades": 660,
+      "share_with_trades": 0.8490738623370684,
+      "liquid_share_with_trades": 0.8758024002232766
+    },
+    {
+      "family": "rush_yds",
+      "season": 2026,
+      "markets": 9947,
+      "liquid_markets": 9854,
+      "with_trades": 9017,
+      "liquid_with_trades": 8942,
+      "without_trades": 930,
+      "share_with_trades": 0.9065044737106666,
+      "liquid_share_with_trades": 0.9074487517759285
+    }
+  ],
+  "distribution": [
+    {
+      "family": "game_winner",
+      "feature": "flow_trades",
+      "with_value": 940.0,
+      "mean": 12590.821276595745,
+      "p10": 2561.9,
+      "median": 7804.5,
+      "p90": 28501.100000000017
+    },
+    {
+      "family": "game_winner",
+      "feature": "flow_log_contracts",
+      "with_value": 940.0,
+      "mean": 13.933321623063499,
+      "p10": 12.741416097436108,
+      "median": 13.868470106998684,
+      "p90": 15.222189353238967
+    },
+    {
+      "family": "game_winner",
+      "feature": "flow_net_taker",
+      "with_value": 940.0,
+      "mean": 0.7902683527193589,
+      "p10": 0.5911384639512367,
+      "median": 0.8355546445362072,
+      "p90": 0.9348023282276765
+    },
+    {
+      "family": "game_winner",
+      "feature": "flow_net_taker_late",
+      "with_value": 940.0,
+      "mean": 0.8208608843834251,
+      "p10": 0.5667518646846189,
+      "median": 0.9069395967494809,
+      "p90": 0.9726078987708724
+    },
+    {
+      "family": "game_winner",
+      "feature": "flow_net_large",
+      "with_value": 940.0,
+      "mean": 0.7477924441892391,
+      "p10": 0.46052116760956535,
+      "median": 0.8179844253332643,
+      "p90": 0.947811245132682
+    },
+    {
+      "family": "game_winner",
+      "feature": "flow_late_drift",
+      "with_value": 940.0,
+      "mean": 0.0018760766429934488,
+      "p10": -0.022120182334927196,
+      "median": 0.0010186267374207442,
+      "p90": 0.026527663597392215
+    },
+    {
+      "family": "game_winner",
+      "feature": "flow_last_vs_mid",
+      "with_value": 940.0,
+      "mean": 0.004957446808510639,
+      "p10": 0.0050000000000000044,
+      "median": 0.0050000000000000044,
+      "p90": 0.0050000000000000044
+    },
+    {
+      "family": "rec_yds",
+      "feature": "flow_trades",
+      "with_value": 24914.0,
+      "mean": 29.332062294292367,
+      "p10": 1.0,
+      "median": 10.0,
+      "p90": 67.0
+    },
+    {
+      "family": "rec_yds",
+      "feature": "flow_log_contracts",
+      "with_value": 24914.0,
+      "mean": 6.325768113559735,
+      "p10": 3.2913825156549485,
+      "median": 6.520621127558696,
+      "p90": 9.016253676247702
+    },
+    {
+      "family": "rec_yds",
+      "feature": "flow_net_taker",
+      "with_value": 24914.0,
+      "mean": 0.7700588990793178,
+      "p10": 0.07558686118834021,
+      "median": 1.0,
+      "p90": 1.0
+    },
+    {
+      "family": "rec_yds",
+      "feature": "flow_net_taker_late",
+      "with_value": 21719.0,
+      "mean": 0.8173763176938184,
+      "p10": 0.33324918162463296,
+      "median": 1.0,
+      "p90": 1.0
+    },
+    {
+      "family": "rec_yds",
+      "feature": "flow_net_large",
+      "with_value": 9054.0,
+      "mean": 0.7657035691879388,
+      "p10": -0.1403052040267596,
+      "median": 1.0,
+      "p90": 1.0
+    },
+    {
+      "family": "rec_yds",
+      "feature": "flow_late_drift",
+      "with_value": 17575.0,
+      "mean": -0.0003230504961153997,
+      "p10": -0.02388808296499253,
+      "median": 0.0,
+      "p90": 0.023938796310887023
+    },
+    {
+      "family": "rec_yds",
+      "feature": "flow_last_vs_mid",
+      "with_value": 24914.0,
+      "mean": 0.018378421770891867,
+      "p10": -0.0050000000000000044,
+      "median": 0.0050000000000000044,
+      "p90": 0.03500000000000003
+    },
+    {
+      "family": "rush_yds",
+      "feature": "flow_trades",
+      "with_value": 12730.0,
+      "mean": 42.12443047918303,
+      "p10": 2.0,
+      "median": 14.0,
+      "p90": 96.0
+    },
+    {
+      "family": "rush_yds",
+      "feature": "flow_log_contracts",
+      "with_value": 12730.0,
+      "mean": 6.688395330336512,
+      "p10": 3.713572066704308,
+      "median": 6.901339664352733,
+      "p90": 9.320901838038663
+    },
+    {
+      "family": "rush_yds",
+      "feature": "flow_net_taker",
+      "with_value": 12730.0,
+      "mean": 0.666096789697146,
+      "p10": -0.3264875016913336,
+      "median": 0.9669919124033753,
+      "p90": 1.0
+    },
+    {
+      "family": "rush_yds",
+      "feature": "flow_net_taker_late",
+      "with_value": 11308.0,
+      "mean": 0.7172831275290037,
+      "p10": -0.247166606981928,
+      "median": 1.0,
+      "p90": 1.0
+    },
+    {
+      "family": "rush_yds",
+      "feature": "flow_net_large",
+      "with_value": 5386.0,
+      "mean": 0.6056251976900846,
+      "p10": -1.0,
+      "median": 1.0,
+      "p90": 1.0
+    },
+    {
+      "family": "rush_yds",
+      "feature": "flow_late_drift",
+      "with_value": 9690.0,
+      "mean": -0.0002941526867057924,
+      "p10": -0.02820437752839043,
+      "median": 0.0,
+      "p90": 0.027018417100702515
+    },
+    {
+      "family": "rush_yds",
+      "feature": "flow_last_vs_mid",
+      "with_value": 12730.0,
+      "mean": 0.013777690494893953,
+      "p10": -0.0050000000000000044,
+      "median": 0.0050000000000000044,
+      "p90": 0.034999999999999976
+    }
+  ]
+}

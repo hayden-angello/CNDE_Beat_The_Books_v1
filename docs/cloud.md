@@ -135,7 +135,8 @@ step failing, run `ingest.kalshi_backfill` on a laptop and
 **The raw firehose:** `bash cloud/deploy.sh firehose` runs `stream/firehose.py` as its own always-on service,
 `mvm-firehose`, landing Bluesky's raw relay stream (CBOR, several times Jetstream's size) in
 `landing/bluesky_firehose/`. It is there for volume. Parts are length-prefixed binary frames (`.frames.gz`),
-and nothing downstream parses them. A restart resumes from the last landed sequence number.
+decoded and counted by hour by the job `mvm-firehose-decode` (`stream/firehose_decode.py`); nothing else reads
+them. A restart resumes from the last landed sequence number.
 
 **The collectors added on 8 December** (decisions and measurements in `docs/new_collectors.md`), one
 `deploy.sh` step each: `news` runs `stream/gdelt.py live` as the always-on service `mvm-news`;
@@ -156,16 +157,18 @@ dashboard revisions, the last refresh runs, the timers, and today's files per st
 Without that secret the job still runs and simply skips the sportsbook steps. A failed odds pull never
 replaces the last good board. Each odds run refuses to spend more than 80 credits (40 for a closing pull).
 
-## What is running (17 Nov 2026)
+## What is running (9 Dec 2026)
 
 | Piece | Where | How it signs in |
 |---|---|---|
-| Capture service `mvm-capture` | Cloud Run, us-east1, always on | service account `mvm-capture` (bucket write only) |
-| News `mvm-news` and Polymarket `mvm-polymarket` (since 8 Dec) | Cloud Run, us-east1, always on, one instance each | service account `mvm-capture` (bucket write only); the feeds are public and need no key |
-| History jobs `mvm-news-history`, `mvm-news-whole` and `mvm-kalshi-history` (one-time, started 8 Dec) | Cloud Run jobs, us-east1 | service account `mvm-capture`; no key |
+| Capture service `mvm-capture` | Cloud Run, us-east1, always on | service account `mvm-capture` (object admin on the bucket: it can write, overwrite and delete objects there, and nothing else) |
+| Raw firehose `mvm-firehose` (since 4 Dec) | Cloud Run, us-east1, always on, one instance | service account `mvm-capture`; the relay is public and needs no key |
+| News `mvm-news` and Polymarket `mvm-polymarket` (since 8 Dec) | Cloud Run, us-east1, always on, one instance each | service account `mvm-capture`; the feeds are public and need no key |
+| History jobs `mvm-news-whole` (one-time, finished 9 Dec), `mvm-news-history` (its first run finished 9 Dec; a second run for 2020 to May 2025 started 9 Dec, 05:10 UTC, 32 tasks) and `mvm-kalshi-history` (one-time, started 8 Dec) | Cloud Run jobs, us-east1 | service account `mvm-capture`; no key |
+| `mvm-firehose-decode` (run by hand for a span of days) and `mvm-player-scan` (one-time, last run 2 Dec) | Cloud Run jobs, us-east1 | service account `mvm-capture`; no key |
 | Landing bucket | `gs://cnde-btb-127429465661` (`landing/`, `stage/`) | IAM |
 | Snowflake warehouse | `MARKET_VS_MODEL` on account `PSBXEVH-YD10556`, warehouse `MVM_WH` | user `MVM_SERVICE`, key pair (private key in Secret Manager `snowflake-key`) |
-| Stream loads | Snowflake tasks `LOAD_STREAMS_EVERY_30_MIN`, `REFRESH_FIREHOSE_HOURLY` | role `MVM_LOADER` |
+| Stream loads | Snowflake tasks `LOAD_STREAMS_EVERY_30_MIN`, `REFRESH_FIREHOSE_HOURLY`, `LOAD_COLLECTOR_STREAMS_EVERY_30_MIN`, `LOAD_GDELT_NFL_EVERY_30_MIN`, `REFRESH_GDELT_NEWS_HOURLY` | role `MVM_LOADER` |
 | Dashboard `mvm-app` | Cloud Run, us-east1, private | service account `mvm-app`: Snowflake role `MVM_READER`; Cloud SQL client through the mounted socket, URL in Secret Manager `cloudsql-oltp-url` |
 | Refresh job `mvm-refresh` | Cloud Run job, four Cloud Scheduler triggers | service account `mvm-refresh`: bucket write, Snowflake `MVM_LOADER`, odds key from Secret Manager |
 | Operational store `mvm-oltp` | Cloud SQL for PostgreSQL 16, db-f1-micro, us-east1-c | user `mvm`, password in Secret Manager `cloudsql-mvm-password`, via the Auth Proxy (Cloud Shell) or the Cloud Run socket (dashboard) |

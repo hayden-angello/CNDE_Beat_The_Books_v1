@@ -57,6 +57,15 @@ def pick(game, gsis, line, side, price):
             "board_id": "board_20260912T1800Z", "is_tracked": gsis == "00-2"}
 
 
+def ev_quote(game, gsis, line, side, price, ev_pct, plus, high):
+    return {"board_id": "board_20260913T1500Z", "fetched_at": pd.Timestamp("2026-09-13 15:00"), "game_id": game,
+            "gsis_id": gsis, "family": "rec_yds", "book": "draftkings", "is_alt": False, "line": line, "side": side,
+            "price": float(price), "breakeven": 0.5, "fair_p": 0.55, "fair_price": -122.0, "ev_pct": ev_pct,
+            "method": "sharp", "fair_books": "pinnacle", "fair_lines": f"{line:g}", "threshold_pct": 3.0,
+            "is_plus_ev": plus, "is_suspicious": False, "model_p_side": 0.6, "model_edge": 0.1,
+            "is_high_priority": high, "flags": ""}
+
+
 def status(gsis, game, played, game_played=True):
     row = {col: 0.0 for col in export.FEATURE_COLS}
     row.update({"gsis_id": gsis, "game_id": game, "season": 2026, "week": 1, "team": "AAA", "position": "WR",
@@ -115,6 +124,10 @@ def league(tmp_path, monkeypatch):
                                      pick(UPCOMING, "00-1", 60.5, "under", -110)]),
         "kickoff_weather": pd.DataFrame({"game_id": [PLAYED], "wind_mph": [9.9], "gust_mph": [19.5],
                                          "precip_mm": [0.0], "hours_returned": [3]}),
+        "ev_quotes": pd.DataFrame([ev_quote(PLAYED, "00-1", 60.5, "over", 120, 21.0, False, False),
+                                   ev_quote(PLAYED, "00-1", 60.5, "under", -140, -5.0, False, False),
+                                   ev_quote(PLAYED, "00-4", 20.5, "over", 110, 6.0, True, True),
+                                   ev_quote(UPCOMING, "00-1", 60.5, "over", 105, 4.0, True, False)]),
     }
     stage = tmp_path / "stage"
     stage.mkdir()
@@ -297,8 +310,8 @@ def test_every_analysis_query_runs_and_states_its_question(league):
     for name in queries.names():
         assert len(queries.question(name)) > 40, name
         if name in ("stream_throughput", "buzz_vs_price", "kalshi_trade_flow", "kalshi_flow_lead_lag",
-                    "kalshi_trades_by_kickoff", "tone_vs_price"):
-            continue                                       # run in tests/test_stream.py and test_trade_flow.py
+                    "kalshi_trades_by_kickoff", "tone_vs_price", "kalshi_flow_before_kickoff"):
+            continue                       # run in tests/test_stream.py, test_trade_flow.py and test_order_flow.py
         if name == "firehose_volume":
             continue                                                     # Snowflake only: an external table on the bucket
         queries.run(wh, name)                                            # correct SQL on both engines' dialect path
@@ -498,3 +511,28 @@ def test_read_only_snowflake_sessions_keep_only_their_role(monkeypatch):
     executed.clear()
     engine.Warehouse(target="snowflake")
     assert "USE SECONDARY ROLES NONE" not in executed and executed == ["USE DATABASE MARKET_VS_MODEL"]
+
+
+def test_ev_quotes_are_graded_like_picks_and_none_is_lost(league):
+    wh, _ = league
+    ev = wh.query("SELECT gsis_id, game_id, side, result, profit_units, is_plus_ev, is_high_priority, player_key "
+                  "FROM mart.fact_ev_quote ORDER BY gsis_id, game_id, side")
+    assert len(ev) == wh.scalar("SELECT COUNT(*) FROM raw.ev_quotes") == 4
+    by = {(r.gsis_id, r.game_id, r.side): r for r in ev.itertuples()}
+    assert by[("00-1", PLAYED, "over")].result == "won"  # 80 yards over 60.5, at +120
+    assert by[("00-1", PLAYED, "over")].profit_units == pytest.approx(1.2)
+    assert by[("00-1", PLAYED, "under")].result == "lost"
+    assert by[("00-4", PLAYED, "over")].result == "void"  # inactive: the book voids the bet
+    assert by[("00-1", UPCOMING, "over")].result == "open"
+    assert int(ev["is_high_priority"].sum()) == 1 and (ev["player_key"] >= 0).all()
+
+
+def test_ev_board_and_record_queries_run_on_the_league(league):
+    wh, _ = league
+    board = queries.run(wh, "ev_board")
+    assert len(board) == 4 and board.iloc[0]["is_high_priority"]  # high priority first
+    record = queries.run(wh, "ev_record").set_index("tier")
+    # +EV sides priced before kickoff, once each: the inactive player's over (void) and the upcoming game's over
+    assert record.loc["High priority (model agrees)", "sides"] == 1
+    assert record.loc["High priority (model agrees)", "graded"] == 0  # void: not counted
+    assert record.loc["+EV only", "sides"] == 1 and record.loc["+EV only", "graded"] == 0  # still open

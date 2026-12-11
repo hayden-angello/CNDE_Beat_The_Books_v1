@@ -46,10 +46,35 @@ with a citation of the GDELT Project (https://www.gdeltproject.org/).
 **Not checked yet:** the matcher's precision over a larger hand-read sample, and whether the rule misses
 NFL articles that name only players. Both are for the warehouse step.
 
-**A gap in the source:** GDELT's server holds no Web News NGrams files for late June 2025: at least 22 June to
-1 July. Asked directly on 8 December, three hours of each of six days in that span returned no file, while
-7 June and 9 July returned 7 to 9 files an hour. The history job logs such a day as "0 files landed". It is
-the offseason, so no game week is affected.
+**The history back to 2020 (started 9 December, 05:10 UTC):** a second run of `mvm-news-history` reads
+1 January 2020 to 31 May 2025 for the NFL rows only (`gdelt_nfl`); the whole files of those years are
+read and not kept. The reason is the model work: news about a player before a game can only be tested as
+a model input on seasons that have it, and two seasons are few.
+- The archive begins on 1 January 2020. Asked on 9 December for the hour from 15:00 UTC: no file on
+  15 December 2019; 12 files (311 MB) on 1 January 2020; 19 files (525 MB) on 1 July 2020; 16 (404 MB) on
+  1 July 2021; 16 (222 MB) on 1 July 2022; 8 (211 MB) on 1 July 2023; 10 (313 MB) on 1 July 2024; 9
+  (315 MB) on 15 May 2025. Thirteen such hours from 2020 to May 2025 average 297 MB; two recent ones,
+  234 MB.
+- 32 tasks, 62 days each, newest day first, so a run stopped early leaves the newest days whole. A rerun
+  skips what has landed.
+- Measured in its third minute: 213 files and 5.0 GB of GDELT's files read a minute, which is 284 GB an
+  hour. The first run took 19 hours with 16 tasks for 538 days, about 2.5 TB of files going by the whole
+  files kept since September (4.8 GB a day). At the sampled size the 1,978 days are about 12 TB, so about
+  43 hours at the measured rate. That is an estimate from thirteen sampled hours, not a count.
+- To stop it: `gcloud run jobs executions cancel mvm-news-history-2746r --region us-east1`. What has
+  landed stays.
+
+**A gap in the source:** GDELT's server holds no Web News NGrams files for 17 days, 15 June to 1 July 2025.
+The history job asked for every minute of those days and was told each time that there is no file (no request
+failed or went unanswered), and logs each as "0 files landed". Asked directly on 8 December, three hours of
+each of six days from 22 June to 1 July returned no file, while 7 June and 9 July returned 7 to 9 files an
+hour. It is the offseason, so no game week is affected.
+
+**How the two history jobs ended (9 December):** the NFL-rows job read 100,515 files from 1 June 2025 to 8
+December 2026 and kept 796,653,859 rows (295.1 GB raw, 22.6 GB stored); the whole-file job kept 18,535 files
+from 1 September 2026 (18.3 billion rows, 6,060.8 GB raw, 472.7 GB stored). All 16 tasks of each succeeded, no
+file failed and no row was unreadable. Of the whole feed from 2 September to 7 December, the rows of NFL
+articles are 0.94% of the bytes.
 
 ## 2. Polymarket (`stream/polymarket.py`)
 
