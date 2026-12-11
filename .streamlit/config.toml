@@ -1,0 +1,18 @@
+# The dashboard's look. Read by `streamlit run` from the repo root, locally and in the Cloud Run image.
+# What a theme cannot set (the wide uppercase headings, cards, pill tabs, the ticker) is in app/style.css.
+[theme]
+base = "dark"
+primaryColor = "#6b9cff"
+backgroundColor = "#07080b"
+secondaryBackgroundColor = "#11131a"
+textColor = "#edeff4"
+borderColor = "#1f232d"
+showWidgetBorder = true
+baseRadius = "large"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+headingFont = "Archivo:https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&display=swap, sans-serif"
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap, monospace"
+metricValueFontSize = "1.9rem"
+metricValueFontWeight = 900
+dataframeHeaderBackgroundColor = "#0d0f14"
+chartCategoricalColors = ["#6b9cff", "#f5b53f", "#34d399", "#a78bfa", "#9aa1ad"]
