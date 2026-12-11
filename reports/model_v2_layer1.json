@@ -1,0 +1,215 @@
+{
+  "season": 2026,
+  "gaps": [
+    "GDELT availability mentions are not in the model.",
+    "Kickoff forecasts are not joined to this model yet, so the wind and precipitation interactions are empty.",
+    "The warehouse's last final is the one in game_summary.last_kickoff. Later 2026 games are not scored.",
+    "Expected yards enter only as a prior-game rolling average. The current game's opportunity number is excluded."
+  ],
+  "game": {
+    "games": 193,
+    "ties": 1,
+    "weeks": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "last_kickoff": "2026-12-08 01:15:00+00:00",
+    "margin_mae": 9.44,
+    "total_mae": 11.27,
+    "mean_home_prob": 0.55,
+    "actual_home_rate": 0.526,
+    "winner_hits": 123,
+    "winner_n": 192
+  },
+  "availability": {
+    "n": 7390,
+    "mean_p_plays": 0.658,
+    "actual_play_rate": 0.641,
+    "reliability": [
+      {
+        "lo": 0.0,
+        "hi": 0.12,
+        "n": 396,
+        "predicted": 0.038,
+        "actual": 0.078
+      },
+      {
+        "lo": 0.12,
+        "hi": 0.25,
+        "n": 138,
+        "predicted": 0.193,
+        "actual": 0.275
+      },
+      {
+        "lo": 0.25,
+        "hi": 0.38,
+        "n": 318,
+        "predicted": 0.322,
+        "actual": 0.264
+      },
+      {
+        "lo": 0.38,
+        "hi": 0.5,
+        "n": 580,
+        "predicted": 0.444,
+        "actual": 0.322
+      },
+      {
+        "lo": 0.5,
+        "hi": 0.62,
+        "n": 988,
+        "predicted": 0.563,
+        "actual": 0.374
+      },
+      {
+        "lo": 0.62,
+        "hi": 0.75,
+        "n": 1613,
+        "predicted": 0.681,
+        "actual": 0.593
+      },
+      {
+        "lo": 0.75,
+        "hi": 0.88,
+        "n": 2679,
+        "predicted": 0.806,
+        "actual": 0.898
+      },
+      {
+        "lo": 0.88,
+        "hi": 1.0,
+        "n": 678,
+        "predicted": 0.954,
+        "actual": 0.982
+      }
+    ]
+  },
+  "yardage": [
+    {
+      "family": "rec_yds",
+      "n": 4274,
+      "mean_actual": 21.1,
+      "mean_predicted": 23.4,
+      "mae": 16.9,
+      "median_ae": 12.2
+    },
+    {
+      "family": "rush_yds",
+      "n": 1614,
+      "mean_actual": 26.1,
+      "mean_predicted": 28.1,
+      "mae": 17.7,
+      "median_ae": 12.5
+    }
+  ],
+  "yardage_bands": [
+    {
+      "family": "rec_yds",
+      "lo": 0,
+      "hi": 15,
+      "n": 1846,
+      "mean_predicted": 11.1,
+      "mean_actual": 7.0
+    },
+    {
+      "family": "rec_yds",
+      "lo": 15,
+      "hi": 30,
+      "n": 1401,
+      "mean_predicted": 20.4,
+      "mean_actual": 18.1
+    },
+    {
+      "family": "rec_yds",
+      "lo": 30,
+      "hi": 45,
+      "n": 541,
+      "mean_predicted": 36.9,
+      "mean_actual": 38.4
+    },
+    {
+      "family": "rec_yds",
+      "lo": 45,
+      "hi": 60,
+      "n": 240,
+      "mean_predicted": 51.5,
+      "mean_actual": 52.7
+    },
+    {
+      "family": "rec_yds",
+      "lo": 60,
+      "hi": 80,
+      "n": 171,
+      "mean_predicted": 68.6,
+      "mean_actual": 69.8
+    },
+    {
+      "family": "rec_yds",
+      "lo": 80,
+      "hi": 120,
+      "n": 75,
+      "mean_predicted": 90.4,
+      "mean_actual": 88.2
+    },
+    {
+      "family": "rush_yds",
+      "lo": 0,
+      "hi": 15,
+      "n": 587,
+      "mean_predicted": 10.8,
+      "mean_actual": 6.8
+    },
+    {
+      "family": "rush_yds",
+      "lo": 15,
+      "hi": 30,
+      "n": 546,
+      "mean_predicted": 21.5,
+      "mean_actual": 20.0
+    },
+    {
+      "family": "rush_yds",
+      "lo": 30,
+      "hi": 45,
+      "n": 168,
+      "mean_predicted": 36.6,
+      "mean_actual": 37.2
+    },
+    {
+      "family": "rush_yds",
+      "lo": 45,
+      "hi": 60,
+      "n": 130,
+      "mean_predicted": 53.0,
+      "mean_actual": 56.2
+    },
+    {
+      "family": "rush_yds",
+      "lo": 60,
+      "hi": 80,
+      "n": 120,
+      "mean_predicted": 68.4,
+      "mean_actual": 63.4
+    },
+    {
+      "family": "rush_yds",
+      "lo": 80,
+      "hi": 120,
+      "n": 63,
+      "mean_predicted": 96.5,
+      "mean_actual": 96.1
+    }
+  ],
+  "monotone": true
+}

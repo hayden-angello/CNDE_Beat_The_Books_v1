@@ -17,6 +17,10 @@ copied to gs://$GCS_BUCKET/stage/ and the build reports to gs://$GCS_BUCKET/repo
 With OLTP_URL set, every run first writes the lake's new sportsbook quotes and boards into the operational
 store (Cloud SQL), and the Snowflake build then reads quotes, picks and tracked picks from it.
 
+Every mode ends with the Snowflake build and then the second model (model_v2.refresh), which reads its
+inputs from that Snowflake, including the Kalshi quotes the live stream has loaded, and writes its
+raw.model_v2_* tables back for the dashboard.
+
 A step that fails is logged and the run carries on where that is safe: a failed odds pull skips the
 board (an empty board must never replace the last good one), but the warehouse still rebuilds. If the
 operational store cannot be loaded, the build reads quotes and picks from the lake files instead.
@@ -43,6 +47,8 @@ NFLVERSE = ["-m", "ingest.nflverse"]  # re-downloads the current season, skips t
 WEATHER = ["-m", "ingest.weather"]  # game-day forecast at each kickoff; a failure leaves the previous file
 ODDS = ["-m", "ingest.odds_api", "props"]
 EV = ["-m", "pipeline.ev"]  # prices the new board against the sharp books for the +EV board
+# the second model, after every warehouse build: it reads its inputs from Snowflake and writes raw.model_v2_*
+MODEL_V2 = ["-m", "model_v2.refresh", "--target", "snowflake"]
 STEPS = {
     # the forecast is pulled before every silver build: silver drops a played game that its season's
     # forecast file does not reach yet, and the pull is what extends that file
@@ -162,6 +168,8 @@ def main(mode: str, sync: bool) -> int:
         del os.environ["OLTP_URL"]  # the build is a child process, so it now finds no store configured
     if not run(["-m", "warehouse.build", "--target", "snowflake"]):
         failures.append("warehouse.build")
+    elif not run(MODEL_V2):  # reads the Snowflake just built, stream quotes included, and loads its tables back
+        failures.append("model_v2.refresh")
     if sync:
         stage = REPO / "data" / "warehouse_stage"
         upload(sorted(p.name for p in stage.glob("*.parquet")), "stage/", stage)

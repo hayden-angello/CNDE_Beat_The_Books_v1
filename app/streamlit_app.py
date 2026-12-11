@@ -20,7 +20,7 @@ import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from oltp import store  # noqa: E402
-from warehouse import REPORTS, queries, whales  # noqa: E402
+from warehouse import DUCKDB_PATH, REPORTS, queries, whales  # noqa: E402
 from warehouse.engine import Warehouse, setting  # noqa: E402
 
 BLUE, ORANGE, AQUA, NEUTRAL = "#2a78d6", "#eb6834", "#1baf7a", "#c3c2b7"
@@ -77,9 +77,22 @@ BOARD_SQL = """
 st.set_page_config(page_title="Market vs. Model", layout="wide")
 
 
+def open_warehouse():
+    """The warehouse the rest of the app reads, or None when this machine has no copy yet."""
+    target = setting("WAREHOUSE_TARGET", "duckdb")
+    if target == "duckdb" and not DUCKDB_PATH.exists():
+        return None
+    try:
+        return Warehouse(read_only=True)
+    except (Exception, SystemExit):
+        return None
+
+
 @st.cache_data(ttl=300, show_spinner=False)
 def run_sql(sql: str) -> pd.DataFrame:
-    wh = Warehouse(read_only=True)
+    wh = open_warehouse()
+    if wh is None:
+        raise RuntimeError("No warehouse is open on this machine.")
     try:
         return wh.query(sql)
     finally:
@@ -89,7 +102,9 @@ def run_sql(sql: str) -> pd.DataFrame:
 @st.cache_data(ttl=300, show_spinner=False)
 def run_named(name: str) -> pd.DataFrame | None:
     """A named analysis query, or None when its source has not been collected yet."""
-    wh = Warehouse(read_only=True)
+    wh = open_warehouse()
+    if wh is None:
+        return None
     try:
         return None if queries.missing_sources(wh, name) else queries.run(wh, name)
     finally:
@@ -184,6 +199,12 @@ def game_browser(contracts: pd.DataFrame, games: list[str], chosen: str) -> None
                              else (first["away_team"], 1 - home_wins))
         line = (f" · the model's line: {favourite} {chance:.0%} to win, by {abs(float(first['model_margin'])):.1f} "
                 f"points, {float(first['model_total']):.1f} points in total")
+    slate_games, slate_players = load_slate()
+    if slate_games is not None and game in set(slate_games["game"]):
+        line += " · " + second_model_sentence(slate_games[slate_games["game"] == game].iloc[0])
+        shown_players = slate_players[slate_players["game"] == game]
+    else:
+        shown_players = None
     st.caption(f"{game} · kickoff {clock(first['kickoff_utc'])} Central{line}. Every contract the books priced and "
                "the model scored, with an edge or without. A negative edge means the price is better than the "
                "model's probability, so there is no bet.")
@@ -198,14 +219,23 @@ def game_browser(contracts: pd.DataFrame, games: list[str], chosen: str) -> None
                     help="Unders with no caution: the kind of pick the scorecard calls an unflagged under.")
     columns = ["player", "position", "market", "bet", "book", "price", "breakeven", "model_p_side", "edge",
                "model_yards", "flags", "result", "actual_yards"]
+    config = {
+        **percent(["breakeven", "model_p_side", "edge"]),
+        "price": st.column_config.NumberColumn("Price", format="%+d"),
+        "model_p_side": st.column_config.NumberColumn("Model", format="percent"),
+        "breakeven": st.column_config.NumberColumn("Break-even", format="percent"),
+        "model_yards": st.column_config.NumberColumn("Model yards", format="%.0f"),
+        "flags": st.column_config.TextColumn("Caution", width="medium")}
+    if shown_players is not None:
+        from model_v2.slate import annotate_contracts
+        shown = annotate_contracts(shown, shown_players)
+        columns = ["player", "position", "market", "bet", "book", "price", "breakeven", "model_p_side", "edge",
+                   "model_yards", "second_p", "second_edge", "second_yards", "flags", "result", "actual_yards"]
+        config["second_p"] = st.column_config.NumberColumn("Second model", format="percent")
+        config["second_edge"] = st.column_config.NumberColumn("Second edge", format="percent")
+        config["second_yards"] = st.column_config.NumberColumn("Second model yards", format="%.0f")
     st.dataframe(shown.sort_values(["player", "market", "line", "book"])[columns], hide_index=True,
-                 use_container_width=True, height=460, column_config={
-                     **percent(["breakeven", "model_p_side", "edge"]),
-                     "price": st.column_config.NumberColumn("Price", format="%+d"),
-                     "model_p_side": st.column_config.NumberColumn("Model", format="percent"),
-                     "breakeven": st.column_config.NumberColumn("Break-even", format="percent"),
-                     "model_yards": st.column_config.NumberColumn("Model yards", format="%.0f"),
-                     "flags": st.column_config.TextColumn("Caution", width="medium")})
+                 use_container_width=True, height=460, column_config=config)
 
 
 def board_tab() -> None:
@@ -511,6 +541,10 @@ def scorecard_tab() -> None:
 
 def model_tab() -> None:
     table = run_named("model_vs_market")
+    if table is None or table.empty:
+        st.info("No model comparison has been loaded yet. It appears after `python -m pipeline.gold` and "
+                "`python -m warehouse.build`.")
+        return
     overall = table[table["season"].isna()].set_index("family")
     tiles = st.columns(3)
     for tile, family in zip(tiles, FAMILY):
@@ -559,7 +593,9 @@ def model_tab() -> None:
 @st.cache_data(ttl=300, show_spinner=False)
 def whale_results(hours: int, minimum_dollars: float, price_below: float | None, phase: str | None) -> dict | None:
     """The whale watcher's results for one window of NFL trades, or None when the live trades are not in this warehouse."""
-    wh = Warehouse(read_only=True)
+    wh = open_warehouse()
+    if wh is None:
+        return None
     try:
         newest = None if whales.missing_sources(wh) else whales.newest_trade(wh)
         if newest is None:
@@ -872,11 +908,272 @@ def ask_tab() -> None:
     st.caption("Claude can ask these and write its own SQL through the MCP server: `python -m mcp_server.server`.")
 
 
+def second_model_table(name: str) -> pd.DataFrame | None:
+    """One of the raw.model_v2_* tables model_v2.refresh loads, or None until a refresh has loaded it."""
+    try:
+        return run_sql(f"SELECT * FROM raw.model_v2_{name}")
+    except Exception:
+        return None
+
+
+def load_slate() -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
+    """Pregame projections for games with no final, or nothing until `python -m model_v2.refresh` has run."""
+    games, players = second_model_table("slate_games"), second_model_table("slate_players")
+    if games is None or players is None:
+        return None, None
+    return games, players
+
+
+def second_model_report(name: str) -> dict | None:
+    """The layer-1 or layer-2 report as model_v2.refresh last loaded it."""
+    reports = second_model_table("reports")
+    if reports is None or reports.empty or name not in set(reports["name"]):
+        return None
+    return json.loads(reports.loc[reports["name"] == name, "body"].iloc[0])
+
+
+def _naive_utc(moment) -> pd.Timestamp:
+    ts = pd.Timestamp(moment)
+    if ts.tzinfo is not None:
+        ts = ts.tz_convert("UTC").tz_localize(None)
+    return ts
+
+
+def second_model_sentence(row: pd.Series) -> str:
+    """The same game line the original model prints, from the second model's margin, total and win probability."""
+    home_wins = float(row["proj_home_prob"])
+    favourite, chance = ((row["home_team"], home_wins) if home_wins >= 0.5
+                         else (row["away_team"], 1 - home_wins))
+    sentence = (f"the second model's line: {favourite} {chance:.0%} to win, "
+                f"by {abs(float(row['proj_margin'])):.1f} points, {float(row['proj_total']):.1f} points in total")
+    posted = []
+    if pd.notna(row["spread_line"]):
+        posted.append(f"{row['home_team']} {float(row['spread_line']):+.1f}")
+    if pd.notna(row["total_line"]):
+        posted.append(f"total {float(row['total_line']):.1f}")
+    if posted:
+        sentence += ". Schedule line: " + ", ".join(posted)
+    return sentence
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def posted_line(game_id: str) -> tuple[float | None, float | None] | None:
+    """The spread and total on the warehouse's game row, or None when that row is not there.
+
+    spread_line is the home team's number, the same sign as the schedule file.
+    """
+    if not game_id.replace("_", "").isalnum():
+        return None
+    wh = open_warehouse()
+    if wh is None:
+        return None
+    try:
+        frame = wh.query(
+            "SELECT spread_line, total_line FROM mart.dim_game "
+            f"WHERE game_id = '{game_id}'")
+    except (Exception, SystemExit):
+        return None
+    finally:
+        wh.close()
+    if frame is None or frame.empty:
+        return None
+    spread, total = frame.iloc[0]["spread_line"], frame.iloc[0]["total_line"]
+    return (None if pd.isna(spread) else float(spread), None if pd.isna(total) else float(total))
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def latest_book_lines(game_id: str) -> pd.DataFrame | None:
+    """The latest pre-kickoff price each book has for this game, or None when the warehouse is not open."""
+    if not game_id.replace("_", "").isalnum():
+        return None
+    wh = open_warehouse()
+    if wh is None:
+        return None
+    sql = f"""
+        SELECT q.game_id, q.gsis_id, p.full_name AS player, p.position,
+               q.family, q.line, q.is_alt, q.book,
+               q.over_price, q.under_price, q.over_breakeven, q.under_breakeven, q.fetched_at
+        FROM mart.fact_prop_quote q
+        LEFT JOIN mart.dim_player p ON p.gsis_id = q.gsis_id AND p.is_current
+        WHERE q.is_latest AND q.minutes_to_kickoff >= 0
+          AND q.over_price IS NOT NULL AND q.under_price IS NOT NULL
+          AND q.game_id = '{game_id}'
+    """
+    try:
+        return wh.query(sql)
+    except (Exception, SystemExit):
+        return None
+    finally:
+        wh.close()
+
+
+def games_section() -> None:
+    """One game at a time: the second model's line, its player projections, and the current book prices."""
+    st.markdown("**Games**")
+    games, players = load_slate()
+    if games is None or games.empty:
+        st.info("No upcoming games have been scored yet. The refresh job loads them; locally, run "
+                "`python -m model_v2.refresh` after `python -m warehouse.build`. "
+                "The book prices below come from the warehouse and refresh with this page, so a new line does not "
+                "need another fit.")
+        return
+    games = games.sort_values("kickoff_utc").reset_index(drop=True)
+    kick = pd.to_datetime(games["kickoff_utc"], utc=True)
+    closest = int((kick - pd.Timestamp.now(tz="UTC")).abs().to_numpy().argmin())
+    game = st.selectbox("Game", games["game"].tolist(), index=closest, key="second_model_game")
+    row = games[games["game"] == game].iloc[0].copy()
+    posted = posted_line(str(row["game_id"]))
+    if posted is not None:
+        if posted[0] is not None:
+            row["spread_line"] = posted[0]
+        if posted[1] is not None:
+            row["total_line"] = posted[1]
+    st.caption(f"{game} · kickoff {clock(_naive_utc(row['kickoff_utc']))} Central · {second_model_sentence(row)}. "
+               f"Starters on the schedule: {row['away_qb_name']} and {row['home_qb_name']}. "
+               "A yard total is what the model expects if he plays.")
+    of_game = players[players["game_id"] == row["game_id"]]
+    show = of_game[(of_game["p_plays"] >= 0.5) & (
+        (of_game["rec_if_plays"].fillna(0) >= 15) | (of_game["rush_if_plays"].fillna(0) >= 15)
+        | (of_game["is_qb1"] == 1))]
+    show = show.sort_values(["team", "p_plays"], ascending=[True, False])
+    if show.empty:
+        st.caption("The weekly roster for this game is not in the file yet, so there is no player list. "
+                   "The game line above still stands.")
+    else:
+        table = pd.DataFrame({
+            "Player": show["full_name"], "Pos": show["position"], "Team": show["team"],
+            "Chance he plays": show["p_plays"], "Receiving if he plays": show["rec_if_plays"],
+            "Rushing if he plays": show["rush_if_plays"], "Report": show["report_status"],
+        })
+        st.dataframe(table, hide_index=True, use_container_width=True, column_config={
+            "Chance he plays": st.column_config.NumberColumn(format="percent"),
+            "Receiving if he plays": st.column_config.NumberColumn(format="%.0f"),
+            "Rushing if he plays": st.column_config.NumberColumn(format="%.0f")})
+    st.markdown("**Book lines for this game**")
+    lines = latest_book_lines(str(row["game_id"]))
+    if lines is None:
+        st.caption("No warehouse is open on this machine, so the book prices are not on this page yet. "
+                   "When mart.fact_prop_quote is loaded, this table is each book's latest pre-kickoff price, "
+                   "rescored by the second model, and it refreshes every few minutes.")
+        return
+    if lines.empty:
+        st.caption("The warehouse has no pre-kickoff price for this game yet.")
+        return
+    from model_v2.slate import score_book_lines
+    scored = with_bet(score_book_lines(lines, of_game))
+    if scored.empty:
+        st.caption("The books have prices, and none of them match a player on this slate.")
+        return
+    priced = pd.to_datetime(scored["fetched_at"]).max()
+    st.caption(f"Prices as of {priced}. The edge is the second model's probability of the side it takes, minus "
+               "that price's break-even. A negative edge means the price is better than the model's probability, "
+               "so there is no bet.")
+    columns = ["player", "position", "market", "bet", "book", "price", "breakeven", "model_p_side", "edge",
+               "model_yards", "p_plays"]
+    st.dataframe(scored.sort_values("edge", ascending=False)[columns], hide_index=True, use_container_width=True,
+                 height=460, column_config={
+                     **percent(["breakeven", "model_p_side", "edge", "p_plays"]),
+                     "price": st.column_config.NumberColumn("Price", format="%+d"),
+                     "model_p_side": st.column_config.NumberColumn("Second model", format="percent"),
+                     "breakeven": st.column_config.NumberColumn("Break-even", format="percent"),
+                     "model_yards": st.column_config.NumberColumn("Yards if he plays", format="%.0f"),
+                     "p_plays": st.column_config.NumberColumn("Chance he plays", format="percent")})
+
+
+def second_model_tab() -> None:
+    """The model in model_v2/, read from the raw.model_v2_* tables its refresh loads. It does not refit anything."""
+    st.caption("This tab is the second model. The Model vs. market tab is the original one. "
+               "Nothing here is refit when the page loads: the refresh job fits it on the warehouse, "
+               "Kalshi's live stream included, and loads the results back. Book prices refresh from the warehouse.")
+    games_section()
+    first, second = second_model_report("layer1"), second_model_report("layer2")
+    if first is None and second is None:
+        st.info("No second-model report in the warehouse yet. The refresh job loads one; locally, run "
+                "`python -m model_v2.refresh`.")
+        return
+    if first is not None:
+        st.markdown("**Layer 1, on the finished 2026 games in the warehouse**")
+        game, avail = first["game"], first["availability"]
+        tiles = st.columns(4)
+        tiles[0].metric("Margin, average error", f"{game['margin_mae']} pts")
+        tiles[1].metric("Total, average error", f"{game['total_mae']} pts")
+        tiles[2].metric("Winner called", f"{game['winner_hits']} of {game['winner_n']}")
+        tiles[3].metric("Play rate", f"{avail['mean_p_plays']:.0%} / {avail['actual_play_rate']:.0%}",
+                        help="Mean predicted chance he plays, then the share who played.")
+        yards = pd.DataFrame(first["yardage"])
+        st.dataframe(yards, hide_index=True, use_container_width=True, column_config={
+            "family": "Market", "n": "Players", "mean_actual": "Mean actual yards",
+            "mean_predicted": "Mean predicted", "mae": "Average error", "median_ae": "Median error"})
+    if second is None:
+        st.info("Layer 2 is not in the warehouse yet: `python -m model_v2.refresh`.")
+        return
+    quotes = second.get("quotes", {})
+    if quotes.get("with_candle"):
+        st.caption(f"{quotes['with_candle']:,} Kalshi markets had a quote before kickoff; "
+                   f"{quotes.get('from_stream', 0):,} of those prices came from the live stream's 15-second "
+                   "quotes, the rest from hourly candles.")
+    st.markdown("**Layer 2. The fee rule is unchanged. The extra cutoffs are slices of that same list.**")
+    st.caption(second["weight_sentence"])
+    block = second.get("vs_kalshi", second)
+    st.markdown("**Layer 1 against Kalshi**")
+    early, later = block.get("early", {}), block.get("later", {})
+    if early or later:
+        tiles = st.columns(2)
+        tiles[0].metric("Weeks 1–2, cents per dollar",
+                        "none" if not early.get("bets") else f"{early['roi'] * 100:+.1f}")
+        tiles[1].metric("Weeks 3 onward, cents per dollar",
+                        "none" if not later.get("bets") else f"{later['roi'] * 100:+.1f}")
+    if block.get("cutoffs"):
+        st.dataframe(pd.DataFrame(block["cutoffs"])[["cutoff", "bets", "games", "win_rate", "roi"]],
+                     hide_index=True, use_container_width=True, column_config={
+                         "cutoff": "Edge after the fee",
+                         "win_rate": st.column_config.NumberColumn("Settled our way", format="percent"),
+                         "roi": st.column_config.NumberColumn("Return on stake", format="percent")})
+    families = pd.DataFrame(block["families"])
+    families.loc[families["family"] == "all", ["mean_actual_yards", "mean_line", "mean_points"]] = None
+    show = families.rename(columns={"family": "Market", "bets": "Bets", "games": "Games", "roi": "Cents per dollar",
+                                    "win_rate": "Settled our way", "mean_price": "Average price",
+                                    "mean_actual_yards": "Mean yards", "mean_line": "Mean line",
+                                    "mean_points": "Mean points"})
+    show["Cents per dollar"] = (pd.to_numeric(show["Cents per dollar"], errors="coerce") * 100).round(1)
+    st.dataframe(show[["Market", "Bets", "Games", "Settled our way", "Cents per dollar", "Average price",
+                       "Mean yards", "Mean line", "Mean points"]],
+                 hide_index=True, use_container_width=True, column_config={
+                     "Settled our way": st.column_config.NumberColumn(format="percent"),
+                     "Cents per dollar": st.column_config.NumberColumn(format="%+.1f"),
+                     "Average price": st.column_config.NumberColumn(format="%.3f"),
+                     "Mean yards": st.column_config.NumberColumn(format="%.1f"),
+                     "Mean line": st.column_config.NumberColumn(format="%.1f"),
+                     "Mean points": st.column_config.NumberColumn(format="%+.2f")})
+    if block.get("coverage"):
+        st.markdown("**Hit rate as more of the ranked list is included**")
+        cover = pd.DataFrame(block["coverage"])
+        st.dataframe(cover[["coverage", "bets", "win_rate", "roi"]], hide_index=True, use_container_width=True,
+                     column_config={
+                         "coverage": st.column_config.NumberColumn("Coverage", format="percent"),
+                         "win_rate": st.column_config.NumberColumn("Settled our way", format="percent"),
+                         "roi": st.column_config.NumberColumn("Return on stake", format="percent")})
+    if block.get("weekly"):
+        st.markdown("**Week by week, profit per contract. Weeks 1 and 2 are missing most of their Kalshi candles.**")
+        st.dataframe(pd.DataFrame(block["weekly"]), hide_index=True, use_container_width=True, height=528,
+                     column_config={
+            "win_rate": st.column_config.NumberColumn("Settled our way", format="percent"),
+            "pnl": st.column_config.NumberColumn("This week", format="%+.2f"),
+            "cumulative_pnl": st.column_config.NumberColumn("Cumulative", format="%+.2f")})
+    if second.get("lists_match", True):
+        st.caption("Layer 1 against the consensus matches the Kalshi list on this run: no sportsbook had 30 "
+                   "settled pre-kickoff prices in the warehouse before a week, so the consensus is Kalshi's price.")
+    with st.expander("What this run did not have"):
+        for gap in second["gaps"]:
+            st.markdown(f"- {gap}")
+
+
 st.title("Market vs. Model")
 st.caption("Does a model built from public NFL stats price player and game outcomes as well as the market does, "
            "and where do the two disagree?")
-tabs = st.tabs(["Edge board", "+EV", "Scorecard", "Model vs. market", "Whale watcher", "Data and pipeline",
-                "Ask the warehouse"])
-for tab, render in zip(tabs, (board_tab, ev_tab, scorecard_tab, model_tab, whale_tab, pipeline_tab, ask_tab)):
+tabs = st.tabs(["Edge board", "+EV", "Scorecard", "Model vs. market", "Second model", "Whale watcher",
+                "Data and pipeline", "Ask the warehouse"])
+for tab, render in zip(tabs, (board_tab, ev_tab, scorecard_tab, model_tab, second_model_tab, whale_tab,
+                              pipeline_tab, ask_tab)):
     with tab:
         render()

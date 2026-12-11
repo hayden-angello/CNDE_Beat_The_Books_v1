@@ -28,7 +28,7 @@ def test_board_without_a_key_skips_the_odds_steps_but_still_builds(monkeypatch):
     monkeypatch.setattr(refresh, "run", fake_run(calls))
     assert refresh.main("board", sync=False) == 0
     assert "ingest.odds_api" not in calls and "pipeline.board" not in calls
-    assert calls[-1] == "warehouse.build"
+    assert calls[-2:] == ["warehouse.build", "model_v2.refresh"]
 
 
 def test_a_failed_odds_pull_keeps_the_last_board(monkeypatch):
@@ -37,7 +37,7 @@ def test_a_failed_odds_pull_keeps_the_last_board(monkeypatch):
     monkeypatch.setattr(refresh, "run", fake_run(calls, failing={"ingest.odds_api"}))
     assert refresh.main("board", sync=False) == 1
     assert "pipeline.board" not in calls and "pipeline.odds" not in calls
-    assert calls[-1] == "warehouse.build"
+    assert calls[-2:] == ["warehouse.build", "model_v2.refresh"]
 
 
 def test_the_closing_run_rebuilds_the_board_after_fresh_injuries_and_prices(monkeypatch):
@@ -46,7 +46,7 @@ def test_the_closing_run_rebuilds_the_board_after_fresh_injuries_and_prices(monk
     monkeypatch.setattr(refresh, "run", fake_run(calls))
     assert refresh.main("close", sync=False) == 0
     assert calls == ["ingest.nflverse", "ingest.weather", "ingest.odds_api", "pipeline.odds", "pipeline.board",
-                     "ingest.oddspapi", "pipeline.ev", "warehouse.build"]
+                     "ingest.oddspapi", "pipeline.ev", "warehouse.build", "model_v2.refresh"]
 
 
 def test_a_failed_closing_pull_keeps_the_morning_board(monkeypatch):
@@ -54,7 +54,7 @@ def test_a_failed_closing_pull_keeps_the_morning_board(monkeypatch):
     monkeypatch.setenv("ODDS_API_KEY", "test")
     monkeypatch.setattr(refresh, "run", fake_run(calls, failing={"ingest.odds_api"}))
     assert refresh.main("close", sync=False) == 1
-    assert "pipeline.board" not in calls and calls[-1] == "warehouse.build"
+    assert "pipeline.board" not in calls and calls[-2:] == ["warehouse.build", "model_v2.refresh"]
     assert "pipeline.ev" not in calls and "ingest.oddspapi" not in calls  # an old board is never re-priced
 
 
@@ -79,13 +79,13 @@ def test_every_run_that_builds_silver_pulls_the_forecast_first():
             assert modules.index("ingest.weather") < modules.index("pipeline.silver"), mode
 
 
-def test_every_mode_ends_with_the_warehouse(monkeypatch):
+def test_every_mode_ends_with_the_warehouse_then_the_second_model(monkeypatch):
     monkeypatch.setenv("ODDS_API_KEY", "test")
     for mode in refresh.STEPS:
         calls = []
         monkeypatch.setattr(refresh, "run", fake_run(calls))
         assert refresh.main(mode, sync=False) == 0
-        assert calls[-1] == "warehouse.build"
+        assert calls[-2:] == ["warehouse.build", "model_v2.refresh"]
 
 
 def test_without_a_kalshi_history_silver_is_never_rebuilt(monkeypatch, tmp_path):
@@ -94,7 +94,7 @@ def test_without_a_kalshi_history_silver_is_never_rebuilt(monkeypatch, tmp_path)
     monkeypatch.setattr(refresh, "run", fake_run(calls, failing={"ingest.kalshi_backfill"}))
     assert refresh.main("full", sync=False) == 1
     assert "pipeline.silver" not in calls and "pipeline.gold" not in calls
-    assert "pipeline.features" in calls and calls[-1] == "warehouse.build"
+    assert "pipeline.features" in calls and calls[-2:] == ["warehouse.build", "model_v2.refresh"]
 
 
 def test_a_rate_limited_kalshi_update_still_rebuilds_from_the_history_it_has(monkeypatch, tmp_path):
@@ -111,7 +111,7 @@ def test_without_an_operational_store_nothing_is_loaded_into_one(monkeypatch):
     calls = []
     monkeypatch.setattr(refresh, "run", fake_run(calls))
     assert refresh.main("grade", sync=False) == 0
-    assert "oltp.load" not in calls and calls[-1] == "warehouse.build"
+    assert "oltp.load" not in calls and calls[-2:] == ["warehouse.build", "model_v2.refresh"]
 
 
 def test_with_an_operational_store_every_mode_loads_it_just_before_the_build(monkeypatch):
@@ -121,7 +121,7 @@ def test_with_an_operational_store_every_mode_loads_it_just_before_the_build(mon
         calls = []
         monkeypatch.setattr(refresh, "run", fake_run(calls))
         assert refresh.main(mode, sync=False) == 0
-        assert calls[-2:] == ["oltp.load", "warehouse.build"]
+        assert calls[-3:] == ["oltp.load", "warehouse.build", "model_v2.refresh"]
         assert os.environ["OLTP_URL"] == "postgresql://scratch"  # still set, so the build reads the store
 
 
@@ -137,5 +137,26 @@ def test_a_store_that_cannot_be_loaded_fails_the_run_but_the_warehouse_still_bui
     monkeypatch.setenv("OLTP_URL", "postgresql://unreachable")
     monkeypatch.setattr(refresh, "run", run)
     assert refresh.main("grade", sync=False) == 1
-    assert calls[-2:] == ["oltp.load", "warehouse.build"]
+    assert calls[-3:] == ["oltp.load", "warehouse.build", "model_v2.refresh"]
     assert store_at_build == [None]  # the build was told there is no store, so it exports from the lake files
+
+
+def test_the_second_model_reads_the_snowflake_the_run_just_built(monkeypatch):
+    args = []
+    monkeypatch.setattr(refresh, "run", lambda step: args.append(step) or True)
+    assert refresh.main("grade", sync=False) == 0
+    assert args[-1] == ["-m", "model_v2.refresh", "--target", "snowflake"]
+
+
+def test_a_failed_build_skips_the_second_model(monkeypatch):
+    calls = []
+    monkeypatch.setattr(refresh, "run", fake_run(calls, failing={"warehouse.build"}))
+    assert refresh.main("grade", sync=False) == 1
+    assert calls[-1] == "warehouse.build" and "model_v2.refresh" not in calls
+
+
+def test_a_failed_second_model_fails_the_run_after_the_build(monkeypatch):
+    calls = []
+    monkeypatch.setattr(refresh, "run", fake_run(calls, failing={"model_v2.refresh"}))
+    assert refresh.main("grade", sync=False) == 1
+    assert calls[-2:] == ["warehouse.build", "model_v2.refresh"]

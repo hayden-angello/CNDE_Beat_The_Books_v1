@@ -1,0 +1,467 @@
+{
+  "same_price": true,
+  "bets": {
+    "model_v2": {
+      "Kalshi": {
+        "summary": {
+          "bets": 3116,
+          "games": 188,
+          "staked": 1376.17,
+          "pnl": 64.83,
+          "roi": 0.0471,
+          "win_rate": 0.4625,
+          "mean_price": 0.427,
+          "roi_ci95": [
+            0.0076,
+            0.0848
+          ],
+          "mean_actual_yards": 33.8,
+          "mean_line": 31.2,
+          "mean_points": -0.95
+        },
+        "weekly": [
+          {
+            "week": 1,
+            "bets": 53,
+            "pnl": -0.48,
+            "cumulative_pnl": -0.48,
+            "win_rate": 0.377
+          },
+          {
+            "week": 2,
+            "bets": 13,
+            "pnl": 1.87,
+            "cumulative_pnl": 1.39,
+            "win_rate": 0.538
+          },
+          {
+            "week": 3,
+            "bets": 268,
+            "pnl": -2.05,
+            "cumulative_pnl": -0.66,
+            "win_rate": 0.418
+          },
+          {
+            "week": 4,
+            "bets": 302,
+            "pnl": 22.04,
+            "cumulative_pnl": 21.38,
+            "win_rate": 0.507
+          },
+          {
+            "week": 5,
+            "bets": 272,
+            "pnl": 4.41,
+            "cumulative_pnl": 25.79,
+            "win_rate": 0.441
+          },
+          {
+            "week": 6,
+            "bets": 271,
+            "pnl": -1.61,
+            "cumulative_pnl": 24.18,
+            "win_rate": 0.443
+          },
+          {
+            "week": 7,
+            "bets": 265,
+            "pnl": 14.6,
+            "cumulative_pnl": 38.78,
+            "win_rate": 0.506
+          },
+          {
+            "week": 8,
+            "bets": 274,
+            "pnl": -1.65,
+            "cumulative_pnl": 37.13,
+            "win_rate": 0.445
+          },
+          {
+            "week": 9,
+            "bets": 284,
+            "pnl": -2.38,
+            "cumulative_pnl": 34.75,
+            "win_rate": 0.451
+          },
+          {
+            "week": 10,
+            "bets": 272,
+            "pnl": 6.37,
+            "cumulative_pnl": 41.13,
+            "win_rate": 0.474
+          },
+          {
+            "week": 11,
+            "bets": 259,
+            "pnl": 7.12,
+            "cumulative_pnl": 48.24,
+            "win_rate": 0.494
+          },
+          {
+            "week": 12,
+            "bets": 313,
+            "pnl": 19.31,
+            "cumulative_pnl": 67.55,
+            "win_rate": 0.502
+          },
+          {
+            "week": 13,
+            "bets": 270,
+            "pnl": -2.73,
+            "cumulative_pnl": 64.83,
+            "win_rate": 0.411
+          }
+        ]
+      },
+      "consensus": {
+        "summary": {
+          "bets": 3116,
+          "games": 188,
+          "staked": 1376.17,
+          "pnl": 64.83,
+          "roi": 0.0471,
+          "win_rate": 0.4625,
+          "mean_price": 0.427,
+          "roi_ci95": [
+            0.0076,
+            0.0848
+          ],
+          "mean_actual_yards": 33.8,
+          "mean_line": 31.2,
+          "mean_points": -0.95
+        },
+        "weekly": [
+          {
+            "week": 1,
+            "bets": 53,
+            "pnl": -0.48,
+            "cumulative_pnl": -0.48,
+            "win_rate": 0.377
+          },
+          {
+            "week": 2,
+            "bets": 13,
+            "pnl": 1.87,
+            "cumulative_pnl": 1.39,
+            "win_rate": 0.538
+          },
+          {
+            "week": 3,
+            "bets": 268,
+            "pnl": -2.05,
+            "cumulative_pnl": -0.66,
+            "win_rate": 0.418
+          },
+          {
+            "week": 4,
+            "bets": 302,
+            "pnl": 22.04,
+            "cumulative_pnl": 21.38,
+            "win_rate": 0.507
+          },
+          {
+            "week": 5,
+            "bets": 272,
+            "pnl": 4.41,
+            "cumulative_pnl": 25.79,
+            "win_rate": 0.441
+          },
+          {
+            "week": 6,
+            "bets": 271,
+            "pnl": -1.61,
+            "cumulative_pnl": 24.18,
+            "win_rate": 0.443
+          },
+          {
+            "week": 7,
+            "bets": 265,
+            "pnl": 14.6,
+            "cumulative_pnl": 38.78,
+            "win_rate": 0.506
+          },
+          {
+            "week": 8,
+            "bets": 274,
+            "pnl": -1.65,
+            "cumulative_pnl": 37.13,
+            "win_rate": 0.445
+          },
+          {
+            "week": 9,
+            "bets": 284,
+            "pnl": -2.38,
+            "cumulative_pnl": 34.75,
+            "win_rate": 0.451
+          },
+          {
+            "week": 10,
+            "bets": 272,
+            "pnl": 6.37,
+            "cumulative_pnl": 41.13,
+            "win_rate": 0.474
+          },
+          {
+            "week": 11,
+            "bets": 259,
+            "pnl": 7.12,
+            "cumulative_pnl": 48.24,
+            "win_rate": 0.494
+          },
+          {
+            "week": 12,
+            "bets": 313,
+            "pnl": 19.31,
+            "cumulative_pnl": 67.55,
+            "win_rate": 0.502
+          },
+          {
+            "week": 13,
+            "bets": 270,
+            "pnl": -2.73,
+            "cumulative_pnl": 64.83,
+            "win_rate": 0.411
+          }
+        ]
+      }
+    },
+    "original": {
+      "Kalshi": {
+        "summary": {
+          "bets": 3125,
+          "games": 190,
+          "staked": 1443.52,
+          "pnl": 6.48,
+          "roi": 0.0045,
+          "win_rate": 0.464,
+          "mean_price": 0.447,
+          "roi_ci95": [
+            -0.0297,
+            0.0393
+          ],
+          "mean_actual_yards": 33.8,
+          "mean_line": 32.0,
+          "mean_points": -3.99
+        },
+        "weekly": [
+          {
+            "week": 1,
+            "bets": 51,
+            "pnl": -4.55,
+            "cumulative_pnl": -4.55,
+            "win_rate": 0.294
+          },
+          {
+            "week": 2,
+            "bets": 14,
+            "pnl": 0.97,
+            "cumulative_pnl": -3.58,
+            "win_rate": 0.429
+          },
+          {
+            "week": 3,
+            "bets": 268,
+            "pnl": 4.36,
+            "cumulative_pnl": 0.79,
+            "win_rate": 0.459
+          },
+          {
+            "week": 4,
+            "bets": 305,
+            "pnl": 1.92,
+            "cumulative_pnl": 2.7,
+            "win_rate": 0.472
+          },
+          {
+            "week": 5,
+            "bets": 274,
+            "pnl": 1.96,
+            "cumulative_pnl": 4.67,
+            "win_rate": 0.467
+          },
+          {
+            "week": 6,
+            "bets": 272,
+            "pnl": 5.72,
+            "cumulative_pnl": 10.39,
+            "win_rate": 0.493
+          },
+          {
+            "week": 7,
+            "bets": 260,
+            "pnl": 3.35,
+            "cumulative_pnl": 13.74,
+            "win_rate": 0.492
+          },
+          {
+            "week": 8,
+            "bets": 273,
+            "pnl": 0.76,
+            "cumulative_pnl": 14.5,
+            "win_rate": 0.476
+          },
+          {
+            "week": 9,
+            "bets": 284,
+            "pnl": 8.14,
+            "cumulative_pnl": 22.64,
+            "win_rate": 0.489
+          },
+          {
+            "week": 10,
+            "bets": 276,
+            "pnl": -14.71,
+            "cumulative_pnl": 7.93,
+            "win_rate": 0.413
+          },
+          {
+            "week": 11,
+            "bets": 258,
+            "pnl": -1.58,
+            "cumulative_pnl": 6.35,
+            "win_rate": 0.469
+          },
+          {
+            "week": 12,
+            "bets": 319,
+            "pnl": 7.69,
+            "cumulative_pnl": 14.03,
+            "win_rate": 0.486
+          },
+          {
+            "week": 13,
+            "bets": 271,
+            "pnl": -7.55,
+            "cumulative_pnl": 6.48,
+            "win_rate": 0.417
+          }
+        ]
+      },
+      "consensus": {
+        "summary": {
+          "bets": 3125,
+          "games": 190,
+          "staked": 1443.52,
+          "pnl": 6.48,
+          "roi": 0.0045,
+          "win_rate": 0.464,
+          "mean_price": 0.447,
+          "roi_ci95": [
+            -0.0297,
+            0.0393
+          ],
+          "mean_actual_yards": 33.8,
+          "mean_line": 32.0,
+          "mean_points": -3.99
+        },
+        "weekly": [
+          {
+            "week": 1,
+            "bets": 51,
+            "pnl": -4.55,
+            "cumulative_pnl": -4.55,
+            "win_rate": 0.294
+          },
+          {
+            "week": 2,
+            "bets": 14,
+            "pnl": 0.97,
+            "cumulative_pnl": -3.58,
+            "win_rate": 0.429
+          },
+          {
+            "week": 3,
+            "bets": 268,
+            "pnl": 4.36,
+            "cumulative_pnl": 0.79,
+            "win_rate": 0.459
+          },
+          {
+            "week": 4,
+            "bets": 305,
+            "pnl": 1.92,
+            "cumulative_pnl": 2.7,
+            "win_rate": 0.472
+          },
+          {
+            "week": 5,
+            "bets": 274,
+            "pnl": 1.96,
+            "cumulative_pnl": 4.67,
+            "win_rate": 0.467
+          },
+          {
+            "week": 6,
+            "bets": 272,
+            "pnl": 5.72,
+            "cumulative_pnl": 10.39,
+            "win_rate": 0.493
+          },
+          {
+            "week": 7,
+            "bets": 260,
+            "pnl": 3.35,
+            "cumulative_pnl": 13.74,
+            "win_rate": 0.492
+          },
+          {
+            "week": 8,
+            "bets": 273,
+            "pnl": 0.76,
+            "cumulative_pnl": 14.5,
+            "win_rate": 0.476
+          },
+          {
+            "week": 9,
+            "bets": 284,
+            "pnl": 8.14,
+            "cumulative_pnl": 22.64,
+            "win_rate": 0.489
+          },
+          {
+            "week": 10,
+            "bets": 276,
+            "pnl": -14.71,
+            "cumulative_pnl": 7.93,
+            "win_rate": 0.413
+          },
+          {
+            "week": 11,
+            "bets": 258,
+            "pnl": -1.58,
+            "cumulative_pnl": 6.35,
+            "win_rate": 0.469
+          },
+          {
+            "week": 12,
+            "bets": 319,
+            "pnl": 7.69,
+            "cumulative_pnl": 14.03,
+            "win_rate": 0.486
+          },
+          {
+            "week": 13,
+            "bets": 271,
+            "pnl": -7.55,
+            "cumulative_pnl": 6.48,
+            "win_rate": 0.417
+          }
+        ]
+      }
+    }
+  },
+  "yards": {
+    "model_v2": {
+      "n": 3527,
+      "mae": 20.5,
+      "mean_actual": 33.8,
+      "mean_predicted": 32.4
+    },
+    "original": {
+      "n": 3527,
+      "mae": 20.4,
+      "mean_actual": 33.8,
+      "mean_predicted": 31.6
+    }
+  }
+}

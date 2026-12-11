@@ -140,6 +140,102 @@ def nfl_injuries() -> pd.DataFrame:
     return injuries[INJURY_COLS].astype({"season": "int64", "week": "int64"})
 
 
+# ---------- nflverse releases the second model (model_v2/) reads from the warehouse ----------
+
+def _release(release: str, columns: list[str]) -> pd.DataFrame:
+    """The named columns of every season file of one nflverse release; a column a season lacks is empty."""
+    import pyarrow.parquet as pq
+
+    frames = []
+    for path in sorted((silver.NFLVERSE / release).glob("*.parquet")):
+        names = set(pq.read_schema(path).names)
+        frame = pd.read_parquet(path, columns=[c for c in columns if c in names])
+        frames.append(frame.reindex(columns=columns))
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=columns)
+
+
+def _typed(frame: pd.DataFrame, text: list[str], numbers: list[str]) -> pd.DataFrame:
+    """One type per column whatever the season: nflverse stores some ids and counts differently by year."""
+    out = frame.copy()
+    for col in text:
+        out[col] = out[col].astype("string")
+    for col in numbers:
+        out[col] = pd.to_numeric(out[col], errors="coerce").astype("float64")
+    return out
+
+
+def nfl_game_qbs() -> pd.DataFrame:
+    """The starting quarterback the schedule lists for each side."""
+    games = pd.read_csv(silver.NFLVERSE / "games" / "games.csv")
+    games = games[games["season"] >= silver.FIRST_SEASON]
+    return _typed(games[["game_id", "home_qb_id", "away_qb_id", "home_qb_name", "away_qb_name"]],
+                  ["game_id", "home_qb_id", "away_qb_id", "home_qb_name", "away_qb_name"], [])
+
+
+def nfl_stats_player() -> pd.DataFrame:
+    """Weekly player stats with the share and air-yard columns fact_player_game leaves out."""
+    text = ["player_id", "game_id", "team", "opponent_team", "position", "position_group"]
+    numbers = ["season", "week", "carries", "rushing_yards", "targets", "receptions", "receiving_yards",
+               "receiving_air_yards", "target_share", "air_yards_share", "attempts", "passing_yards"]
+    stats = _release("stats_player", text + numbers)
+    stats = stats[(pd.to_numeric(stats["season"], errors="coerce") >= silver.FIRST_SEASON)]
+    return _typed(stats, text, numbers).astype({"season": "int64", "week": "int64"})
+
+
+def nfl_pbp() -> pd.DataFrame:
+    """Run and pass plays with an EPA: the team, quarterback and red-zone inputs of the second model."""
+    text = ["game_id", "posteam", "defteam", "play_type", "passer_player_id", "receiver_player_id",
+            "rusher_player_id"]
+    numbers = ["season", "epa", "qb_epa", "yards_gained", "yardline_100"]
+    plays = _release("pbp", text + numbers)
+    plays = plays[plays["play_type"].isin(["pass", "run"]) & plays["epa"].notna()
+                  & (pd.to_numeric(plays["season"], errors="coerce") >= silver.FIRST_SEASON)]
+    return _typed(plays, text, numbers).astype({"season": "int64"})
+
+
+def nfl_snap_counts() -> pd.DataFrame:
+    """Offensive snaps per player and game, keyed by gsis_id (nflverse keys snaps by the PFR id)."""
+    snaps = _release("snap_counts", ["season", "game_id", "pfr_player_id", "team", "offense_snaps", "offense_pct"])
+    snaps = snaps[pd.to_numeric(snaps["season"], errors="coerce") >= silver.FIRST_SEASON]
+    ids = pd.read_parquet(silver.NFLVERSE / "players" / "players.parquet", columns=["gsis_id", "pfr_id"]).dropna()
+    snaps = snaps.merge(ids.drop_duplicates("pfr_id"), left_on="pfr_player_id", right_on="pfr_id", how="inner")
+    return _typed(snaps[["gsis_id", "game_id", "team", "offense_snaps", "offense_pct"]],
+                  ["gsis_id", "game_id", "team"], ["offense_snaps", "offense_pct"])
+
+
+def nfl_ep_weekly() -> pd.DataFrame:
+    """nflverse's expected receiving and rushing yards per player and week."""
+    text = ["player_id", "posteam"]
+    numbers = ["season", "week", "rec_yards_gained_exp", "rush_yards_gained_exp"]
+    expected = _release("ep_weekly", text + numbers)
+    expected = expected[expected["player_id"].notna()
+                        & (pd.to_numeric(expected["season"], errors="coerce") >= silver.FIRST_SEASON)]
+    return _typed(expected, text, numbers).astype({"season": "int64", "week": "int64"})
+
+
+def nfl_depth_charts() -> pd.DataFrame:
+    """Skill-position depth ranks. Charts from 2025 on carry a publish time; older ones carry a season and week."""
+    skill_positions = ["QB", "RB", "FB", "WR", "TE"]
+    rows = []
+    for path in sorted((silver.NFLVERSE / "depth_charts").glob("*.parquet")):
+        frame = pd.read_parquet(path)
+        if "pos_rank" in frame.columns:
+            skill = frame[frame["pos_abb"].isin(skill_positions) & frame["gsis_id"].notna()]
+            rows.append(pd.DataFrame({"gsis_id": skill["gsis_id"], "team": skill["team"],
+                                      "depth_rank": skill["pos_rank"],
+                                      "published": pd.to_datetime(skill["dt"], utc=True, errors="coerce"),
+                                      "season": None, "week": None}))
+        elif "depth_team" in frame.columns:
+            skill = frame[frame["position"].isin(skill_positions) & frame["gsis_id"].notna()]
+            skill = skill[pd.to_numeric(skill["season"], errors="coerce") >= silver.FIRST_SEASON]
+            rows.append(pd.DataFrame({"gsis_id": skill["gsis_id"], "team": skill["club_code"],
+                                      "depth_rank": skill["depth_team"], "published": pd.NaT,
+                                      "season": skill["season"], "week": skill["week"]}))
+    charts = pd.concat(rows, ignore_index=True)
+    charts["published"] = pd.to_datetime(charts["published"], utc=True)
+    return _typed(charts, ["gsis_id", "team"], ["depth_rank", "season", "week"])
+
+
 def kalshi_markets() -> pd.DataFrame:
     """Kalshi markets as parsed and matched to games and players by pipeline.silver."""
     markets = pd.read_parquet(SILVER / "dim_market.parquet")
@@ -227,6 +323,12 @@ TABLES = {
     "nfl_rosters_weekly": nfl_rosters_weekly,
     "nfl_player_stats": nfl_player_stats,
     "nfl_injuries": nfl_injuries,
+    "nfl_game_qbs": nfl_game_qbs,
+    "nfl_stats_player": nfl_stats_player,
+    "nfl_pbp": nfl_pbp,
+    "nfl_snap_counts": nfl_snap_counts,
+    "nfl_ep_weekly": nfl_ep_weekly,
+    "nfl_depth_charts": nfl_depth_charts,
     "kalshi_markets": kalshi_markets,
     "kalshi_candles": kalshi_candles,
     "calendar_dates": calendar_dates,

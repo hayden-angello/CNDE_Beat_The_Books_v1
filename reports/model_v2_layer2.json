@@ -1,0 +1,1014 @@
+{
+  "gaps": [
+    "Pinnacle and Circa have no pre-kickoff price in mart.fact_prop_quote on this run, so they are not in the consensus.",
+    "DraftKings and FanDuel have no pre-kickoff price in mart.fact_prop_quote on this run. The Odds API pulls are recent snapshots, not a 2025 history, so a week uses them only when that week's price is in the warehouse.",
+    "Polymarket has no pre-kickoff history in the warehouse. Its closed-market tape is not loaded, so it is not in the consensus.",
+    "The warehouse's last final is 2026-12-08 01:15:00+00:00. Later 2026 games are not in the bet table.",
+    "Weeks 1 and 2 are thin because most of their Kalshi candles are not in the warehouse: 446 of 2,267 markets in week 1, and 32 of 2,469 markets in week 2."
+  ],
+  "quotes": {
+    "markets": 50472,
+    "opened_after_kickoff": 3137,
+    "with_candle": 32174,
+    "from_stream": 0,
+    "liquid": 30895,
+    "player_match_rate": 0.997,
+    "matched_to_layer1": 23554,
+    "above_ladder": 2925,
+    "book_rows": 0
+  },
+  "moves": {
+    "24h": 0.01,
+    "24h_n": 26793,
+    "6h": 0.009,
+    "6h_n": 28775,
+    "1h": 0.001,
+    "1h_n": 29531
+  },
+  "weights": {
+    "1": {
+      "kalshi": 1.0
+    },
+    "2": {
+      "kalshi": 1.0
+    },
+    "3": {
+      "kalshi": 1.0
+    },
+    "4": {
+      "kalshi": 1.0
+    },
+    "5": {
+      "kalshi": 1.0
+    },
+    "6": {
+      "kalshi": 1.0
+    },
+    "7": {
+      "kalshi": 1.0
+    },
+    "8": {
+      "kalshi": 1.0
+    },
+    "9": {
+      "kalshi": 1.0
+    },
+    "10": {
+      "kalshi": 1.0
+    },
+    "11": {
+      "kalshi": 1.0
+    },
+    "12": {
+      "kalshi": 1.0
+    },
+    "13": {
+      "kalshi": 1.0
+    }
+  },
+  "weight_sentence": "Every 2026 week puts weight 1 on Kalshi. No other venue had 30 settled pre-kickoff prices before the week, so the consensus is Kalshi's de-vigged price.",
+  "lists_match": true,
+  "kalshi_title": "Layer 1 against Kalshi",
+  "vs_kalshi": {
+    "families": [
+      {
+        "family": "all",
+        "bets": 3117,
+        "games": 188,
+        "staked": 1375.96,
+        "pnl": 66.04,
+        "roi": 0.048,
+        "win_rate": 0.4626,
+        "mean_price": 0.427,
+        "roi_ci95": [
+          0.0093,
+          0.0856
+        ],
+        "mean_actual_yards": 33.8,
+        "mean_line": 31.1,
+        "mean_points": -1.37
+      },
+      {
+        "family": "rec_yds",
+        "bets": 1986,
+        "games": 160,
+        "staked": 928.93,
+        "pnl": 28.07,
+        "roi": 0.0302,
+        "win_rate": 0.4819,
+        "mean_price": 0.453,
+        "roi_ci95": [
+          -0.0179,
+          0.0791
+        ],
+        "mean_actual_yards": 33.0,
+        "mean_line": 30.8,
+        "mean_points": null
+      },
+      {
+        "family": "rush_yds",
+        "bets": 979,
+        "games": 168,
+        "staked": 378.04,
+        "pnl": 29.96,
+        "roi": 0.0792,
+        "win_rate": 0.4168,
+        "mean_price": 0.372,
+        "roi_ci95": [
+          0.0092,
+          0.1482
+        ],
+        "mean_actual_yards": 35.4,
+        "mean_line": 31.9,
+        "mean_points": null
+      },
+      {
+        "family": "game_winner",
+        "bets": 152,
+        "games": 152,
+        "staked": 68.99,
+        "pnl": 8.01,
+        "roi": 0.1161,
+        "win_rate": 0.5066,
+        "mean_price": 0.439,
+        "roi_ci95": [
+          -0.0486,
+          0.2784
+        ],
+        "mean_actual_yards": null,
+        "mean_line": null,
+        "mean_points": -1.37
+      }
+    ],
+    "weekly": [
+      {
+        "week": 1,
+        "bets": 52,
+        "win_rate": 0.385,
+        "pnl": -0.06,
+        "cumulative_pnl": -0.06
+      },
+      {
+        "week": 2,
+        "bets": 13,
+        "win_rate": 0.538,
+        "pnl": 1.87,
+        "cumulative_pnl": 1.81
+      },
+      {
+        "week": 3,
+        "bets": 267,
+        "win_rate": 0.423,
+        "pnl": -1.53,
+        "cumulative_pnl": 0.27
+      },
+      {
+        "week": 4,
+        "bets": 302,
+        "win_rate": 0.507,
+        "pnl": 21.71,
+        "cumulative_pnl": 21.98
+      },
+      {
+        "week": 5,
+        "bets": 273,
+        "win_rate": 0.447,
+        "pnl": 5.95,
+        "cumulative_pnl": 27.93
+      },
+      {
+        "week": 6,
+        "bets": 270,
+        "win_rate": 0.441,
+        "pnl": -2.05,
+        "cumulative_pnl": 25.89
+      },
+      {
+        "week": 7,
+        "bets": 267,
+        "win_rate": 0.506,
+        "pnl": 15.13,
+        "cumulative_pnl": 41.02
+      },
+      {
+        "week": 8,
+        "bets": 273,
+        "win_rate": 0.443,
+        "pnl": -1.9,
+        "cumulative_pnl": 39.12
+      },
+      {
+        "week": 9,
+        "bets": 285,
+        "win_rate": 0.453,
+        "pnl": -1.74,
+        "cumulative_pnl": 37.39
+      },
+      {
+        "week": 10,
+        "bets": 273,
+        "win_rate": 0.469,
+        "pnl": 6.25,
+        "cumulative_pnl": 43.64
+      },
+      {
+        "week": 11,
+        "bets": 259,
+        "win_rate": 0.494,
+        "pnl": 6.78,
+        "cumulative_pnl": 50.42
+      },
+      {
+        "week": 12,
+        "bets": 312,
+        "win_rate": 0.497,
+        "pnl": 17.73,
+        "cumulative_pnl": 68.15
+      },
+      {
+        "week": 13,
+        "bets": 271,
+        "win_rate": 0.413,
+        "pnl": -2.1,
+        "cumulative_pnl": 66.04
+      }
+    ],
+    "early": {
+      "bets": 65,
+      "games": 27,
+      "staked": 25.19,
+      "pnl": 1.81,
+      "roi": 0.0717,
+      "win_rate": 0.4154,
+      "mean_price": 0.373,
+      "roi_ci95": [
+        -0.1694,
+        0.3148
+      ],
+      "mean_actual_yards": 41.9,
+      "mean_line": 34.2,
+      "mean_points": -2.95
+    },
+    "later": {
+      "bets": 3052,
+      "games": 161,
+      "staked": 1350.77,
+      "pnl": 64.23,
+      "roi": 0.0476,
+      "win_rate": 0.4636,
+      "mean_price": 0.428,
+      "roi_ci95": [
+        0.009,
+        0.0846
+      ],
+      "mean_actual_yards": 33.7,
+      "mean_line": 31.1,
+      "mean_points": -1.1
+    },
+    "cutoffs": [
+      {
+        "cutoff": "clears the fee",
+        "min_edge": 0.0,
+        "bets": 3117,
+        "games": 188,
+        "staked": 1375.96,
+        "pnl": 66.04,
+        "roi": 0.048,
+        "win_rate": 0.4626,
+        "mean_price": 0.427,
+        "roi_ci95": [
+          0.0093,
+          0.0856
+        ],
+        "mean_actual_yards": 33.8,
+        "mean_line": 31.1,
+        "mean_points": -1.37
+      },
+      {
+        "cutoff": "2c",
+        "min_edge": 0.02,
+        "bets": 2795,
+        "games": 187,
+        "staked": 1235.57,
+        "pnl": 57.43,
+        "roi": 0.0465,
+        "win_rate": 0.4626,
+        "mean_price": 0.427,
+        "roi_ci95": [
+          0.0075,
+          0.0892
+        ],
+        "mean_actual_yards": 34.3,
+        "mean_line": 30.4,
+        "mean_points": -0.79
+      },
+      {
+        "cutoff": "5c",
+        "min_edge": 0.05,
+        "bets": 2147,
+        "games": 179,
+        "staked": 936.41,
+        "pnl": 50.59,
+        "roi": 0.054,
+        "win_rate": 0.4597,
+        "mean_price": 0.421,
+        "roi_ci95": [
+          0.0085,
+          0.1009
+        ],
+        "mean_actual_yards": 35.2,
+        "mean_line": 29.9,
+        "mean_points": -2.09
+      },
+      {
+        "cutoff": "8c",
+        "min_edge": 0.08,
+        "bets": 1611,
+        "games": 173,
+        "staked": 691.0,
+        "pnl": 36.0,
+        "roi": 0.0521,
+        "win_rate": 0.4513,
+        "mean_price": 0.413,
+        "roi_ci95": [
+          -0.002,
+          0.1053
+        ],
+        "mean_actual_yards": 35.8,
+        "mean_line": 29.4,
+        "mean_points": -2.28
+      },
+      {
+        "cutoff": "10c",
+        "min_edge": 0.1,
+        "bets": 1323,
+        "games": 171,
+        "staked": 561.49,
+        "pnl": 25.51,
+        "roi": 0.0454,
+        "win_rate": 0.4437,
+        "mean_price": 0.408,
+        "roi_ci95": [
+          -0.0159,
+          0.1032
+        ],
+        "mean_actual_yards": 36.5,
+        "mean_line": 28.7,
+        "mean_points": -0.82
+      }
+    ],
+    "coverage": [
+      {
+        "coverage": 0.1,
+        "of": 3198,
+        "bets": 320,
+        "games": 140,
+        "staked": 117.39,
+        "pnl": 5.61,
+        "roi": 0.0478,
+        "win_rate": 0.3844,
+        "mean_price": 0.351,
+        "roi_ci95": [
+          -0.0985,
+          0.1943
+        ],
+        "mean_actual_yards": 35.7,
+        "mean_line": 25.5,
+        "mean_points": -14.0
+      },
+      {
+        "coverage": 0.2,
+        "of": 3198,
+        "bets": 640,
+        "games": 165,
+        "staked": 254.06,
+        "pnl": 16.94,
+        "roi": 0.0667,
+        "win_rate": 0.4234,
+        "mean_price": 0.381,
+        "roi_ci95": [
+          -0.026,
+          0.1687
+        ],
+        "mean_actual_yards": 35.9,
+        "mean_line": 27.3,
+        "mean_points": -14.6
+      },
+      {
+        "coverage": 0.3,
+        "of": 3198,
+        "bets": 959,
+        "games": 169,
+        "staked": 394.22,
+        "pnl": 13.78,
+        "roi": 0.035,
+        "win_rate": 0.4254,
+        "mean_price": 0.395,
+        "roi_ci95": [
+          -0.0385,
+          0.1065
+        ],
+        "mean_actual_yards": 36.9,
+        "mean_line": 28.6,
+        "mean_points": -9.0
+      },
+      {
+        "coverage": 0.4,
+        "of": 3198,
+        "bets": 1279,
+        "games": 170,
+        "staked": 541.65,
+        "pnl": 24.35,
+        "roi": 0.045,
+        "win_rate": 0.4425,
+        "mean_price": 0.407,
+        "roi_ci95": [
+          -0.0191,
+          0.1045
+        ],
+        "mean_actual_yards": 36.7,
+        "mean_line": 28.9,
+        "mean_points": -0.7
+      },
+      {
+        "coverage": 0.5,
+        "of": 3198,
+        "bets": 1599,
+        "games": 172,
+        "staked": 685.44,
+        "pnl": 33.56,
+        "roi": 0.049,
+        "win_rate": 0.4497,
+        "mean_price": 0.413,
+        "roi_ci95": [
+          -0.0046,
+          0.1019
+        ],
+        "mean_actual_yards": 35.9,
+        "mean_line": 29.4,
+        "mean_points": -2.43
+      },
+      {
+        "coverage": 0.6,
+        "of": 3198,
+        "bets": 1919,
+        "games": 175,
+        "staked": 833.22,
+        "pnl": 51.78,
+        "roi": 0.0621,
+        "win_rate": 0.4612,
+        "mean_price": 0.418,
+        "roi_ci95": [
+          0.0139,
+          0.109
+        ],
+        "mean_actual_yards": 35.3,
+        "mean_line": 29.5,
+        "mean_points": -2.27
+      },
+      {
+        "coverage": 0.7,
+        "of": 3198,
+        "bets": 2239,
+        "games": 180,
+        "staked": 979.79,
+        "pnl": 52.21,
+        "roi": 0.0533,
+        "win_rate": 0.4609,
+        "mean_price": 0.422,
+        "roi_ci95": [
+          0.0091,
+          0.0989
+        ],
+        "mean_actual_yards": 34.9,
+        "mean_line": 29.9,
+        "mean_points": -2.1
+      },
+      {
+        "coverage": 0.8,
+        "of": 3198,
+        "bets": 2558,
+        "games": 184,
+        "staked": 1130.75,
+        "pnl": 54.25,
+        "roi": 0.048,
+        "win_rate": 0.4633,
+        "mean_price": 0.427,
+        "roi_ci95": [
+          0.0073,
+          0.0912
+        ],
+        "mean_actual_yards": 34.6,
+        "mean_line": 30.3,
+        "mean_points": -1.25
+      },
+      {
+        "coverage": 0.9,
+        "of": 3198,
+        "bets": 2878,
+        "games": 187,
+        "staked": 1269.63,
+        "pnl": 64.37,
+        "roi": 0.0507,
+        "win_rate": 0.4635,
+        "mean_price": 0.426,
+        "roi_ci95": [
+          0.012,
+          0.0919
+        ],
+        "mean_actual_yards": 34.2,
+        "mean_line": 30.6,
+        "mean_points": -0.69
+      },
+      {
+        "coverage": 1.0,
+        "of": 3198,
+        "bets": 3198,
+        "games": 193,
+        "staked": 1415.87,
+        "pnl": 66.13,
+        "roi": 0.0467,
+        "win_rate": 0.4634,
+        "mean_price": 0.428,
+        "roi_ci95": [
+          0.0088,
+          0.0844
+        ],
+        "mean_actual_yards": 33.7,
+        "mean_line": 31.2,
+        "mean_points": -0.72
+      }
+    ]
+  },
+  "vs_consensus": {
+    "families": [
+      {
+        "family": "all",
+        "bets": 3117,
+        "games": 188,
+        "staked": 1375.96,
+        "pnl": 66.04,
+        "roi": 0.048,
+        "win_rate": 0.4626,
+        "mean_price": 0.427,
+        "roi_ci95": [
+          0.0093,
+          0.0856
+        ],
+        "mean_actual_yards": 33.8,
+        "mean_line": 31.1,
+        "mean_points": -1.37
+      },
+      {
+        "family": "rec_yds",
+        "bets": 1986,
+        "games": 160,
+        "staked": 928.93,
+        "pnl": 28.07,
+        "roi": 0.0302,
+        "win_rate": 0.4819,
+        "mean_price": 0.453,
+        "roi_ci95": [
+          -0.0179,
+          0.0791
+        ],
+        "mean_actual_yards": 33.0,
+        "mean_line": 30.8,
+        "mean_points": null
+      },
+      {
+        "family": "rush_yds",
+        "bets": 979,
+        "games": 168,
+        "staked": 378.04,
+        "pnl": 29.96,
+        "roi": 0.0792,
+        "win_rate": 0.4168,
+        "mean_price": 0.372,
+        "roi_ci95": [
+          0.0092,
+          0.1482
+        ],
+        "mean_actual_yards": 35.4,
+        "mean_line": 31.9,
+        "mean_points": null
+      },
+      {
+        "family": "game_winner",
+        "bets": 152,
+        "games": 152,
+        "staked": 68.99,
+        "pnl": 8.01,
+        "roi": 0.1161,
+        "win_rate": 0.5066,
+        "mean_price": 0.439,
+        "roi_ci95": [
+          -0.0486,
+          0.2784
+        ],
+        "mean_actual_yards": null,
+        "mean_line": null,
+        "mean_points": -1.37
+      }
+    ],
+    "weekly": [
+      {
+        "week": 1,
+        "bets": 52,
+        "win_rate": 0.385,
+        "pnl": -0.06,
+        "cumulative_pnl": -0.06
+      },
+      {
+        "week": 2,
+        "bets": 13,
+        "win_rate": 0.538,
+        "pnl": 1.87,
+        "cumulative_pnl": 1.81
+      },
+      {
+        "week": 3,
+        "bets": 267,
+        "win_rate": 0.423,
+        "pnl": -1.53,
+        "cumulative_pnl": 0.27
+      },
+      {
+        "week": 4,
+        "bets": 302,
+        "win_rate": 0.507,
+        "pnl": 21.71,
+        "cumulative_pnl": 21.98
+      },
+      {
+        "week": 5,
+        "bets": 273,
+        "win_rate": 0.447,
+        "pnl": 5.95,
+        "cumulative_pnl": 27.93
+      },
+      {
+        "week": 6,
+        "bets": 270,
+        "win_rate": 0.441,
+        "pnl": -2.05,
+        "cumulative_pnl": 25.89
+      },
+      {
+        "week": 7,
+        "bets": 267,
+        "win_rate": 0.506,
+        "pnl": 15.13,
+        "cumulative_pnl": 41.02
+      },
+      {
+        "week": 8,
+        "bets": 273,
+        "win_rate": 0.443,
+        "pnl": -1.9,
+        "cumulative_pnl": 39.12
+      },
+      {
+        "week": 9,
+        "bets": 285,
+        "win_rate": 0.453,
+        "pnl": -1.74,
+        "cumulative_pnl": 37.39
+      },
+      {
+        "week": 10,
+        "bets": 273,
+        "win_rate": 0.469,
+        "pnl": 6.25,
+        "cumulative_pnl": 43.64
+      },
+      {
+        "week": 11,
+        "bets": 259,
+        "win_rate": 0.494,
+        "pnl": 6.78,
+        "cumulative_pnl": 50.42
+      },
+      {
+        "week": 12,
+        "bets": 312,
+        "win_rate": 0.497,
+        "pnl": 17.73,
+        "cumulative_pnl": 68.15
+      },
+      {
+        "week": 13,
+        "bets": 271,
+        "win_rate": 0.413,
+        "pnl": -2.1,
+        "cumulative_pnl": 66.04
+      }
+    ],
+    "early": {
+      "bets": 65,
+      "games": 27,
+      "staked": 25.19,
+      "pnl": 1.81,
+      "roi": 0.0717,
+      "win_rate": 0.4154,
+      "mean_price": 0.373,
+      "roi_ci95": [
+        -0.1694,
+        0.3148
+      ],
+      "mean_actual_yards": 41.9,
+      "mean_line": 34.2,
+      "mean_points": -2.95
+    },
+    "later": {
+      "bets": 3052,
+      "games": 161,
+      "staked": 1350.77,
+      "pnl": 64.23,
+      "roi": 0.0476,
+      "win_rate": 0.4636,
+      "mean_price": 0.428,
+      "roi_ci95": [
+        0.009,
+        0.0846
+      ],
+      "mean_actual_yards": 33.7,
+      "mean_line": 31.1,
+      "mean_points": -1.1
+    },
+    "cutoffs": [
+      {
+        "cutoff": "clears the fee",
+        "min_edge": 0.0,
+        "bets": 3117,
+        "games": 188,
+        "staked": 1375.96,
+        "pnl": 66.04,
+        "roi": 0.048,
+        "win_rate": 0.4626,
+        "mean_price": 0.427,
+        "roi_ci95": [
+          0.0093,
+          0.0856
+        ],
+        "mean_actual_yards": 33.8,
+        "mean_line": 31.1,
+        "mean_points": -1.37
+      },
+      {
+        "cutoff": "2c",
+        "min_edge": 0.02,
+        "bets": 2795,
+        "games": 187,
+        "staked": 1235.57,
+        "pnl": 57.43,
+        "roi": 0.0465,
+        "win_rate": 0.4626,
+        "mean_price": 0.427,
+        "roi_ci95": [
+          0.0075,
+          0.0892
+        ],
+        "mean_actual_yards": 34.3,
+        "mean_line": 30.4,
+        "mean_points": -0.79
+      },
+      {
+        "cutoff": "5c",
+        "min_edge": 0.05,
+        "bets": 2147,
+        "games": 179,
+        "staked": 936.41,
+        "pnl": 50.59,
+        "roi": 0.054,
+        "win_rate": 0.4597,
+        "mean_price": 0.421,
+        "roi_ci95": [
+          0.0085,
+          0.1009
+        ],
+        "mean_actual_yards": 35.2,
+        "mean_line": 29.9,
+        "mean_points": -2.09
+      },
+      {
+        "cutoff": "8c",
+        "min_edge": 0.08,
+        "bets": 1611,
+        "games": 173,
+        "staked": 691.0,
+        "pnl": 36.0,
+        "roi": 0.0521,
+        "win_rate": 0.4513,
+        "mean_price": 0.413,
+        "roi_ci95": [
+          -0.002,
+          0.1053
+        ],
+        "mean_actual_yards": 35.8,
+        "mean_line": 29.4,
+        "mean_points": -2.28
+      },
+      {
+        "cutoff": "10c",
+        "min_edge": 0.1,
+        "bets": 1323,
+        "games": 171,
+        "staked": 561.49,
+        "pnl": 25.51,
+        "roi": 0.0454,
+        "win_rate": 0.4437,
+        "mean_price": 0.408,
+        "roi_ci95": [
+          -0.0159,
+          0.1032
+        ],
+        "mean_actual_yards": 36.5,
+        "mean_line": 28.7,
+        "mean_points": -0.82
+      }
+    ],
+    "coverage": [
+      {
+        "coverage": 0.1,
+        "of": 3198,
+        "bets": 320,
+        "games": 140,
+        "staked": 117.39,
+        "pnl": 5.61,
+        "roi": 0.0478,
+        "win_rate": 0.3844,
+        "mean_price": 0.351,
+        "roi_ci95": [
+          -0.0985,
+          0.1943
+        ],
+        "mean_actual_yards": 35.7,
+        "mean_line": 25.5,
+        "mean_points": -14.0
+      },
+      {
+        "coverage": 0.2,
+        "of": 3198,
+        "bets": 640,
+        "games": 165,
+        "staked": 254.06,
+        "pnl": 16.94,
+        "roi": 0.0667,
+        "win_rate": 0.4234,
+        "mean_price": 0.381,
+        "roi_ci95": [
+          -0.026,
+          0.1687
+        ],
+        "mean_actual_yards": 35.9,
+        "mean_line": 27.3,
+        "mean_points": -14.6
+      },
+      {
+        "coverage": 0.3,
+        "of": 3198,
+        "bets": 959,
+        "games": 169,
+        "staked": 394.22,
+        "pnl": 13.78,
+        "roi": 0.035,
+        "win_rate": 0.4254,
+        "mean_price": 0.395,
+        "roi_ci95": [
+          -0.0385,
+          0.1065
+        ],
+        "mean_actual_yards": 36.9,
+        "mean_line": 28.6,
+        "mean_points": -9.0
+      },
+      {
+        "coverage": 0.4,
+        "of": 3198,
+        "bets": 1279,
+        "games": 170,
+        "staked": 541.65,
+        "pnl": 24.35,
+        "roi": 0.045,
+        "win_rate": 0.4425,
+        "mean_price": 0.407,
+        "roi_ci95": [
+          -0.0191,
+          0.1045
+        ],
+        "mean_actual_yards": 36.7,
+        "mean_line": 28.9,
+        "mean_points": -0.7
+      },
+      {
+        "coverage": 0.5,
+        "of": 3198,
+        "bets": 1599,
+        "games": 172,
+        "staked": 685.44,
+        "pnl": 33.56,
+        "roi": 0.049,
+        "win_rate": 0.4497,
+        "mean_price": 0.413,
+        "roi_ci95": [
+          -0.0046,
+          0.1019
+        ],
+        "mean_actual_yards": 35.9,
+        "mean_line": 29.4,
+        "mean_points": -2.43
+      },
+      {
+        "coverage": 0.6,
+        "of": 3198,
+        "bets": 1919,
+        "games": 175,
+        "staked": 833.22,
+        "pnl": 51.78,
+        "roi": 0.0621,
+        "win_rate": 0.4612,
+        "mean_price": 0.418,
+        "roi_ci95": [
+          0.0139,
+          0.109
+        ],
+        "mean_actual_yards": 35.3,
+        "mean_line": 29.5,
+        "mean_points": -2.27
+      },
+      {
+        "coverage": 0.7,
+        "of": 3198,
+        "bets": 2239,
+        "games": 180,
+        "staked": 979.79,
+        "pnl": 52.21,
+        "roi": 0.0533,
+        "win_rate": 0.4609,
+        "mean_price": 0.422,
+        "roi_ci95": [
+          0.0091,
+          0.0989
+        ],
+        "mean_actual_yards": 34.9,
+        "mean_line": 29.9,
+        "mean_points": -2.1
+      },
+      {
+        "coverage": 0.8,
+        "of": 3198,
+        "bets": 2558,
+        "games": 184,
+        "staked": 1130.75,
+        "pnl": 54.25,
+        "roi": 0.048,
+        "win_rate": 0.4633,
+        "mean_price": 0.427,
+        "roi_ci95": [
+          0.0073,
+          0.0912
+        ],
+        "mean_actual_yards": 34.6,
+        "mean_line": 30.3,
+        "mean_points": -1.25
+      },
+      {
+        "coverage": 0.9,
+        "of": 3198,
+        "bets": 2878,
+        "games": 187,
+        "staked": 1269.63,
+        "pnl": 64.37,
+        "roi": 0.0507,
+        "win_rate": 0.4635,
+        "mean_price": 0.426,
+        "roi_ci95": [
+          0.012,
+          0.0919
+        ],
+        "mean_actual_yards": 34.2,
+        "mean_line": 30.6,
+        "mean_points": -0.69
+      },
+      {
+        "coverage": 1.0,
+        "of": 3198,
+        "bets": 3198,
+        "games": 193,
+        "staked": 1415.87,
+        "pnl": 66.13,
+        "roi": 0.0467,
+        "win_rate": 0.4634,
+        "mean_price": 0.428,
+        "roi_ci95": [
+          0.0088,
+          0.0844
+        ],
+        "mean_actual_yards": 33.7,
+        "mean_line": 31.2,
+        "mean_points": -0.72
+      }
+    ]
+  }
+}

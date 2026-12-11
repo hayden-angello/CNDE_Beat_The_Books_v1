@@ -170,6 +170,8 @@ python -m evaluation.news_availability --target snowflake   # news about each pl
 python -m evaluation.news_text_extract --target snowflake   # news text per player and game since 2022 (22 minutes)
 python -m evaluation.news_text     # the news text model -> data/signals/ and reports/news_text.md
 python -m evaluation.combiner      # does anything add to Kalshi's price? bands, the model, each signal file
+python -m model_v2.refresh        # the second model: reads the warehouse, fits, loads raw.model_v2_* back
+                                  # (--target snowflake on GCP, where the refresh job runs it after each build)
 
 # 3. Model evaluation on outcomes only (needs just ingest.nflverse)
 python -m pipeline.features
