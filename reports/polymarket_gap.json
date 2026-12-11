@@ -1,0 +1,110 @@
+{
+  "download": {
+    "game_events": 526,
+    "tokens": 1052,
+    "trades": 1517705,
+    "trades_before_kickoff": 707435,
+    "first_trade_utc": "2025-09-01 18:34:56+00:00",
+    "last_trade_utc": "2026-12-08 04:22:44+00:00",
+    "events_end_from": "2025-09-12 00:15:00+00:00",
+    "events_end_to": "2026-12-08 01:15:00+00:00",
+    "by_season": [
+      {
+        "season": 2025,
+        "trades": 1061965,
+        "before_kickoff": 560192,
+        "game_events": 284
+      },
+      {
+        "season": 2026,
+        "trades": 455740,
+        "before_kickoff": 147243,
+        "game_events": 242
+      }
+    ],
+    "run": {
+      "listed_from": "2025-09-01T00:00:00Z",
+      "listed_until": "2026-12-11T00:55:42Z",
+      "game_events": 526,
+      "markets": 526,
+      "trades": 1517705,
+      "markets_read_this_run": 526,
+      "markets_reused_from_an_earlier_run": 0,
+      "markets_stopped_at_page_cap": [],
+      "requests": 1909,
+      "event_requests": 136,
+      "trade_requests": 1773,
+      "http_429": 0,
+      "seconds": 326.1
+    }
+  },
+  "scored": {
+    "game_winner_markets": 814,
+    "game_winner_games": 407,
+    "games_all_families": 414,
+    "game_winner_markets_before_burn_in": 940
+  },
+  "coverage": [
+    {
+      "season": 2025,
+      "games": 278,
+      "markets": 556,
+      "no event": 2,
+      "value": 554,
+      "more than one event": 0,
+      "no trade before the snapshot": 0,
+      "last trade over 6 h old": 0
+    },
+    {
+      "season": 2026,
+      "games": 192,
+      "markets": 384,
+      "no event": 2,
+      "value": 382,
+      "more than one event": 0,
+      "no trade before the snapshot": 0,
+      "last trade over 6 h old": 0
+    }
+  ],
+  "games_without_event": [
+    "KC at DEN, 2025-11-16 21:25 UTC (no event)",
+    "PHI at ARI, 2026-12-06 21:05 UTC (no event)"
+  ],
+  "unmatched_events": {
+    "events_without_game": 58,
+    "preseason": 50,
+    "other_slugs": [
+      "nfl-gb-dal-2025-09-28",
+      "nfl-sea-sf-2026-01-04",
+      "nfl-car-tb-2026-01-04",
+      "nfl-sf-sea-2026-01-17",
+      "nfl-ne-den-2026-01-25",
+      "nfl-la-sea-2026-01-25",
+      "nfl-sea-ne-2026-02-08",
+      "nfl-nyg-was-2026-10-11"
+    ]
+  },
+  "results": {
+    "markets_with_value": 936,
+    "trade_age_minutes": {
+      "p25": 0.15,
+      "median": 0.4,
+      "p75": 1.0,
+      "max": 15.783333333333333
+    },
+    "gap": {
+      "mean": 0.003301526770405982,
+      "p25": -0.0050000000000000044,
+      "median": 0.004999999300000002,
+      "p75": 0.0050000000000000044,
+      "share_abs_over_2_points": 0.011752136752136752,
+      "share_abs_over_5_points": 0.0
+    },
+    "price_correlation": 0.9992955762490301,
+    "brier": {
+      "markets": 936,
+      "polymarket": 0.21120280706012734,
+      "kalshi": 0.21112056623931622
+    }
+  }
+}

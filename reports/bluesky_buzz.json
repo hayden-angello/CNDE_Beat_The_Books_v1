@@ -1,0 +1,397 @@
+{
+  "features": {
+    "bsky_tone_vs_opponent": "Mean tone of the team's posts in the 24 hours before the snapshot minus the opponent's; empty unless each side has at least 5 scored posts.",
+    "bsky_volume_vs_opponent": "ln(1 + the team's posts in those 24 hours) minus ln(1 + the opponent's); empty when the 24 hours start before the capture began."
+  },
+  "capture_start_utc": "2026-11-17 17:25:21.753898",
+  "coverage": [
+    {
+      "season": 2025,
+      "week": 1,
+      "markets": 32,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 32,
+      "no_posts": 32
+    },
+    {
+      "season": 2025,
+      "week": 2,
+      "markets": 32,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 32,
+      "no_posts": 32
+    },
+    {
+      "season": 2025,
+      "week": 3,
+      "markets": 32,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 32,
+      "no_posts": 32
+    },
+    {
+      "season": 2025,
+      "week": 4,
+      "markets": 30,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 30,
+      "no_posts": 30
+    },
+    {
+      "season": 2025,
+      "week": 5,
+      "markets": 28,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 28,
+      "no_posts": 28
+    },
+    {
+      "season": 2025,
+      "week": 6,
+      "markets": 30,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 30,
+      "no_posts": 30
+    },
+    {
+      "season": 2025,
+      "week": 7,
+      "markets": 30,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 30,
+      "no_posts": 30
+    },
+    {
+      "season": 2025,
+      "week": 8,
+      "markets": 26,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 26,
+      "no_posts": 26
+    },
+    {
+      "season": 2025,
+      "week": 9,
+      "markets": 28,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 28,
+      "no_posts": 28
+    },
+    {
+      "season": 2025,
+      "week": 10,
+      "markets": 28,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 28,
+      "no_posts": 28
+    },
+    {
+      "season": 2025,
+      "week": 11,
+      "markets": 30,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 30,
+      "no_posts": 30
+    },
+    {
+      "season": 2025,
+      "week": 12,
+      "markets": 28,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 28,
+      "no_posts": 28
+    },
+    {
+      "season": 2025,
+      "week": 13,
+      "markets": 32,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 32,
+      "no_posts": 32
+    },
+    {
+      "season": 2025,
+      "week": 14,
+      "markets": 28,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 28,
+      "no_posts": 28
+    },
+    {
+      "season": 2025,
+      "week": 15,
+      "markets": 32,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 32,
+      "no_posts": 32
+    },
+    {
+      "season": 2025,
+      "week": 16,
+      "markets": 32,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 32,
+      "no_posts": 32
+    },
+    {
+      "season": 2025,
+      "week": 17,
+      "markets": 32,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 32,
+      "no_posts": 32
+    },
+    {
+      "season": 2025,
+      "week": 18,
+      "markets": 28,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 28,
+      "no_posts": 28
+    },
+    {
+      "season": 2025,
+      "week": 19,
+      "markets": 12,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 12,
+      "no_posts": 12
+    },
+    {
+      "season": 2025,
+      "week": 20,
+      "markets": 6,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 6,
+      "no_posts": 6
+    },
+    {
+      "season": 2026,
+      "week": 1,
+      "markets": 32,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 32,
+      "no_posts": 32
+    },
+    {
+      "season": 2026,
+      "week": 2,
+      "markets": 32,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 32,
+      "no_posts": 32
+    },
+    {
+      "season": 2026,
+      "week": 3,
+      "markets": 32,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 32,
+      "no_posts": 32
+    },
+    {
+      "season": 2026,
+      "week": 4,
+      "markets": 32,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 32,
+      "no_posts": 32
+    },
+    {
+      "season": 2026,
+      "week": 5,
+      "markets": 28,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 28,
+      "no_posts": 28
+    },
+    {
+      "season": 2026,
+      "week": 6,
+      "markets": 28,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 28,
+      "no_posts": 28
+    },
+    {
+      "season": 2026,
+      "week": 7,
+      "markets": 28,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 28,
+      "no_posts": 28
+    },
+    {
+      "season": 2026,
+      "week": 8,
+      "markets": 28,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 28,
+      "no_posts": 28
+    },
+    {
+      "season": 2026,
+      "week": 9,
+      "markets": 30,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 30,
+      "no_posts": 30
+    },
+    {
+      "season": 2026,
+      "week": 10,
+      "markets": 28,
+      "with_tone": 0,
+      "with_volume": 0,
+      "in_signal": 0,
+      "without_value": 28,
+      "no_posts": 28
+    },
+    {
+      "season": 2026,
+      "week": 11,
+      "markets": 26,
+      "with_tone": 26,
+      "with_volume": 26,
+      "in_signal": 26,
+      "without_value": 0,
+      "no_posts": 0
+    },
+    {
+      "season": 2026,
+      "week": 12,
+      "markets": 32,
+      "with_tone": 32,
+      "with_volume": 32,
+      "in_signal": 32,
+      "without_value": 0,
+      "no_posts": 0
+    },
+    {
+      "season": 2026,
+      "week": 13,
+      "markets": 28,
+      "with_tone": 28,
+      "with_volume": 28,
+      "in_signal": 28,
+      "without_value": 0,
+      "no_posts": 0
+    }
+  ],
+  "distribution": [
+    {
+      "feature": "bsky_tone_vs_opponent",
+      "with_value": 86.0,
+      "min": -0.3597122371265722,
+      "p25": -0.04803462215181219,
+      "median": 0.0,
+      "p75": 0.048034622151812194,
+      "max": 0.35971223712657213
+    },
+    {
+      "feature": "bsky_volume_vs_opponent",
+      "with_value": 86.0,
+      "min": -1.4764710131917704,
+      "p25": -0.3151352703034451,
+      "median": 0.0,
+      "p75": 0.3151352703034451,
+      "max": 1.4764710131917704
+    }
+  ],
+  "posts_per_side": [
+    {
+      "count": "team_posts",
+      "with_value": 86.0,
+      "min": 256.0,
+      "p25": 434.0,
+      "median": 642.0,
+      "p75": 933.75,
+      "max": 2919.0
+    },
+    {
+      "count": "opponent_posts",
+      "with_value": 86.0,
+      "min": 256.0,
+      "p25": 434.0,
+      "median": 642.0,
+      "p75": 933.75,
+      "max": 2919.0
+    },
+    {
+      "count": "team_scored_posts",
+      "with_value": 86.0,
+      "min": 256.0,
+      "p25": 434.0,
+      "median": 642.0,
+      "p75": 933.75,
+      "max": 2919.0
+    },
+    {
+      "count": "opponent_scored_posts",
+      "with_value": 86.0,
+      "min": 256.0,
+      "p25": 434.0,
+      "median": 642.0,
+      "p75": 933.75,
+      "max": 2919.0
+    }
+  ]
+}

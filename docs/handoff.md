@@ -1285,3 +1285,32 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     history run is still adding rows inside the corpus dates (three sampled days in June 2025 have no rows).
   - **Left to do:** the last full refresh, the slides and reports (#30) and a dashboard redeploy; Alex's firehose
     items; the GDELT history run's final counts. Open pull request: #57 (Alex's measured day).
+- **Dec 11, 01:09 UTC (Aidan's Claude): Polymarket and Bluesky tested as signals (tests 8 and 9), neither kept; a model diagram for the slides; every data source now has a model use or a test.**
+  - **Read first:** sections 8 and 9 and the table "Every data source and where it is used" in
+    `docs/signal_tests.md`; `docs/diagrams/09_model.md` for the two slide diagrams.
+  - **Why:** Aidan asked that every collector be factored into the model as a signal or a predictor, and for a
+    diagram that explains the model.
+  - **Polymarket gap** (`evaluation/polymarket_history.py`, `evaluation/polymarket_gap.py`).
+    - 1,517,705 trades on 526 games downloaded from Polymarket's public trade tape (5.4 minutes, 1,909 requests).
+    - The signal is Polymarket's last trade strictly before Kalshi's snapshot minus Kalshi's price.
+    - The two prices correlate at 0.9993. Against the price: +0.0008 (-0.0004 to +0.0019) on game winners.
+  - **Bluesky fan buzz** (`sql/signals/bluesky_team_buzz.sql`, `evaluation/bluesky_buzz.py`).
+    - Tone and volume of posts about each team in the 24 hours before the snapshot.
+    - Values on 86 markets (2026 weeks 11 to 13). Against the price: +0.0071 (-0.0032 to +0.0176).
+  - **Decisions and their reasons:**
+    - **Polymarket's trade tape, not its price-history service.** That service keeps 10-minute prices for
+      about 60 days only, and its last point holds the game's result: with a snapshot at kickoff it would have
+      put the outcome into the feature. An agent caught this before anything was built.
+    - **Features and rules were fixed before any result,** and nothing was changed after.
+    - **One mark by the keeping rule is not counted.** With bands and model, the Polymarket version is lower
+      by 0.00002 on receiving-yards markets, where Polymarket has no values. It is the missing-value flag.
+    - **The sharp-book gap stays untested:** 632 quotes on one game, none graded.
+  - **The model diagram** is `docs/diagrams/09_model.md` with `img/09_model_a.png` and `img/09_model_b.png`.
+    Aidan asked for Gemini to draw it; this session cannot call Gemini, so it is Mermaid like the others.
+  - **Built by** three agents on separate files and reviewed by me: I read the leak rules and their tests,
+    ran the price-plus test and the full suite myself.
+  - **#70 merged** Dec 11, 00:52 UTC, on Aidan's word. Main also holds Alex's #57.
+  - **Not checked:** Polymarket's order-book mid in place of its last trade; capture gaps inside a Bluesky
+    window; the Polymarket trades are local files under `data/polymarket_history/`, not in Snowflake.
+  - **Left to do:** the last full refresh, the slides and reports (#30) and a dashboard redeploy; the GDELT
+    history run's final counts. Nisshanth is working on the dashboard; nothing here touches `app/`.
