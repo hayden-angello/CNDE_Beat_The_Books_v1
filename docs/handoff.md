@@ -921,6 +921,18 @@ Add a few lines when you finish a turn: date, who, what changed, and anything th
     `DECODE_TASKS=1 bash cloud/deploy.sh decode-firehose 2026-12-05 2026-12-05 13`; (3) one full day on 8-16
     tasks: `DECODE_TASKS=16 bash cloud/deploy.sh decode-firehose 2026-12-05`. Then copy the summary into
     `reports/firehose_decode.md` (`gcloud storage cp gs://BUCKET/derived/summary/firehose_decode.md reports/`).
+  - **Measured, Dec 8-9 (Alex, from Cloud Shell, from this branch):**
+    - Stage 1, one part of each feed: messages and bytes equal their manifests (13,924 firehose messages,
+      69,978,899 bytes; 106,118 Jetstream events, 60,820,354 bytes). 1.5 s for 70 MB raw.
+    - Stage 2, Dec 5 13:00 UTC on one task: 4.0 worker-minutes for the firehose hour, 96 of 96 parts match.
+      It found that Jetstream's `time_us` is its own processing time (see the `rev` bullet above), fixed
+      before stage 3. Then posts, likes and reposts agreed to 0.04%.
+    - Stage 3, all of Dec 5 on 16 tasks: 157.9 GB raw, 30,980,572 firehose messages, 2,294 of 2,294 parts
+      matching their manifests, 0 undecodable, longest task 6.8 minutes. 24 of 24 hours compared, every one
+      within tolerance: 26,403,827 posts, likes and reposts on the firehose against 26,393,551 on Jetstream
+      (+0.039%). Jetstream is never the higher one; its biggest shortfall is new posts (0.19%), unexplained.
+    - Still to do: merge, run the new SQL in `stream_ingest.sql` as `MVM_LOADER`, then the Snowflake check run
+      should read 78 passed. More days can be decoded with the same command (finished hours are skipped).
 - **Dec 9, 01:30 UTC (Aidan's Claude): #54, #55 and #56 merged; the firehose decode fixed after a review.**
   - Merged in this order at Aidan's word: #54 and #55 (00:35 UTC), then #56 after `main` was merged into Alex's
     branch and the three conflicts (`README.md`, `cloud/deploy.sh`, `docs/handoff.md`: both sides adding lines in
