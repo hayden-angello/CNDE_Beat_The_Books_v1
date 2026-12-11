@@ -1,0 +1,129 @@
+/* The dashboard's look beyond what .streamlit/config.toml sets: near-black with soft glows, wide uppercase
+   Archivo headings, cards with a coloured top edge, pill tabs and buttons, and the edge ticker. Layout only:
+   nothing here hides an element. */
+:root {
+  --ink: #edeff4;
+  --muted: #a3aab8;
+  --card: rgba(255, 255, 255, 0.028);
+  --line: rgba(255, 255, 255, 0.08);
+  --gold: #f5b53f;
+  --violet: #a78bfa;
+  --blue: #6b9cff;
+  --green: #34d399;
+  --grey: #9aa1ad;
+}
+
+/* the page: soft light from above and a faint field of dots */
+[data-testid="stApp"] {
+  background:
+    radial-gradient(ellipse 60% 45% at 72% -8%, rgba(140, 150, 180, 0.16), transparent 70%),
+    radial-gradient(ellipse 40% 35% at 8% 18%, rgba(110, 120, 150, 0.08), transparent 70%),
+    radial-gradient(1px 1px at 20px 30px, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 140px 190px, rgba(255, 255, 255, 0.22), transparent),
+    radial-gradient(1px 1px at 330px 80px, rgba(255, 255, 255, 0.28), transparent),
+    #07080b;
+  background-size: auto, auto, 420px 420px, 420px 420px, 420px 420px, auto;
+  background-attachment: fixed;
+}
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stMainBlockContainer"] { padding-top: 3rem; max-width: 1480px; }
+
+/* headings */
+h1, h2, h3, h4 { font-stretch: 115%; text-transform: uppercase; }
+h1 {
+  font-size: clamp(2.6rem, 6.5vw, 5rem) !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.01em;
+  line-height: 0.95 !important;
+  padding-bottom: 0.4rem !important;
+}
+h4 {
+  font-size: 1.3rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em;
+  padding-top: 1rem !important;
+}
+h4 code { text-transform: none; font-size: 0.8em; }
+[data-testid="stCaptionContainer"] { color: var(--muted); line-height: 1.55; }
+
+/* the small pill above the title */
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: #d7dce5; font: 600 0.72rem/1 Inter, sans-serif;
+  letter-spacing: 0.14em; text-transform: uppercase;
+}
+.eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+                box-shadow: 0 0 10px var(--green); }
+.eyebrow .dot.local { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+
+/* the ticker of the board's largest edges */
+.ticker {
+  overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.015); padding: 0.65rem 0; margin: 0.4rem 0 0.6rem;
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.ticker .track { display: inline-flex; gap: 2.2rem; white-space: nowrap; animation: ticker 70s linear infinite; }
+.ticker:hover .track { animation-play-state: paused; }
+.ticker .tick { font: 500 0.85rem Inter, sans-serif; color: #d7dce5; }
+.ticker .tick b { font-weight: 600; margin-right: 0.35rem; }
+.ticker .tick b.under { color: var(--green); }
+.ticker .tick b.over { color: var(--violet); }
+.ticker .tick em { font-style: normal; color: var(--gold); font-family: "JetBrains Mono", monospace; }
+.ticker .tick .meta { color: var(--muted); }
+@keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* tabs as a row of pills; the open one is filled */
+[data-testid="stTabs"] [role="tablist"] {
+  gap: 0.3rem; padding: 0.3rem; border: 1px solid var(--line); border-radius: 999px;
+  background: rgba(255, 255, 255, 0.02); width: fit-content; max-width: 100%; overflow-x: auto;
+}
+[data-testid="stTab"] { padding: 0.5rem 1.05rem; border-radius: 999px; transition: background 0.15s; }
+[data-testid="stTab"]:hover { background: rgba(255, 255, 255, 0.06); }
+[data-testid="stTab"] p { font-size: 0.92rem; font-weight: 600; color: var(--muted); }
+[data-testid="stTab"][aria-selected="true"] { background: var(--ink); }
+[data-testid="stTab"][aria-selected="true"] p { color: #07080b; }
+[data-testid="stTabs"] [role="tablist"]::after,
+[data-testid="stTabs"] .react-aria-SelectionIndicator { display: none; }  /* the underline under the open tab */
+[data-testid="stTabPanel"] { padding-top: 1.2rem; }
+
+/* metric tiles: a card with a coloured top edge, the colour taken from its place in the row */
+[data-testid="stMetric"] {
+  --accent: var(--blue);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012));
+  border: 1px solid var(--line); border-top: 2px solid var(--accent); border-radius: 16px;
+  padding: 1rem 1.2rem 1.1rem;
+}
+[data-testid="stColumn"]:nth-child(5n+1) [data-testid="stMetric"] { --accent: var(--gold); }
+[data-testid="stColumn"]:nth-child(5n+2) [data-testid="stMetric"] { --accent: var(--violet); }
+[data-testid="stColumn"]:nth-child(5n+3) [data-testid="stMetric"] { --accent: var(--blue); }
+[data-testid="stColumn"]:nth-child(5n+4) [data-testid="stMetric"] { --accent: var(--green); }
+[data-testid="stColumn"]:nth-child(5n+5) [data-testid="stMetric"] { --accent: var(--grey); }
+[data-testid="stMetricLabel"] p {
+  color: var(--muted); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+}
+/* a long label wraps instead of being cut off with an ellipsis */
+[data-testid="stMetricLabel"] .stMarkdownEllipsis, [data-testid="stMetricLabel"] p {
+  white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+}
+[data-testid="stMetricValue"] { font-family: Archivo, sans-serif; font-stretch: 115%; color: var(--accent); }
+[data-testid="stMetricValue"], [data-testid="stMetricValue"] * {
+  white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.1;
+}
+
+/* bordered containers (st.container(border=True)) as cards */
+[data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01));
+  border-color: var(--line) !important; border-radius: 18px; padding: 1.2rem 1.3rem;
+}
+
+/* tables, expanders, buttons */
+[data-testid="stDataFrame"] { border-radius: 12px; overflow: hidden; }
+[data-testid="stExpander"] details { border-color: var(--line); border-radius: 14px; background: var(--card); }
+[data-testid="stButton"] button, [data-testid="stFormSubmitButton"] button {
+  border-radius: 999px; background: var(--ink); color: #07080b; border: none; font-weight: 600;
+  padding: 0.45rem 1.2rem;
+}
+[data-testid="stButton"] button:hover, [data-testid="stFormSubmitButton"] button:hover {
+  background: #ffffff; color: #07080b;
+}
