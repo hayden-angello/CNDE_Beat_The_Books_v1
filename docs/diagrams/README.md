@@ -19,11 +19,13 @@ failure, shutdown or optional paths. "The bucket" is the project's one Cloud Sto
 | [06_polymarket.md](06_polymarket.md) | `mvm-polymarket`: the polled events, markets and books, and the two trade tapes |
 | [07_batch_ingest.md](07_batch_ingest.md) | The scheduled `mvm-refresh` job, its modes and timers, and what each `ingest/` module fetches |
 | [08_snowflake_loads.md](08_snowflake_loads.md) | Snowflake stages, tasks, procedures, tables, views and external tables, and the batch build into STG and MART |
+| [09_model.md](09_model.md) | The model: from nflverse to features, the yards and game models, a probability per Kalshi market and how it is graded; then the price-plus test of nine signals on top of Kalshi's price |
 
 ## Images
 
 `img/` holds each diagram as a PNG, named after its file (`_a` and `_b` where a file has two diagrams). They were
 drawn from the Mermaid blocks with mermaid-cli at three times scale on 9 December; draw them again after any edit.
 
-For slides: `00_overview_a`, `00_overview_b` and `08_snowflake_loads_a` are landscape and fit a 16:9 slide. The
+For slides: `00_overview_a`, `00_overview_b`, `08_snowflake_loads_a`, `09_model_a` and `09_model_b` are landscape
+and fit a 16:9 slide (`09_model_a` was drawn on 10 December, `09_model_b` on 11 December, UTC). The
 per-collector diagrams are tall reference charts of 20 or more boxes and do not fit a slide as they are.
