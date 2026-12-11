@@ -1,9 +1,38 @@
-capture/
-*.jsonl
-__pycache__/
+# secrets and local settings
 .env
-CLAUDE.md
+.env.*
+!.env.example
+*.pem
+*.p8
+*.key
+
+# data: nothing collected or built is committed
+capture/
 landing/
 data/
 logs/
+*.jsonl
+*.parquet
+*.duckdb
+*.duckdb.wal
+*.zip
+
+# assistant and editor files
+CLAUDE.md
+.claude/
+.napkin/
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
 .venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# slide decks and other binaries are handed in separately
+*.pptx
+~$*
+.DS_Store
+Thumbs.db

@@ -11,6 +11,7 @@ from __future__ import annotations  # keeps `X | None` hints working on Python 3
 import argparse
 import json
 import logging
+from decimal import Decimal
 
 import matplotlib.dates as mdates
 import numpy as np
@@ -28,6 +29,9 @@ CAPTURE_STATS = REPO_ROOT / "capture" / "stats.csv"
 STREAM_PROFILE = "stream_profile.json"  # python -m stream.profile gs://BUCKET/landing --json reports/...
 STREAM_NAMES = {"bluesky": "Full Bluesky stream", "bluesky_nfl": "Bluesky posts naming a team, and every deletion",
                 "kalshi_quotes": "Kalshi quotes, every 15 s", "kalshi_trades": "Kalshi trades, every market"}
+# The markets with price history. dim_market also holds markets only the live capture has seen (32 series),
+# which have no hourly prices, so counting them would mix families in every market total here.
+PRICED_MARKETS = "(SELECT * FROM mart.dim_market WHERE source <> 'live_capture')"
 FAMILY = {"rec_yds": "Receiving yards", "rush_yds": "Rushing yards", "game_winner": "Game winner"}
 # raw table -> (what it is, where it comes from, the expression that dates a row)
 SOURCES = {
@@ -242,19 +246,19 @@ def play_rate(wh: Warehouse) -> pd.DataFrame:
 
 # ---------- markets, outliers ----------
 def markets(wh: Warehouse) -> dict:
-    settled = wh.query("SELECT family, COALESCE(result, 'not settled') AS result, COUNT(*) AS markets "
-                       "FROM mart.dim_market GROUP BY family, COALESCE(result, 'not settled') ORDER BY family, markets DESC")
-    by_season = wh.query("""
+    settled = wh.query(f"SELECT family, COALESCE(result, 'not settled') AS result, COUNT(*) AS markets "
+                       f"FROM {PRICED_MARKETS} GROUP BY family, COALESCE(result, 'not settled') ORDER BY family, markets DESC")
+    by_season = wh.query(f"""
         SELECT g.season, m.family, COUNT(*) AS markets, COUNT(DISTINCT m.game_key) AS games,
                COUNT(*) / COUNT(DISTINCT m.game_key) AS markets_per_game,
                AVG(IFF(m.opened_before_kickoff, 0, 1)) AS share_opened_after_kickoff
-        FROM mart.dim_market m JOIN mart.dim_game g ON g.game_key = m.game_key
+        FROM {PRICED_MARKETS} m JOIN mart.dim_game g ON g.game_key = m.game_key
         GROUP BY g.season, m.family ORDER BY m.family, g.season""")
-    funnel = wh.query("""
-        SELECT (SELECT COUNT(*) FROM mart.dim_market) AS listed,
-               (SELECT COUNT(*) FROM mart.dim_market WHERE game_key IS NOT NULL) AS matched_to_a_game,
-               (SELECT COUNT(*) FROM mart.dim_market WHERE family <> 'game_winner') AS player_markets,
-               (SELECT COUNT(*) FROM mart.dim_market WHERE family <> 'game_winner' AND gsis_id IS NOT NULL)
+    funnel = wh.query(f"""
+        SELECT (SELECT COUNT(*) FROM {PRICED_MARKETS}) AS listed,
+               (SELECT COUNT(*) FROM {PRICED_MARKETS} WHERE game_key IS NOT NULL) AS matched_to_a_game,
+               (SELECT COUNT(*) FROM {PRICED_MARKETS} WHERE family <> 'game_winner') AS player_markets,
+               (SELECT COUNT(*) FROM {PRICED_MARKETS} WHERE family <> 'game_winner' AND gsis_id IS NOT NULL)
                    AS player_markets_matched_to_a_player,
                (SELECT COUNT(DISTINCT market_key) FROM mart.fact_market_price) AS with_any_price,
                (SELECT COUNT(*) FROM mart.fact_market_snapshot) AS settled_with_a_price_before_kickoff,
@@ -285,8 +289,8 @@ def outliers(wh: Warehouse) -> dict:
             "SELECT COUNT(*) FROM (SELECT gsis_id FROM raw.nfl_rosters_weekly WHERE gsis_id <> '' "
             "GROUP BY gsis_id, season, week HAVING COUNT(*) > 1) d")),
         "roster_rows_with_no_player_id": int(one("SELECT COUNT(*) FROM raw.nfl_rosters_weekly WHERE gsis_id = ''")),
-        "markets_settled_without_yes_or_no": int(one("SELECT COUNT(*) FROM mart.dim_market WHERE result = 'scalar'")),
-        "markets_with_no_game": int(one("SELECT COUNT(*) FROM mart.dim_market WHERE game_key IS NULL")),
+        "markets_settled_without_yes_or_no": int(one(f"SELECT COUNT(*) FROM {PRICED_MARKETS} WHERE result = 'scalar'")),
+        "markets_with_no_game": int(one(f"SELECT COUNT(*) FROM {PRICED_MARKETS} WHERE game_key IS NULL")),
     }
 
 
@@ -439,9 +443,19 @@ def write_markdown(out: dict) -> None:
     (REPORTS / "eda.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def floats(frame: pd.DataFrame) -> pd.DataFrame:
+    """Turn columns of decimal.Decimal into floats, so arithmetic and charts work the same on both targets."""
+    for column in frame.columns:
+        if frame[column].map(lambda value: isinstance(value, Decimal)).any():
+            frame[column] = frame[column].astype(float)
+    return frame
+
+
 def main(target: str = "duckdb") -> dict:
     FIGURES.mkdir(parents=True, exist_ok=True)
     wh = Warehouse(target)
+    run_query = wh.query
+    wh.query = lambda sql: floats(run_query(sql))  # Snowflake returns NUMBER columns as Decimal
     try:
         gaps = missing(wh)
         missing_figure(gaps)
